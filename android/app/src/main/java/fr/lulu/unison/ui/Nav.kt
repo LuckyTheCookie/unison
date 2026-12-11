@@ -23,8 +23,6 @@ class Nav(
     val settings: () -> Unit,
     /** Une page des réglages (voir SettingsPage.route). */
     val settingsPage: (route: String) -> Unit,
-    /** Scanne le QR code de synchro affiché par l'ordinateur. */
-    val scanPc: () -> Unit,
     val downloads: () -> Unit,
     /** Les fichiers audio du téléphone ajoutés à l'app. */
     val localFiles: () -> Unit,

@@ -252,7 +252,7 @@ private fun ChoiceCard(icon: Int, title: String, detail: String, onClick: () -> 
 }
 
 @Composable
-fun ScannerScreen(onResult: (String) -> Boolean, onClose: () -> Unit, pc: Boolean = false) {
+fun ScannerScreen(onResult: (String) -> Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -264,10 +264,7 @@ fun ScannerScreen(onResult: (String) -> Boolean, onClose: () -> Unit, pc: Boolea
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (granted) {
             CameraPreview(onCode = { raw ->
-                if (pc) {
-                    if (fr.lulu.unison.sync.PcPairing.parse(raw) != null && raw.trim().startsWith(fr.lulu.unison.sync.PcPairing.SCHEME)) onResult(raw)
-                    else { hint = "Ce QR code n'est pas celui d'un ordinateur Unison"; false }
-                } else when (JoinInfo.inspect(raw)) {
+                when (JoinInfo.inspect(raw)) {
                     is JoinInfo.Companion.Parsed.Ok -> onResult(raw)
                     JoinInfo.Companion.Parsed.Outdated -> { hint = "Session d'une ancienne version : mets Unison à jour sur les deux téléphones"; false }
                     JoinInfo.Companion.Parsed.Invalid -> { hint = "Ce QR code n'est pas une session Unison"; false }

@@ -2,7 +2,7 @@ use crate::model::{RepeatMode, SessionSnapshot, Track, TransportKind};
 use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: i32 = 3;
+pub const PROTOCOL: i32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "t")]

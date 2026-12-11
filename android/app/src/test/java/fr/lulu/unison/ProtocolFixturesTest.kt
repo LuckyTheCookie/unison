@@ -14,17 +14,23 @@ import java.io.File
  * (`tests/fixtures.rs`) : les deux apps ne peuvent plus s'écarter sans qu'un test casse.
  */
 class ProtocolFixturesTest {
-    private val fixtures = Json.parseToJsonElement(fixtureFile().readText()).jsonObject
+    private val fixtures = Json.parseToJsonElement(fixtureFile("remote.json").readText()).jsonObject
 
     /** Le dépôt est un monorepo : on remonte depuis le dossier du module jusqu'à `protocol/`. */
-    private fun fixtureFile(): File {
+    private fun fixtureFile(name: String): File {
         var dir: File? = File("").absoluteFile
         while (dir != null) {
-            val f = File(dir, "protocol/fixtures/remote.json")
+            val f = File(dir, "protocol/fixtures/$name")
             if (f.isFile) return f
             dir = dir.parentFile
         }
-        error("protocol/fixtures/remote.json introuvable")
+        error("protocol/fixtures/$name introuvable")
+    }
+
+    /** Un hôte refuse toute autre version : le téléphone et le PC doivent parler la même. */
+    @Test fun theSessionProtocolMatchesTheDesktop() {
+        val session = Json.parseToJsonElement(fixtureFile("session.json").readText()).jsonObject
+        assertEquals(session.getValue("protocol").toString().toInt(), fr.lulu.unison.model.JoinInfo.PROTOCOL)
     }
 
     private val track = Track("a", "Titre", "Artiste", "Album", "https://example.com/a.jpg", 200_000, false)

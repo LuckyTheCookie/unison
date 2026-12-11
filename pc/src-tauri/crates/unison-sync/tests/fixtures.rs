@@ -57,3 +57,10 @@ fn the_desktop_reads_what_both_apps_send() {
         }
     }
 }
+
+/// Un hôte refuse toute autre version : le PC et le téléphone doivent parler la même.
+#[test]
+fn the_session_protocol_matches_android() {
+    let session: Value = serde_json::from_str(include_str!("../../../../../protocol/fixtures/session.json")).unwrap();
+    assert_eq!(session["protocol"], unison_core::protocol::PROTOCOL);
+}

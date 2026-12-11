@@ -1,0 +1,4 @@
+{
+  "_comment": "Version of the « Écouter ensemble » session protocol. A host refuses any other version, so the desktop (unison_core::protocol::PROTOCOL) and Android (JoinInfo.PROTOCOL) must always match; both test suites check this value.",
+  "protocol": 4
+}

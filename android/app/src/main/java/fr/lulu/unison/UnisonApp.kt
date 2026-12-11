@@ -46,7 +46,6 @@ import fr.lulu.unison.account.LibrarySync
 import fr.lulu.unison.account.Remote
 import fr.lulu.unison.account.Resume
 import fr.lulu.unison.session.Cmd
-import fr.lulu.unison.sync.PcSync
 import fr.lulu.unison.update.UpdateManager
 import fr.lulu.unison.wrapped.WrappedLog
 import fr.lulu.unison.youtube.HomeCache
@@ -136,7 +135,6 @@ class AppGraph(private val app: Application) {
     val library = Library(app)
     /** Chaque écoute, datée : la matière des Wrapped (mensuels et annuel). */
     val wrapped = WrappedLog(app, prefs.deviceId)
-    /** Synchro des écoutes avec l'application Unison d'un ordinateur, sur le réseau local. */
     /** Historique, favoris et playlists synchronisés avec le compte. */
     val librarySync = LibrarySync(File(app.noBackupFilesDir, "account-sync.json"), account, DeviceSyncStore(library, wrapped), http, prefs.deviceId)
     /** Les autres appareils du compte, à voir et à piloter en direct. */
@@ -145,7 +143,6 @@ class AppGraph(private val app: Application) {
     val foreground: StateFlow<Boolean> = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
         .map { it.isAtLeast(Lifecycle.State.STARTED) }
         .stateIn(scope, SharingStarted.Eagerly, false)
-    val pcSync = PcSync(scope, File(app.noBackupFilesDir, "pc-sync.json"), library, wrapped, prefs.deviceId) { prefs.current().name }
     /** D'où vient la file en cours (playlist, album…), pour l'historique et l'accueil. */
     val nowPlaying = NowPlayingContext(File(app.noBackupFilesDir, "now-playing.json"))
     val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics"))

@@ -4,10 +4,10 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use tokio::io::AsyncWriteExt;
 
-/// Dépôt commun Android + PC. Les versions PC y sont taguées `pc-v…` et publiées sans « Latest »,
-/// qui reste réservé à Android (son updater ne lit que la dernière release).
+/// Dépôt commun Android + PC. Une release `vX.Y.Z` contient l'APK et les paquets PC (AppImage, deb, rpm), avec le même
+/// numéro de version des deux côtés.
 const REPO: &str = "Unison-App/unison";
-const TAG_PREFIX: &str = "pc-v";
+const TAG_PREFIX: &str = "v";
 const MAX_BYTES: u64 = 500 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,13 +46,14 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     (0..a.len().max(b.len())).map(|i| (at(&a, i), at(&b, i))).find(|(x, y)| x != y).is_some_and(|(x, y)| x > y)
 }
 
-/// Release PC la plus récente dans la liste renvoyée par GitHub (déjà triée du plus récent au plus ancien).
+/// Release la plus récente qui contient une AppImage, dans la liste renvoyée par GitHub (déjà triée du plus récent au
+/// plus ancien). Une release sans paquet PC (correctif Android seul, ou construction PC ratée) est sautée.
 pub fn pick_release(text: &str) -> Option<Release> {
     let list: Value = serde_json::from_str(text).ok()?;
-    list.as_array()?.iter().find_map(release_of)
+    list.as_array()?.iter().filter_map(release_of).find(|r| r.appimage.is_some())
 }
 
-/// Lit une release ; `None` pour un brouillon, une préversion, une release Android ou une réponse incomplète.
+/// Lit une release ; `None` pour un brouillon, une préversion, un autre tag que `vX.Y.Z` ou une réponse incomplète.
 /// Seules les adresses du dépôt officiel sont acceptées.
 pub fn parse_release(text: &str) -> Option<Release> {
     release_of(&serde_json::from_str(text).ok()?)
