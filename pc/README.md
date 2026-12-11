@@ -20,16 +20,8 @@ Version Linux de [Unison](https://github.com/LuckyTheCookie/unison) (Android), �
 - **Mes fichiers** : écoute la musique de tes dossiers (MP3, M4A, FLAC, OGG, WAV), avec les tags et pochettes. Rien n'est copié ni modifié ; un fichier déplacé reste dans tes favoris et playlists.
 - **Wrapped** : un récap par mois et par an en stories (minutes, artistes, titres, habitudes, profil d'auditeur), calculé sur ton ordinateur, avec un quiz à envoyer à tes amis (liens compatibles avec l'app Android).
 - **Blind test** en solo sur tes favoris ou une playlist : quatre propositions, plus de points si tu réponds vite. Les titres restent cachés et n'entrent pas dans l'historique.
-- **Mise à jour intégrée** : au lancement, Unison cherche une nouvelle release GitHub. L'AppImage se met à jour toute seule si elle est **signée** (minisign) et que son empreinte SHA-256 est correcte ; sinon, ou avec un paquet, un bouton ouvre la page de téléchargement.
+- **Mise à jour intégrée** : au lancement, Unison cherche une nouvelle release GitHub. L'AppImage se met à jour toute seule (empreinte SHA-256 vérifiée) ; avec un paquet, un bouton ouvre la page de téléchargement.
   Les versions PC sont publiées sur [Unison-App/unison](https://github.com/Unison-App/unison/releases) avec un tag `pc-vX.Y.Z`, **sans** cocher « Set as latest release » : « Latest » reste la version Android, que lit l'updater du téléphone.
-
-### Publier une version
-
-L'empreinte donnée par GitHub prouve seulement que le fichier n'a pas été abîmé : n'importe qui pouvant publier une release pourrait en fournir une. La signature prouve qu'elle vient de la clé secrète, gardée hors du dépôt.
-
-1. Une seule fois : `minisign -G -p unison-release.pub -s ~/.minisign/unison-release.key` (avec un mot de passe). Copier la clé publique (2ᵉ ligne de `unison-release.pub`) dans `PUBLIC_KEY`, `src-tauri/crates/unison-net/src/update.rs`. La clé secrète ne va jamais dans le dépôt ni dans GitHub.
-2. À chaque version : `pnpm tauri build`, puis `minisign -S -s ~/.minisign/unison-release.key -m Unison_X.Y.Z_amd64.AppImage`.
-3. Publier l'AppImage **et** `Unison_X.Y.Z_amd64.AppImage.minisig` dans la release `pc-vX.Y.Z`.
 
 ## Dépendances
 `yt-dlp` (résolution des flux), `webkit2gtk-4.1`, `alsa-lib`. Garde `yt-dlp` à jour s'il cesse de fonctionner.
