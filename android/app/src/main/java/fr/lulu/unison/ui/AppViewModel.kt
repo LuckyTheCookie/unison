@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.async
@@ -438,16 +439,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val dismissedResume = MutableStateFlow("")
 
     /**
-     * Ce qu'on peut reprendre d'un autre appareil. Le compte n'est interrogé que lorsque l'écran l'affiche, et rien
-     * n'est proposé pendant qu'on écoute quelque chose ici.
+     * Ce qu'on peut reprendre d'un autre appareil. Le compte n'est relu qu'à des moments précis : l'app arrive à
+     * l'écran, la musique s'arrête ici, ou la liste des appareils ouverts change (celui qui s'en va a peut-être
+     * laissé une écoute). Rien n'est proposé pendant qu'on écoute quelque chose ici.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val resumeOffer: StateFlow<fr.lulu.unison.account.Resume.Offer?> by lazy {
-        val remote = kotlinx.coroutines.flow.flow {
-            while (true) {
-                emit(graph.librarySync.remotePlayback())
-                delay(3_000)
-            }
-        }
+        val remote = kotlinx.coroutines.flow.combine(
+            graph.foreground,
+            sessions.snapshot.map { it.anchor.playing }.distinctUntilChanged(),
+            graph.remote.devices.map { list -> list.map { it.id }.toSet() }.distinctUntilChanged(),
+        ) { shown, playing, _ -> shown && !playing }
+            .mapLatest { wanted -> if (wanted) graph.librarySync.remotePlayback() else null }
         kotlinx.coroutines.flow.combine(remote, sessions.snapshot, dismissedResume) { offer, s, dismissed ->
             val here = s.anchor
             offer?.takeIf {
@@ -458,11 +461,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
     }
 
-    /** L'appareil à piloter : un autre qui joue, ou, si rien ne joue ici, un autre en pause. */
-    val remoteDevice: StateFlow<fr.lulu.unison.account.Remote.Device?> by lazy {
-        kotlinx.coroutines.flow.combine(graph.remote.devices, sessions.snapshot) { devices, s ->
-            if (s.shared) null else devices.firstOrNull { it.track != null && (it.playing || !s.anchor.playing) }
+    /** Les appareils qu'on peut piloter, et celui qu'on pilote ([current]). */
+    data class RemoteChoice(val all: List<fr.lulu.unison.account.Remote.Device>, val current: fr.lulu.unison.account.Remote.Device)
+
+    private val pickedRemote = MutableStateFlow<String?>(null)
+    /** Appareil masqué avec ✕ → le titre qu'il jouait : il revient dès qu'il joue autre chose. */
+    private val closedRemotes = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Les autres appareils qui jouent, ou, si rien ne joue ici, ceux qui ont un titre en pause. */
+    val remoteChoice: StateFlow<RemoteChoice?> by lazy {
+        kotlinx.coroutines.flow.combine(graph.remote.devices, sessions.snapshot, pickedRemote, closedRemotes) { devices, s, picked, closed ->
+            val all = if (s.shared) emptyList() else devices.filter { d ->
+                val t = d.track
+                t != null && (d.playing || !s.anchor.playing) && closed[d.id] != t.id
+            }
+            val current = all.firstOrNull { it.id == picked } ?: all.firstOrNull()
+            current?.let { RemoteChoice(all, it) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+    }
+
+    fun pickRemote(device: String) { pickedRemote.value = device }
+
+    fun closeRemote(device: fr.lulu.unison.account.Remote.Device) {
+        val track = device.track ?: return
+        closedRemotes.value = closedRemotes.value + (device.id to track.id)
     }
 
     fun remoteSend(device: String, action: fr.lulu.unison.account.Remote.Action) = graph.remote.send(device, action)
@@ -470,10 +492,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Fait venir ici ce que joue [device], et le met en pause là-bas. */
     fun listenHere(device: fr.lulu.unison.account.Remote.Device) = viewModelScope.launch {
         val track = device.track?.takeUnless { fr.lulu.unison.library.LocalTrackId.isLocal(it.id) } ?: return@launch
-        graph.librarySync.takeOver(device.id)
         graph.remote.send(device.id, fr.lulu.unison.account.Remote.Action.Pause)
         graph.sessions.local.playAt(track, device.positionMs)
-        graph.librarySync.publishPlayback(fr.lulu.unison.account.Resume.Playing(track, device.positionMs, true), "téléphone")
+        graph.librarySync.publishPlayback(fr.lulu.unison.account.Resume.Playing(track, device.positionMs, true), fr.lulu.unison.account.Resume.deviceName)
     }
 
     fun dismissResume(trackId: String) { dismissedResume.value = trackId }
@@ -482,12 +503,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // La position a pu avancer depuis l'affichage.
         val offer = graph.librarySync.remotePlayback()
         if (offer == null) toast("Plus rien à reprendre") else {
-            graph.librarySync.takeOver(offer.device)
             // S'il est joignable en direct, il se met en pause immédiatement.
             graph.remote.send(offer.device, fr.lulu.unison.account.Remote.Action.Pause)
             graph.sessions.local.playAt(offer.track, offer.positionMs)
-            // L'autre appareil est prévenu tout de suite, sans attendre le prochain envoi.
-            graph.librarySync.publishPlayback(fr.lulu.unison.account.Resume.Playing(offer.track, offer.positionMs, true), "téléphone")
+            // La ligne du compte est maintenant la nôtre : l'offre ne revient pas sur les autres appareils.
+            graph.librarySync.publishPlayback(fr.lulu.unison.account.Resume.Playing(offer.track, offer.positionMs, true), fr.lulu.unison.account.Resume.deviceName)
         }
     }
 

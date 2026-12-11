@@ -9,13 +9,18 @@ import kotlin.math.abs
  */
 object Resume {
     /** Pendant la lecture, la position est redonnée à ce rythme. */
-    private const val EVERY_MS = 15_000L
+    private const val EVERY_MS = 60_000L
     /** Un écart plus grand que ça avec la position attendue est un saut : il est signalé tout de suite. */
     const val JUMP_MS = 5_000L
     /** Au-delà, un appareil qui se disait en lecture ne donne plus de nouvelles : sa position n'avance plus. */
-    private const val LIVE_MS = 40_000L
+    private const val LIVE_MS = 90_000L
     /** Une écoute plus ancienne n'est plus proposée. */
     private const val OFFER_FOR_MS = 12 * 3_600_000L
+
+    /** Le nom de ce téléphone, tel que les autres appareils l'affichent (« Pixel 8 »). */
+    val deviceName: String by lazy {
+        runCatching { android.os.Build.MODEL }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(64) ?: "Téléphone"
+    }
 
     /** Ce que joue cet appareil à un instant donné. */
     data class Playing(val track: Track, val positionMs: Long, val playing: Boolean)

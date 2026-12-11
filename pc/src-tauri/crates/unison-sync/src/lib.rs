@@ -102,8 +102,6 @@ pub struct Syncer {
     key: String,
     http: reqwest::Client,
     lock: tokio::sync::Mutex<()>,
-    /// La dernière reprise faite ici : (appareil à qui on a pris l'écoute, quand).
-    takeover: std::sync::Mutex<Option<(String, i64)>>,
     seen: std::sync::Mutex<Option<Seen>>,
 }
 
@@ -114,7 +112,7 @@ impl Syncer {
 
     pub fn with_server(account: Arc<Account>, library: Arc<Library>, state_path: PathBuf, device: String, rest: String, key: String) -> Self {
         let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().unwrap_or_default();
-        Self { account, library, state_path, device, rest, key, http, lock: Default::default(), takeover: Default::default(), seen: Default::default() }
+        Self { account, library, state_path, device, rest, key, http, lock: Default::default(), seen: Default::default() }
     }
 
     /// Une synchro. Les écoutes faites ici partent toujours ; le reste n'est relu que s'il a changé sur le compte
@@ -161,19 +159,7 @@ impl Syncer {
 
     /// Les marques du compte, ou None si le serveur ne les donne pas (migration pas encore appliquée).
     async fn marks(&self, token: &str) -> Option<Marks> {
-        let res = self
-            .http
-            .post(format!("{}/rpc/sync_marks", self.rest))
-            .header("apikey", &self.key)
-            .bearer_auth(token)
-            .json(&json!({}))
-            .send()
-            .await
-            .ok()?;
-        if !res.status().is_success() {
-            return None;
-        }
-        res.json().await.ok()
+        serde_json::from_value(self.rpc(token, "sync_marks").await?).ok()
     }
 
     fn favorites_changed(&self, state: &State) -> Result<bool, String> {
@@ -194,51 +180,60 @@ impl Syncer {
 
     // ---- reprise de lecture ----
 
-    /// Dit au compte ce que joue cet appareil. Sans effet si l'on n'est pas connecté.
+    /// Dit au compte ce que joue cet appareil. Sans effet si l'on n'est pas connecté. L'heure est mise par le serveur.
     pub async fn publish_playback(&self, now: &resume::Playing, device_name: &str) -> Result<(), String> {
         let Some(token) = self.account.access_token().await else { return Ok(()) };
-        let mut track = serde_json::to_value(short(&now.track)).map_err(text)?;
-        if let Some((from, at)) = self.takeover.lock().unwrap().clone() {
-            track["takeoverFrom"] = json!(from);
-            track["takeoverAt"] = json!(at);
-        }
         let row = json!({
-            "device": self.device, "device_name": cut(device_name, 64), "track": track,
+            "device": self.device, "device_name": cut(device_name, 64), "track": short(&now.track),
             "position_ms": now.position_ms.max(0), "playing": now.playing, "changed_at": now_ms(),
         });
         self.upsert(&token, "playback_state", "user_id", "merge-duplicates", &[row]).await
     }
 
-    /// Ce qu'un autre appareil du compte écoute, ou écoutait il y a peu.
+    /// Ce qu'un autre appareil du compte écoute, ou écoutait il y a peu. L'âge de la ligne vient du serveur
+    /// (`my_playback`), pour qu'une horloge décalée ici ne fausse pas la position ; sans la migration, on lit la table.
     pub async fn remote_playback(&self) -> Result<Option<resume::Offer>, String> {
         let Some(token) = self.account.access_token().await else { return Ok(None) };
-        let rows = self.get(&token, "playback_state", &[("select", "*".to_string())]).await?;
-        Ok(rows.first().and_then(|r| {
-            let remote = resume::Remote {
-                device: string(r, "device"),
-                device_name: string(r, "device_name"),
-                track: serde_json::from_value(r["track"].clone()).ok()?,
-                position_ms: number(r, "position_ms"),
-                playing: flag(r, "playing"),
-                changed_at: number(r, "changed_at"),
-            };
-            resume::offer(remote, &self.device, now_ms())
-        }))
+        let at = now_ms();
+        let row = match self.rpc(&token, "my_playback").await {
+            Some(v) => v,
+            None => self.get(&token, "playback_state", &[("select", "*".to_string())]).await?.into_iter().next().unwrap_or(Value::Null),
+        };
+        if row.is_null() {
+            return Ok(None);
+        }
+        let changed_at = match row["age_ms"].as_i64() {
+            Some(age) => at - age,
+            None => number(&row, "changed_at"),
+        };
+        let Ok(track) = serde_json::from_value(row["track"].clone()) else { return Ok(None) };
+        let remote = resume::Remote {
+            device: string(&row, "device"),
+            device_name: string(&row, "device_name"),
+            track,
+            position_ms: number(&row, "position_ms"),
+            playing: flag(&row, "playing"),
+            changed_at,
+        };
+        Ok(resume::offer(remote, &self.device, at))
     }
 
-    /// On vient de reprendre ici l'écoute de l'appareil `from` : il sera prié de se mettre en pause.
-    pub fn take_over(&self, from: &str) {
-        *self.takeover.lock().unwrap() = Some((from.to_owned(), now_ms()));
-    }
-
-    /// Un autre appareil a-t-il repris notre écoute depuis `after` ? Renvoie la date de cette reprise.
-    pub async fn taken_over(&self, after: i64) -> Result<Option<i64>, String> {
-        let Some(token) = self.account.access_token().await else { return Ok(None) };
-        let rows = self.get(&token, "playback_state", &[("select", "device,track".to_string())]).await?;
-        Ok(rows.first().and_then(|r| {
-            let at = number(&r["track"], "takeoverAt");
-            (string(r, "device") != self.device && string(&r["track"], "takeoverFrom") == self.device && at > after).then_some(at)
-        }))
+    /// Appelle une fonction du serveur sans argument ; None si elle n'existe pas (migration pas encore appliquée)
+    /// ou si le serveur est injoignable.
+    async fn rpc(&self, token: &str, name: &str) -> Option<Value> {
+        let res = self
+            .http
+            .post(format!("{}/rpc/{name}", self.rest))
+            .header("apikey", &self.key)
+            .bearer_auth(token)
+            .json(&json!({}))
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        res.json().await.ok()
     }
 
     // ---- écoutes ----

@@ -177,7 +177,6 @@ pub fn resume_play(s: State<'_, AppState>, device: String, track: Track, positio
     if track.id.starts_with("local:") {
         return;
     }
-    s.sync.take_over(&device);
     // S'il est joignable en direct, il se met en pause immédiatement.
     s.remote.send(&device, unison_sync::remote::Action::Pause);
     s.ctl.play_at(track.clone(), position_ms);
@@ -185,7 +184,7 @@ pub fn resume_play(s: State<'_, AppState>, device: String, track: Track, positio
     let sync = s.sync.clone();
     tauri::async_runtime::spawn(async move {
         let now = unison_sync::resume::Playing { track, position_ms, playing: true };
-        if let Err(e) = sync.publish_playback(&now, "PC").await {
+        if let Err(e) = sync.publish_playback(&now, &crate::device_name()).await {
             eprintln!("reprise de lecture : {e}");
         }
     });

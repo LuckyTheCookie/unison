@@ -14,10 +14,11 @@ use unison_net::account::Account;
 
 use crate::resume::Playing;
 
-/// Un appareil redit son état à ce rythme, même sans changement.
-const STATE_EVERY_MS: i64 = 10_000;
-/// Sans nouvelles pendant ce temps, un appareil n'est plus là.
-const GONE_AFTER_MS: i64 = 25_000;
+/// Un appareil redit son état à ce rythme, même sans changement. Doit rester sous 25 s : c'est le délai après lequel
+/// les versions d'avant décembre 2026 considèrent un appareil parti.
+const STATE_EVERY_MS: i64 = 20_000;
+/// Sans nouvelles pendant ce temps, un appareil n'est plus là (deux battements manqués).
+const GONE_AFTER_MS: i64 = 45_000;
 /// Un écart plus grand que ça avec la position attendue est un saut : il est signalé tout de suite.
 const JUMP_MS: i64 = 2_000;
 const HEARTBEAT_EVERY_MS: i64 = 20_000;
@@ -106,6 +107,19 @@ impl Devices {
         }
     }
 
+    /// Ce qui change l'affichage : qui est là, ce qu'il joue, et ce qu'il a dit de sa position. La position qui avance
+    /// toute seule n'en fait pas partie, l'interface la calcule.
+    pub fn shape(&self, at: i64) -> Vec<(String, Option<String>, bool, i64)> {
+        let mut v: Vec<_> = self
+            .0
+            .values()
+            .filter(|(_, seen)| at - seen <= GONE_AFTER_MS)
+            .map(|(d, seen)| (d.id.clone(), d.track.as_ref().map(|t| t.id.clone()), d.playing, d.position_ms - if d.playing { *seen } else { 0 }))
+            .collect();
+        v.sort();
+        v
+    }
+
     /// Les appareils présents, avec leur position avancée jusqu'à `at`.
     pub fn list(&self, at: i64) -> Vec<Device> {
         let mut list: Vec<Device> = self
@@ -162,6 +176,8 @@ pub struct Remote {
     inbox: tokio::sync::Mutex<mpsc::UnboundedReceiver<Message>>,
     /// Réveillé quand un autre appareil annonce un changement de la bibliothèque.
     pub changed: tokio::sync::Notify,
+    /// Augmente à chaque changement de la liste des appareils (voir [`Devices::shape`]).
+    shown: tokio::sync::watch::Sender<u64>,
 }
 
 impl Remote {
@@ -181,6 +197,7 @@ impl Remote {
             outbox,
             inbox: tokio::sync::Mutex::new(inbox),
             changed: Default::default(),
+            shown: tokio::sync::watch::channel(0).0,
         }
     }
 
@@ -191,6 +208,16 @@ impl Remote {
     /// Demande à l'appareil `to` de faire `action`.
     pub fn send(&self, to: &str, action: Action) {
         let _ = self.outbox.send(Message::Command { from: self.device.clone(), to: to.into(), action });
+    }
+
+    /// Pour être prévenu quand la liste des appareils change.
+    pub fn watch(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.shown.subscribe()
+    }
+
+    /// Dit au revoir aux autres appareils (à la fermeture de l'app) : ils cessent tout de suite de l'afficher.
+    pub fn leave(&self) {
+        let _ = self.outbox.send(Message::Bye { from: self.device.clone() });
     }
 
     /// Prévient les autres appareils qu'on vient d'envoyer des favoris ou des playlists.
@@ -211,6 +238,7 @@ impl Remote {
                     eprintln!("contrôle à distance : {e}");
                 }
                 self.devices.lock().unwrap().0.clear();
+                self.shown.send_modify(|n| *n += 1);
                 // Une connexion qui a tenu repart vite ; un refus répété s'espace.
                 wait = if system_now() - started > 60_000 { 1 } else { (wait * 2).min(60) };
             } else {
@@ -244,6 +272,7 @@ impl Remote {
 
         let mut joined = false;
         let mut said: Option<(Option<Playing>, i64)> = None;
+        let mut shape = vec![];
         let mut beat_at = system_now();
         let mut tick = tokio::time::interval(TICK);
         loop {
@@ -320,6 +349,11 @@ impl Remote {
                         return Err("pas de réponse du canal".into());
                     }
                 }
+            }
+            let now_shape = self.devices.lock().unwrap().shape(system_now());
+            if now_shape != shape {
+                shape = now_shape;
+                self.shown.send_modify(|n| *n += 1);
             }
             for f in out {
                 socket.send(f).await.map_err(|e| e.to_string())?;

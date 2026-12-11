@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,7 +25,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lulu.unison.R
 import fr.lulu.unison.account.Remote
 import fr.lulu.unison.ui.AppViewModel
+import fr.lulu.unison.ui.components.Chip
 import fr.lulu.unison.ui.components.GlassButton
+import fr.lulu.unison.ui.components.IconBtn
 import fr.lulu.unison.ui.components.GlassPanel
 import fr.lulu.unison.ui.components.PrimaryButton
 import fr.lulu.unison.ui.theme.Ink
@@ -35,14 +40,14 @@ import fr.lulu.unison.ui.theme.Type
 @Composable
 fun ResumeBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
     val offer by vm.resumeOffer.collectAsStateWithLifecycle()
-    val remote by vm.remoteDevice.collectAsStateWithLifecycle()
+    val remote by vm.remoteChoice.collectAsStateWithLifecycle()
     remote?.let { return RemotePanel(vm, it, modifier) }
     val o = offer ?: return
     GlassPanel(modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         Column {
             val seconds = o.positionMs / 1000
             Text(
-                "${if (o.live) "En cours" else "Écouté"} sur ton ${o.deviceName} · %d:%02d".format(seconds / 60, seconds % 60),
+                "${if (o.live) "En cours" else "Écouté"} sur ${o.deviceName} · %d:%02d".format(seconds / 60, seconds % 60),
                 style = Type.Caption, color = Ink.Tertiary,
             )
             Text(o.track.title, style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -57,16 +62,29 @@ fun ResumeBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RemotePanel(vm: AppViewModel, device: Remote.Device, modifier: Modifier) {
+private fun RemotePanel(vm: AppViewModel, choice: AppViewModel.RemoteChoice, modifier: Modifier) {
+    val device = choice.current
     val track = device.track ?: return
     val duration = track.durationMs.coerceAtLeast(1)
     // La valeur sous le doigt pendant qu'on déplace le curseur.
     var scrub by remember(track.id) { mutableStateOf<Float?>(null) }
     GlassPanel(modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         Column {
-            Text("${if (device.playing) "En cours" else "En pause"} sur ton ${device.name}", style = Type.Caption, color = Ink.Tertiary)
-            Text(track.title, style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = Type.Caption, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Plusieurs appareils à piloter : on choisit lequel.
+            if (choice.all.size > 1) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    choice.all.forEach { d -> Chip(d.name, d.id == device.id, { vm.pickRemote(d.id) }) }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text("${if (device.playing) "En cours" else "En pause"} sur ${device.name}", style = Type.Caption, color = Ink.Tertiary)
+                    Text(track.title, style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = Type.Caption, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconBtn(R.drawable.ic_close_line, "Masquer", { vm.closeRemote(device) }, size = 36.dp, iconSize = 16.dp, tint = Ink.Secondary)
+            }
             Slider(
                 value = scrub ?: device.positionMs.toFloat().coerceIn(0f, duration.toFloat()),
                 onValueChange = { scrub = it },
