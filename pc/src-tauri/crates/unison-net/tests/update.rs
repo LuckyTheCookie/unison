@@ -17,17 +17,27 @@ fn release(url: &str, digest: &str, flags: &str) -> String {
     format!(
         r#"{{"tag_name":"pc-v0.2.0",{flags}"body":" Nouveautés ","html_url":"https://github.com/Unison-App/unison/releases/tag/pc-v0.2.0",
         "assets":[{{"name":"Unison_0.2.0_amd64.deb","browser_download_url":"x"}},
-        {{"name":"Unison_0.2.0_amd64.AppImage","size":12,"browser_download_url":"{url}","digest":"{digest}"}}]}}"#
+        {{"name":"Unison_0.2.0_amd64.AppImage","size":12,"browser_download_url":"{url}","digest":"{digest}"}},
+        {{"name":"Unison_0.2.0_amd64.AppImage.minisig","browser_download_url":"{SIG_URL}"}}]}}"#
     )
 }
 
 const GOOD: &str = "https://github.com/Unison-App/unison/releases/download/pc-v0.2.0/Unison_0.2.0_amd64.AppImage";
+const SIG_URL: &str = "https://github.com/Unison-App/unison/releases/download/pc-v0.2.0/Unison_0.2.0_amd64.AppImage.minisig";
+
+/// Clé et signature jetables (minisign, empreinte BLAKE2b) de « nouvelle version », créées pour ces tests.
+const TEST_KEY: &str = "RWTuGG3J59IbCaCWDMg1ZkVYTbeS8oU0iFqaYYXldg4eJiJzq0vawcac";
+const TEST_SIGNATURE: &str = "untrusted comment: signature from minisign secret key
+RUTuGG3J59IbCZFYxfGSArd/bmcLQdwYqN8MzlLDTuBZubnLpGztnAKTGm+9qajFB+L+Kpgv3NAQcbf7iREhhQGtsGm6cL/PEwc=
+trusted comment: timestamp:0\tfile:Unison.AppImage
+Cwwn/xtJQ65V9gpM1vInMZOyvtmW2GKVOWqfAnDaQMQDXrHlaXMX4RMw6zHrUVU5lTBXkwIqL7x4ZB0/r5raDw==
+";
 
 #[test]
 fn reads_release_and_appimage() {
     let r = parse_release(&release(GOOD, &format!("sha256:{HASH}"), "")).unwrap();
     assert_eq!((r.version.as_str(), r.notes.as_str()), ("0.2.0", "Nouveautés"));
-    assert_eq!(r.appimage, Some(Asset { url: GOOD.into(), sha256: HASH.into(), size: 12 }));
+    assert_eq!(r.appimage, Some(Asset { url: GOOD.into(), sha256: HASH.into(), size: 12, signature: SIG_URL.into() }));
 }
 
 #[test]
@@ -35,6 +45,18 @@ fn refuses_untrusted_or_unverifiable_downloads() {
     let elsewhere = release("https://example.com/Unison.AppImage", &format!("sha256:{HASH}"), "");
     assert_eq!(parse_release(&elsewhere).unwrap().appimage, None);
     assert_eq!(parse_release(&release(GOOD, "", "")).unwrap().appimage, None);
+    // Sans signature publiée à côté, pas d'installation automatique.
+    let unsigned = release(GOOD, &format!("sha256:{HASH}"), "").replace(".AppImage.minisig", ".AppImage.sig");
+    assert_eq!(parse_release(&unsigned).unwrap().appimage, None);
+}
+
+#[test]
+fn only_a_signature_from_the_release_key_is_accepted() {
+    assert!(verify(b"nouvelle version", TEST_SIGNATURE, TEST_KEY).is_ok());
+    assert!(verify(b"version piegee", TEST_SIGNATURE, TEST_KEY).is_err());
+    assert!(verify(b"nouvelle version", "pas une signature", TEST_KEY).is_err());
+    let other = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
+    assert!(verify(b"nouvelle version", TEST_SIGNATURE, other).is_err());
 }
 
 #[test]
@@ -75,13 +97,22 @@ async fn replaces_file_only_when_hash_matches() {
     let app = dir.join("Unison.AppImage");
     std::fs::write(&app, "ancienne").unwrap();
 
-    let bad = Asset { url: serve(b"nouvelle version").await, sha256: HASH.into(), size: 0 };
-    assert!(replace_with(&bad, &app, |_| {}).await.is_err());
+    let signed = |url: String, sha256: String, signature: String| Asset { url, sha256, size: 0, signature };
+
+    let bad = signed(serve(b"nouvelle version").await, HASH.into(), serve(TEST_SIGNATURE.as_bytes()).await);
+    assert!(replace_with(&bad, &app, TEST_KEY, |_| {}).await.is_err());
     assert_eq!(std::fs::read_to_string(&app).unwrap(), "ancienne");
     assert!(!dir.join("Unison.AppImage.new").exists());
 
-    let ok = Asset { url: serve(b"nouvelle version").await, sha256: good, size: 0 };
-    replace_with(&ok, &app, |_| {}).await.unwrap();
+    // Bonne empreinte, mais signée par une autre clé : refusée aussi.
+    let forged = signed(serve(b"nouvelle version").await, good.clone(), serve(TEST_SIGNATURE.as_bytes()).await);
+    let other = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
+    assert!(replace_with(&forged, &app, other, |_| {}).await.is_err());
+    assert_eq!(std::fs::read_to_string(&app).unwrap(), "ancienne");
+    assert!(!dir.join("Unison.AppImage.new").exists());
+
+    let ok = signed(serve(b"nouvelle version").await, good, serve(TEST_SIGNATURE.as_bytes()).await);
+    replace_with(&ok, &app, TEST_KEY, |_| {}).await.unwrap();
     assert_eq!(std::fs::read_to_string(&app).unwrap(), "nouvelle version");
     #[cfg(unix)]
     {
