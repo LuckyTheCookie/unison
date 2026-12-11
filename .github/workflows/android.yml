@@ -1,9 +1,9 @@
 name: Android
 on:
   push:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "protocol/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "protocol/**", ".github/workflows/android.yml"]
 jobs:
   test:
     runs-on: ubuntu-24.04
