@@ -26,7 +26,7 @@ fn appimage() -> Option<PathBuf> {
 pub async fn check_update(app: AppHandle) -> Result<Option<Available>, String> {
     let current = app.package_info().version.to_string();
     Ok(update::latest().await?.filter(|r| update::is_newer(&r.version, &current)).map(|r| Available {
-        installable: r.appimage.is_some() && appimage().is_some(),
+        installable: r.appimage.is_some() && update::PUBLIC_KEY.is_some() && appimage().is_some(),
         version: r.version,
         notes: r.notes,
         page: r.page,
@@ -45,9 +45,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         let target = appimage().ok_or("Cette installation ne peut pas se mettre à jour toute seule")?;
         let current = app.package_info().version.to_string();
         let release = update::latest().await?.filter(|r| update::is_newer(&r.version, &current)).ok_or("Unison est déjà à jour")?;
-        let asset = release.appimage.ok_or("Cette version n'a pas d'AppImage")?;
+        let asset = release.appimage.ok_or("Cette version n'a pas d'AppImage signée")?;
+        let key = update::PUBLIC_KEY.ok_or("Cette installation ne vérifie pas encore les signatures : télécharge la version depuis sa page")?;
         let events = app.clone();
-        update::replace_with(&asset, &target, move |p| {
+        update::replace_with(&asset, &target, key, move |p| {
             let _ = events.emit("update-progress", p);
         })
         .await
