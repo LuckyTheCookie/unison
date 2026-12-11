@@ -1,0 +1,59 @@
+//! Le protocole du canal temps réel, tel qu'écrit dans `protocol/fixtures/remote.json` et testé aussi par l'app
+//! Android (`ProtocolFixturesTest.kt`) : les deux apps ne peuvent plus s'écarter sans qu'un test casse.
+use serde_json::Value;
+use std::collections::BTreeMap;
+use unison_core::model::Track;
+use unison_sync::remote::{Action, Message};
+
+const FIXTURES: &str = include_str!("../../../../../protocol/fixtures/remote.json");
+
+fn expected() -> BTreeMap<&'static str, Message> {
+    let command = |action| Message::Command { from: "pc".into(), to: "phone".into(), action };
+    let state = |track: Option<Track>, position_ms, playing| Message::State { from: "pc".into(), name: "Bureau".into(), track, position_ms, playing };
+    let track = Track {
+        id: "a".into(),
+        title: "Titre".into(),
+        artist: "Artiste".into(),
+        album: "Album".into(),
+        cover: "https://example.com/a.jpg".into(),
+        duration_ms: 200_000,
+        explicit: false,
+    };
+    BTreeMap::from([
+        ("hello", Message::Hello { from: "pc".into() }),
+        ("stateIdle", state(None, 0, false)),
+        ("statePlaying", state(Some(track), 10_000, true)),
+        ("play", command(Action::Play)),
+        ("pause", command(Action::Pause)),
+        ("next", command(Action::Next)),
+        ("previous", command(Action::Previous)),
+        ("seek", command(Action::Seek { position_ms: 5_000 })),
+        ("changed", Message::Changed { from: "pc".into() }),
+        ("bye", Message::Bye { from: "pc".into() }),
+    ])
+}
+
+fn list(side: &str) -> BTreeMap<String, Value> {
+    let all: Value = serde_json::from_str(FIXTURES).unwrap();
+    serde_json::from_value(all[side].clone()).unwrap()
+}
+
+#[test]
+fn the_desktop_sends_exactly_its_fixtures() {
+    let fixtures = list("fromPc");
+    for (name, message) in expected() {
+        assert_eq!(serde_json::to_value(&message).unwrap(), fixtures[name], "{name}");
+    }
+    assert_eq!(fixtures.len(), expected().len());
+}
+
+#[test]
+fn the_desktop_reads_what_both_apps_send() {
+    for side in ["fromPc", "fromAndroid"] {
+        let fixtures = list(side);
+        for (name, message) in expected() {
+            let read: Message = serde_json::from_value(fixtures[name].clone()).unwrap_or_else(|e| panic!("{side}.{name} : {e}"));
+            assert_eq!(read, message, "{side}.{name}");
+        }
+    }
+}
