@@ -79,9 +79,12 @@ fn clip_is_hidden_not_recorded_and_queue_comes_back() {
     let uid = c.blind_clip(track("x"), 10_000).unwrap();
     assert!(wait(|| c.current_position().is_some_and(|(u, ms)| u == uid && ms > 10_200)), "l'extrait ne démarre pas au bon endroit");
 
-    // Les touches média ne peuvent pas sauter l'extrait.
+    // Les touches média ne peuvent pas sauter l'extrait, ni une reprise venue d'un autre appareil le remplacer.
     c.dispatch(Cmd::Skip);
     assert_eq!(c.snapshot().anchor.item.unwrap().uid, uid);
+    c.play_at(track("b"), 0);
+    assert_eq!(c.snapshot().anchor.item.unwrap().uid, uid);
+    assert_eq!(c.snapshot_for_ui().anchor.item.unwrap().track.title, "Blind test");
 
     let during = shown.lock().unwrap().clone();
     assert!(!during.is_empty() && during.iter().all(|s| !s.contains("secret") && !s.contains("mystère") && !s.starts_with('x')), "titre visible : {during:?}");
@@ -100,3 +103,44 @@ fn clip_is_hidden_not_recorded_and_queue_comes_back() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Invité d'une session dont l'hôte Android lance un blind test : le PC ne sait pas jouer, mais il cache le titre et
+/// ne compte pas les extraits comme des écoutes.
+#[test]
+fn a_blind_test_from_an_android_host_stays_hidden() {
+    let dir = std::env::temp_dir().join(format!("unison-blind-guest-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    wav(&dir.join("x.m4a"), 30);
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let shown: Arc<Mutex<Vec<String>>> = Default::default();
+    let seen = shown.clone();
+    let lib = Arc::new(Library::in_memory().unwrap());
+    let c = Controller::start(
+        Config { sources: Arc::new(|_| None), me: Member { id: "me".into(), name: "Moi".into(), color: 1, is_host: false }, yt_dlp: "false".into(), downloads_dir: Some(dir.clone()), sink: Sink::Discard { rate: 48_000 } },
+        lib.clone(),
+        Arc::new(move |e| {
+            if let UiEvent::State { snapshot } = e {
+                seen.lock().unwrap().extend(snapshot.anchor.item.map(|i| format!("{} {} {}", i.track.id, i.track.title, i.track.artist)));
+            }
+        }),
+        rt.handle().clone(),
+    )
+    .unwrap();
+
+    // Ce que l'hôte Android envoie : le titre (pour le jouer) et la partie (que le PC ne lit pas).
+    let snap: SessionSnapshot = serde_json::from_value(serde_json::json!({
+        "sessionId": "s", "hostName": "Téléphone", "version": 3,
+        "anchor": { "item": { "uid": "r1", "track": { "id": "x", "title": "secret x", "artist": "mystère", "durationMs": 30000 }, "addedBy": "blind" },
+                    "positionMs": 0, "hostTimeMs": 0, "playing": true },
+        "blind": { "round": 0, "phase": "GUESS", "rounds": [] }
+    }))
+    .unwrap();
+    assert!(snap.blind.is_some());
+    c.adopt(snap);
+    assert!(c.in_blind_test());
+    assert_eq!(c.snapshot_for_ui().anchor.item.unwrap().track.artist, "Réponds depuis un téléphone");
+    std::thread::sleep(Duration::from_secs(3));
+    let during = shown.lock().unwrap().clone();
+    assert!(!during.is_empty() && during.iter().all(|s| !s.contains("secret") && !s.contains("mystère")), "titre visible : {during:?}");
+    assert!(lib.history(10).unwrap().is_empty(), "l'extrait est dans l'historique");
+    let _ = std::fs::remove_dir_all(dir);
+}

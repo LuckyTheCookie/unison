@@ -77,7 +77,7 @@ pub async fn lyrics(s: State<'_, AppState>, track: Track) -> R<Option<Lyrics>> {
 
 #[tauri::command]
 pub fn snapshot(s: State<'_, AppState>) -> SessionSnapshot {
-    s.ctl.snapshot()
+    s.ctl.snapshot_for_ui()
 }
 
 #[tauri::command]

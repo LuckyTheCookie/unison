@@ -112,6 +112,8 @@ pub struct State {
     /// Volume choisi par l'utilisateur, avant la baisse du minuteur de sommeil.
     volume: f32,
     sleep: Option<SleepTimer>,
+    /// Baisse du minuteur appliquée en dernier : le volume n'est redonné au moteur que quand elle change.
+    sleep_gain: f32,
 }
 
 #[derive(Clone)]
@@ -147,8 +149,10 @@ pub struct Config {
 
 /// Copie de l'état sans rien qui permette de reconnaître le titre (interface, touches média, Discord).
 fn masked(mut s: SessionSnapshot) -> SessionSnapshot {
+    // Partie lancée par un téléphone hôte : les réponses se donnent sur un téléphone.
+    let hint = if s.blind.is_some() { "Réponds depuis un téléphone" } else { "Devine le titre" };
     if let Some(item) = s.anchor.item.as_mut() {
-        item.track = Track { id: format!("blind:{}", item.uid), title: "Blind test".into(), artist: "Devine le titre".into(), duration_ms: item.track.duration_ms, ..Default::default() };
+        item.track = Track { id: format!("blind:{}", item.uid), title: "Blind test".into(), artist: hint.into(), duration_ms: item.track.duration_ms, ..Default::default() };
     }
     s
 }
@@ -253,6 +257,7 @@ impl Controller {
             blind: None,
             volume: 1.0,
             sleep: None,
+            sleep_gain: 1.0,
         };
         let c = Controller {
             st: Arc::new(Mutex::new(st)),
@@ -298,9 +303,17 @@ impl Controller {
         self.st.lock().unwrap().snap.clone()
     }
 
-    /// A blind test hides the track: nothing should show or control it from outside.
+    /// A blind test hides the track: nothing should show or control it from outside. That is this computer's own
+    /// game, or one an Android host started in a shared session.
     pub fn in_blind_test(&self) -> bool {
-        self.st.lock().unwrap().blind.is_some()
+        let st = self.st.lock().unwrap();
+        st.blind.is_some() || st.snap.blind.is_some()
+    }
+
+    /// L'état tel que l'interface peut le montrer : le titre à deviner d'un blind test est caché.
+    pub fn snapshot_for_ui(&self) -> SessionSnapshot {
+        let snap = self.snapshot();
+        if self.in_blind_test() { masked(snap) } else { snap }
     }
 
     pub fn me(&self) -> Member {
@@ -346,7 +359,8 @@ impl Controller {
                 return false;
             }
             st.sleep = Some(timer);
-            self.engine.set_volume(st.volume * timer.gain(system_now()));
+            st.sleep_gain = timer.gain(system_now());
+            self.engine.set_volume(st.volume * st.sleep_gain);
             if timer == SleepTimer::TrackEnd {
                 // Le titre suivant ne doit pas s'enchaîner, même s'il est déjà préparé.
                 st.preloaded = None;
@@ -364,6 +378,7 @@ impl Controller {
             if st.sleep.take().is_none() {
                 return;
             }
+            st.sleep_gain = 1.0;
             self.engine.set_volume(st.volume);
         }
         (self.ui)(UiEvent::Sleep { timer: None });
@@ -377,13 +392,16 @@ impl Controller {
     /// Baisse le son à l'approche de l'arrêt, puis met en pause ; annule le minuteur si on passe à plusieurs.
     fn sleep_tick(&self) {
         let (expired, shared) = {
-            let st = self.st.lock().unwrap();
+            let mut st = self.st.lock().unwrap();
             let Some(timer) = st.sleep else { return };
             let now = system_now();
             let shared = !Self::alone(&st);
             let expired = !shared && timer.due(now);
-            if !shared && !expired {
-                self.engine.set_volume(st.volume * timer.gain(now));
+            let gain = timer.gain(now);
+            // Hors des dernières secondes, le gain reste 1 : rien à redire au moteur 40 fois par seconde.
+            if !shared && !expired && (gain - st.sleep_gain).abs() > 0.002 {
+                st.sleep_gain = gain;
+                self.engine.set_volume(st.volume * gain);
             }
             (expired, shared)
         };
@@ -514,7 +532,7 @@ impl Controller {
     pub fn play_at(&self, track: Track, position_ms: i64) {
         let snap = {
             let mut st = self.st.lock().unwrap();
-            if matches!(st.role, Role::Guest) || st.snap.shared() {
+            if matches!(st.role, Role::Guest) || st.snap.shared() || st.blind.is_some() {
                 return;
             }
             let me = st.me.id.clone();
@@ -529,7 +547,7 @@ impl Controller {
 
     pub fn publish(&self, snap: SessionSnapshot) {
         crate::together::broadcast(self, &snap);
-        let hidden = self.st.lock().unwrap().blind.is_some();
+        let hidden = self.st.lock().unwrap().blind.is_some() || snap.blind.is_some();
         let shown = if hidden { masked(snap) } else { snap };
         (self.ui)(UiEvent::State { snapshot: shown });
         self.reconcile();
@@ -544,7 +562,8 @@ impl Controller {
             }
             st.snap = snap.clone();
         }
-        (self.ui)(UiEvent::State { snapshot: snap });
+        let shown = if snap.blind.is_some() { masked(snap) } else { snap };
+        (self.ui)(UiEvent::State { snapshot: shown });
         self.reconcile();
     }
 
@@ -791,7 +810,7 @@ impl Controller {
                         }
                     }
                     // Les extraits d'un blind test n'entrent pas dans l'historique.
-                    if let Some(uid) = uid.filter(|_| st.blind.is_none()) {
+                    if let Some(uid) = uid.filter(|_| st.blind.is_none() && st.snap.blind.is_none()) {
                         let item = std::iter::once(&st.snap.anchor.item).flatten().chain(st.snap.queue.iter()).find(|i| i.uid == uid).cloned();
                         if let Some(item) = item {
                             record = Some((item.track.clone(), st.ctx.clone(), item.added_by == AUTO));
