@@ -298,6 +298,11 @@ impl Controller {
         self.st.lock().unwrap().snap.clone()
     }
 
+    /// A blind test hides the track: nothing should show or control it from outside.
+    pub fn in_blind_test(&self) -> bool {
+        self.st.lock().unwrap().blind.is_some()
+    }
+
     pub fn me(&self) -> Member {
         self.st.lock().unwrap().me.clone()
     }

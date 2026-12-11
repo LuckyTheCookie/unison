@@ -72,7 +72,10 @@ fn clip_is_hidden_not_recorded_and_queue_comes_back() {
     shown.lock().unwrap().clear();
 
     assert!(c.blind_clip(track("x"), 0).is_err(), "extrait sans partie");
+    assert!(!c.in_blind_test());
     c.blind_start().unwrap();
+    // Other devices of the account (remote control, resume) must not see or drive the game.
+    assert!(c.in_blind_test());
     let uid = c.blind_clip(track("x"), 10_000).unwrap();
     assert!(wait(|| c.current_position().is_some_and(|(u, ms)| u == uid && ms > 10_200)), "l'extrait ne démarre pas au bon endroit");
 
@@ -85,6 +88,7 @@ fn clip_is_hidden_not_recorded_and_queue_comes_back() {
     assert_eq!(lib.history(10).unwrap().len(), 1, "l'extrait est dans l'historique");
 
     c.blind_end();
+    assert!(!c.in_blind_test());
     let s = c.snapshot();
     assert_eq!(s.anchor.item.unwrap().track.id, "a");
     assert!(!s.anchor.playing);
@@ -95,3 +99,4 @@ fn clip_is_hidden_not_recorded_and_queue_comes_back() {
     assert!(wait(|| c.snapshot().anchor.playing && c.current_position().is_some()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
