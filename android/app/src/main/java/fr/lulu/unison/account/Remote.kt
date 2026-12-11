@@ -6,7 +6,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.selects.onTimeout
@@ -56,6 +59,8 @@ class Remote(
         data class State(val from: String, val name: String, val track: Track?, val positionMs: Long, val playing: Boolean) : Message
         data class Command(val from: String, val to: String, val action: Action) : Message
         data class Bye(val from: String) : Message
+        /** « J'ai changé des favoris ou des playlists » : les autres se synchronisent tout de suite. */
+        data class Changed(val from: String) : Message
     }
 
     /** Un autre appareil du compte ; [positionMs] est estimée au moment de la liste. */
@@ -66,6 +71,7 @@ class Remote(
         data object Nothing : Reaction
         data object SendState : Reaction
         data class Perform(val action: Action) : Reaction
+        data object Sync : Reaction
     }
 
     /** Les autres appareils entendus récemment. */
@@ -78,6 +84,7 @@ class Remote(
                 is Message.State -> if (m.from != me) seen[m.from] = Device(m.from, m.name, m.track, m.positionMs, m.playing) to at
                 is Message.Command -> if (m.to == me && m.from != me) return Reaction.Perform(m.action)
                 is Message.Bye -> seen.remove(m.from)
+                is Message.Changed -> if (m.from != me) return Reaction.Sync
             }
             return Reaction.Nothing
         }
@@ -106,9 +113,15 @@ class Remote(
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     val devices: StateFlow<List<Device>> = _devices.asStateFlow()
     private val outbox = Channel<Message>(Channel.UNLIMITED)
+    private val _changed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Un autre appareil annonce un changement de la bibliothèque. */
+    val changed: SharedFlow<Unit> = _changed.asSharedFlow()
 
     /** Demande à l'appareil [to] de faire [action]. */
     fun send(to: String, action: Action) { outbox.trySend(Message.Command(deviceId, to, action)) }
+
+    /** Prévient les autres appareils qu'on vient d'envoyer des favoris ou des playlists. */
+    fun announceChanged() { outbox.trySend(Message.Changed(deviceId)) }
 
     /** Reste sur le canal tant qu'un compte est connecté, et s'y reconnecte après une coupure. */
     suspend fun run(player: Player) {
@@ -193,6 +206,7 @@ class Remote(
                             when (val r = message?.let { devices.receive(it, deviceId, now()) }) {
                                 Reaction.SendState -> said = null
                                 is Reaction.Perform -> player.perform(r.action)
+                                Reaction.Sync -> _changed.tryEmit(Unit)
                                 Reaction.Nothing, null -> Unit
                             }
                         }
@@ -254,6 +268,7 @@ class Remote(
             when (m) {
                 is Message.Hello -> { put("kind", "hello"); put("from", m.from) }
                 is Message.Bye -> { put("kind", "bye"); put("from", m.from) }
+                is Message.Changed -> { put("kind", "changed"); put("from", m.from) }
                 is Message.State -> {
                     put("kind", "state"); put("from", m.from); put("name", m.name)
                     m.track?.let { t ->
@@ -284,6 +299,7 @@ class Remote(
             return when (o.string("kind")) {
                 "hello" -> Message.Hello(from)
                 "bye" -> Message.Bye(from)
+                "changed" -> Message.Changed(from)
                 "state" -> Message.State(from, o.string("name"), (o["track"] as? JsonObject)?.let(::track), o.long("positionMs"), o.flag("playing"))
                 "command" -> {
                     val action = when (o.string("action")) {

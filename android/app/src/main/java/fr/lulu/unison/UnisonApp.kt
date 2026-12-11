@@ -225,6 +225,9 @@ class AppGraph(private val app: Application) {
                 .debounce(SYNC_AFTER_CHANGE_MS)
                 .collect { librarySync.run() }
         }
+        // Compte : ce qu'on envoie est annoncé aux autres appareils, et ce qu'ils annoncent est récupéré aussitôt.
+        librarySync.onSent = remote::announceChanged
+        scope.launch { remote.changed.collect { librarySync.run() } }
         // Compte : synchro dès la connexion, puis régulièrement tant que l'app tourne.
         scope.launch {
             account.session.map { it?.userId }.distinctUntilChanged().collectLatest { user ->

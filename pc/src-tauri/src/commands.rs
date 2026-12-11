@@ -148,6 +148,9 @@ pub async fn account_sign_up(s: State<'_, AppState>, email: String, password: St
 #[tauri::command]
 pub async fn sync_now(app: tauri::AppHandle, s: State<'_, AppState>) -> R<unison_sync::Report> {
     let report = s.sync.run().await?;
+    if report.sent {
+        s.remote.announce_changed();
+    }
     if report.changed() {
         let _ = tauri::Emitter::emit(&app, "library-synced", report.clone());
     }

@@ -122,3 +122,9 @@ pub fn playlists(
     actions.extend(free.into_iter().map(|r| Create { id: r.id.clone() }));
     actions
 }
+
+/// Vrai si aucune playlist n'a bougé ici depuis la dernière synchro : mêmes playlists, mêmes noms, mêmes titres.
+pub fn playlists_unchanged(local: &BTreeMap<i64, String>, base: &BTreeMap<String, Linked>) -> bool {
+    let linked: BTreeMap<i64, &str> = base.values().map(|l| (l.pid, l.signature.as_str())).collect();
+    linked.len() == local.len() && local.iter().all(|(pid, signature)| linked.get(pid) == Some(&signature.as_str()))
+}

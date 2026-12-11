@@ -36,6 +36,15 @@ fn only_commands_meant_for_this_device_are_performed() {
 }
 
 #[test]
+fn a_library_change_elsewhere_asks_for_a_sync() {
+    let mut d = Devices::default();
+    let changed = |from: &str| Message::Changed { from: from.into() };
+    assert_eq!(serde_json::to_value(changed("pc")).unwrap(), json!({ "kind": "changed", "from": "pc" }));
+    assert_eq!(d.receive(changed("phone"), "pc", 0), Reaction::Sync);
+    assert_eq!(d.receive(changed("pc"), "pc", 0), Reaction::Nothing);
+}
+
+#[test]
 fn a_device_advances_while_playing_and_disappears_when_silent() {
     let mut d = Devices::default();
     d.receive(state("phone", true), "pc", 1_000);

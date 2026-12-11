@@ -5,12 +5,14 @@ import fr.lulu.unison.account.LibraryMerge
 import fr.lulu.unison.account.LibraryMerge.Action
 import fr.lulu.unison.account.LibrarySync
 import fr.lulu.unison.account.LocalPlaylist
+import fr.lulu.unison.account.SyncGate
 import fr.lulu.unison.account.SyncStore
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.wrapped.PlayEventRow
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -41,6 +43,32 @@ class LibrarySyncTest {
         assertEquals(listOf(Action.Replace("u", 1)), plan(mapOf(1L to "a"), LibraryMerge.Remote("u", "b", false, 2)))
         assertEquals(listOf(Action.DeleteLocal(1)), plan(mapOf(1L to "a"), LibraryMerge.Remote("u", "a", true, 2)))
         assertEquals(listOf(Action.PushDeleted("u")), plan(emptyMap(), LibraryMerge.Remote("u", "a", false, 1)))
+    }
+
+    @Test fun onlyTheTablesThatMovedAreReadAgain() {
+        val before = SyncGate.Marks("1", "2", "3")
+        val all = SyncGate.Parts(plays = true, favorites = true, playlists = true)
+        val none = SyncGate.Parts(plays = false, favorites = false, playlists = false)
+        assertEquals(all, SyncGate.due(null, before, 0))
+        assertEquals(all, SyncGate.due(before to 0L, null, 0))
+        assertEquals(none, SyncGate.due(before to 0L, before, 60_000))
+        assertEquals(none.copy(playlists = true), SyncGate.due(before to 0L, before.copy(playlists = "5"), 60_000))
+        assertEquals(none.copy(favorites = true), SyncGate.due(before.copy(favorites = null) to 0L, before, 60_000))
+        assertEquals(all, SyncGate.due(before to 0L, before, SyncGate.FULL_EVERY_MS))
+    }
+
+    @Test fun playlistsUnchangedOnlyWhenEveryOneMatchesItsLink() {
+        val base = mapOf("u" to LibraryMerge.Linked(1, "a", 0), "v" to LibraryMerge.Linked(2, "b", 0))
+        assertTrue(LibraryMerge.playlistsUnchanged(mapOf(1L to "a", 2L to "b"), base))
+        assertFalse(LibraryMerge.playlistsUnchanged(mapOf(1L to "a", 2L to "edited"), base))
+        assertFalse(LibraryMerge.playlistsUnchanged(mapOf(1L to "a"), base))
+        assertFalse(LibraryMerge.playlistsUnchanged(mapOf(1L to "a", 2L to "b", 3L to "new"), base))
+    }
+
+    @Test fun onlyWebCoversAreShared() {
+        assertEquals("https://lh3.googleusercontent.com/x", SyncGate.sharedCover("https://lh3.googleusercontent.com/x"))
+        assertEquals("", SyncGate.sharedCover("content://media/external/audio/albumart/3"))
+        assertEquals("", SyncGate.sharedCover("asset://localhost/x.jpg"))
     }
 
     private class MemoryStore(private val device: String) : SyncStore {

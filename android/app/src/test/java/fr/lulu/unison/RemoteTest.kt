@@ -44,6 +44,15 @@ class RemoteTest {
         assertEquals(Remote.Message.State("a", "PC", null, 0, false), Remote.decode(idle.jsonObject))
     }
 
+    @Test fun aLibraryChangeElsewhereAsksForASync() {
+        val changed = Remote.Message.Changed("phone")
+        assertEquals("""{"kind":"changed","from":"phone"}""", Remote.encode(changed).toString())
+        assertEquals(changed, Remote.decode(Remote.encode(changed)))
+        val devices = Remote.Devices()
+        assertEquals(Remote.Reaction.Sync, devices.receive(changed, "pc", 0))
+        assertEquals(Remote.Reaction.Nothing, devices.receive(changed, "phone", 0))
+    }
+
     @Test fun aDeviceAdvancesWhilePlayingAndDisappearsWhenSilent() {
         val devices = Remote.Devices()
         devices.receive(Remote.Message.State("pc", "PC", track, 10_000, true), "phone", 1_000)
