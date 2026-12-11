@@ -20,7 +20,8 @@ fn changes_are_sent_at_once_and_progress_from_time_to_time() {
     let mut p = Publisher::default();
     p.sent(playing("a", 0, true), 0);
     assert!(!p.due(&playing("a", 4_000, true), 4_000));
-    assert!(p.due(&playing("a", 15_000, true), 15_000));
+    assert!(!p.due(&playing("a", 30_000, true), 30_000), "la position avance comme prévu : rien à dire");
+    assert!(p.due(&playing("a", 60_000, true), 60_000));
     assert!(p.due(&playing("a", 90_000, true), 4_000), "saut");
     assert!(p.due(&playing("b", 0, true), 4_000), "autre titre");
     assert!(p.due(&playing("a", 4_000, false), 4_000), "pause");

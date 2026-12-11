@@ -70,6 +70,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -138,7 +140,11 @@ class AppGraph(private val app: Application) {
     /** Historique, favoris et playlists synchronisés avec le compte. */
     val librarySync = LibrarySync(File(app.noBackupFilesDir, "account-sync.json"), account, DeviceSyncStore(library, wrapped), http, prefs.deviceId)
     /** Les autres appareils du compte, à voir et à piloter en direct. */
-    val remote = Remote(account, http, prefs.deviceId, "téléphone")
+    val remote = Remote(account, http, prefs.deviceId, Resume.deviceName)
+    /** L'app est à l'écran (au moins une activité visible). */
+    val foreground: StateFlow<Boolean> = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
+        .map { it.isAtLeast(Lifecycle.State.STARTED) }
+        .stateIn(scope, SharingStarted.Eagerly, false)
     val pcSync = PcSync(scope, File(app.noBackupFilesDir, "pc-sync.json"), library, wrapped, prefs.deviceId) { prefs.current().name }
     /** D'où vient la file en cours (playlist, album…), pour l'historique et l'accueil. */
     val nowPlaying = NowPlayingContext(File(app.noBackupFilesDir, "now-playing.json"))
@@ -169,7 +175,10 @@ class AppGraph(private val app: Application) {
         autoQueue.start()
         // Compte : les autres appareils voient ce qui joue ici et peuvent le piloter. À plusieurs ou en blind test, le
         // téléphone ne se montre pas : la musique n'est pas seulement la sienne.
-        scope.launch {
+        // Le canal n'est ouvert que si l'app est à l'écran ou joue : en arrière-plan sans musique, rien ne tourne.
+        val remoteActive = combine(foreground, sessions.snapshot.map { it.anchor.playing }) { shown, playing -> shown || playing }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+        scope.launch(Dispatchers.Default) {
             remote.run(object : Remote.Player {
                 private fun mine() = sessions.snapshot.value.let { !it.shared && it.blind == null && sessions.listenHere.value }
 
@@ -179,43 +188,40 @@ class AppGraph(private val app: Application) {
                     return Resume.Playing(item.track, s.anchor.positionAt(sessions.hostNow()).coerceAtLeast(0), s.anchor.playing)
                 }
 
+                // Le canal tourne hors du fil principal ; le lecteur, lui, se commande depuis celui-ci.
                 override fun perform(action: Remote.Action) {
-                    if (!mine()) return
-                    sessions.send(
-                        when (action) {
-                            Remote.Action.Play -> Cmd.Resume
-                            Remote.Action.Pause -> Cmd.Pause
-                            Remote.Action.Next -> Cmd.Skip
-                            Remote.Action.Previous -> Cmd.Previous
-                            is Remote.Action.Seek -> Cmd.Seek(action.positionMs)
-                        }
-                    )
+                    scope.launch {
+                        if (!mine()) return@launch
+                        sessions.send(
+                            when (action) {
+                                Remote.Action.Play -> Cmd.Resume
+                                Remote.Action.Pause -> Cmd.Pause
+                                Remote.Action.Next -> Cmd.Skip
+                                Remote.Action.Previous -> Cmd.Previous
+                                is Remote.Action.Seek -> Cmd.Seek(action.positionMs)
+                            }
+                        )
+                    }
                 }
-            })
+            }, remoteActive)
         }
         // Compte : on dit ce qu'on écoute ici, pour pouvoir le reprendre sur un autre appareil.
         scope.launch {
             var publisher = Resume.Publisher()
-            // Les reprises antérieures au lancement ne nous concernent plus.
-            var handled = System.currentTimeMillis() - 60_000
+            var shown = foreground.value
             while (true) {
                 delay(SHARE_PLAYBACK_TICK_MS)
                 if (account.session.value == null) { publisher = Resume.Publisher(); continue }
+                // L'app quitte l'écran : l'endroit exact est laissé sur le compte, pour le reprendre ailleurs.
+                val leaving = shown && !foreground.value
+                shown = foreground.value
                 val s = sessions.snapshot.value
                 val item = s.anchor.item ?: continue
                 // À plusieurs ou en blind test, ce n'est pas sa propre écoute.
                 if (s.shared || s.blind != null || !sessions.listenHere.value) continue
                 val playing = Resume.Playing(item.track, s.anchor.positionAt(sessions.hostNow()).coerceAtLeast(0), s.anchor.playing)
                 val at = System.currentTimeMillis()
-                // Un autre appareil a repris l'écoute : on se met en pause, sans écraser ce qu'il annonce.
-                val takenAt = if (playing.playing) librarySync.takenOver(handled) else null
-                if (takenAt != null) {
-                    handled = takenAt
-                    sessions.send(Cmd.Pause)
-                    publisher.sent(playing.copy(playing = false), at)
-                    continue
-                }
-                if (publisher.due(playing, at) && librarySync.publishPlayback(playing, "téléphone")) publisher.sent(playing, at)
+                if ((leaving || publisher.due(playing, at)) && librarySync.publishPlayback(playing, Resume.deviceName)) publisher.sent(playing, at)
             }
         }
         // Compte : un favori, une playlist ou une écoute part quelques secondes après, sans attendre la prochaine synchro.

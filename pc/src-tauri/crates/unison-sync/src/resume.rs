@@ -4,11 +4,11 @@ use serde::Serialize;
 use unison_core::model::Track;
 
 /// Pendant la lecture, la position est redonnée à ce rythme.
-const EVERY_MS: i64 = 15_000;
+const EVERY_MS: i64 = 60_000;
 /// Un écart plus grand que ça avec la position attendue est un saut : il est signalé tout de suite.
 const JUMP_MS: i64 = 5_000;
 /// Au-delà, un appareil qui se disait en lecture ne donne plus de nouvelles : sa position n'avance plus.
-const LIVE_MS: i64 = 40_000;
+const LIVE_MS: i64 = 90_000;
 /// Une écoute plus ancienne n'est plus proposée.
 const OFFER_FOR_MS: i64 = 12 * 3_600_000;
 

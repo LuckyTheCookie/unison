@@ -85,13 +85,10 @@ async fn two_devices_end_up_with_the_same_library() {
     assert_eq!((offer.track.id.as_str(), offer.position_ms, offer.device_name.as_str()), ("b", 42_000, "téléphone"));
     assert!(phone.sync.remote_playback().await.unwrap().is_none());
 
-    // Le PC reprend l'écoute : le téléphone l'apprend, une seule fois.
-    assert_eq!(phone.sync.taken_over(0).await.unwrap(), None);
-    pc.sync.take_over("phone");
+    // Le PC reprend l'écoute : la ligne est maintenant la sienne, et c'est au téléphone qu'elle est proposée.
     pc.sync.publish_playback(&now, "PC").await.unwrap();
-    let at = phone.sync.taken_over(0).await.unwrap().expect("reprise signalée");
-    assert_eq!(phone.sync.taken_over(at).await.unwrap(), None);
-    assert_eq!(pc.sync.taken_over(0).await.unwrap(), None);
+    assert!(pc.sync.remote_playback().await.unwrap().is_none());
+    assert_eq!(phone.sync.remote_playback().await.unwrap().unwrap().device_name, "PC");
 
     // Le favori revient, et la suppression de la playlist se propage.
     phone.library.add_favorites(&[track("a")]).unwrap();

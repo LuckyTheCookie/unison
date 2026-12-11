@@ -49,6 +49,7 @@ fn a_device_advances_while_playing_and_disappears_when_silent() {
     let mut d = Devices::default();
     d.receive(state("phone", true), "pc", 1_000);
     assert_eq!(d.list(4_000)[0].position_ms, 13_000);
+    assert_eq!(d.list(46_000).len(), 1, "un battement manqué ne suffit pas");
     assert!(d.list(60_000).is_empty());
     d.receive(state("phone", false), "pc", 70_000);
     assert_eq!(d.list(73_000)[0].position_ms, 10_000);
@@ -66,7 +67,8 @@ fn state_is_repeated_on_change_and_from_time_to_time() {
     assert!(state_due(Some(&said), Some(&p("b", 0, true)), 3_000));
     assert!(state_due(Some(&said), Some(&p("a", 60_000, true)), 3_000));
     assert!(state_due(Some(&said), None, 3_000));
-    assert!(state_due(Some(&said), Some(&p("a", 10_000, true)), 10_000));
+    assert!(!state_due(Some(&said), Some(&p("a", 10_000, true)), 10_000), "rien de neuf depuis 10 s");
+    assert!(state_due(Some(&said), Some(&p("a", 20_000, true)), 20_000));
 }
 
 /// Un faux serveur temps réel : accepte les canaux et relaie les diffusions aux autres connexions.

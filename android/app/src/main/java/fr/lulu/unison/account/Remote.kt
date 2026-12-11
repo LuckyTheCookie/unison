@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -123,33 +124,40 @@ class Remote(
     /** Prévient les autres appareils qu'on vient d'envoyer des favoris ou des playlists. */
     fun announceChanged() { outbox.trySend(Message.Changed(deviceId)) }
 
-    /** Reste sur le canal tant qu'un compte est connecté, et s'y reconnecte après une coupure. */
-    suspend fun run(player: Player) {
+    /**
+     * Reste sur le canal tant qu'un compte est connecté et que [active] le demande (app à l'écran, ou musique en
+     * cours), et s'y reconnecte après une coupure. Inactif, le téléphone dit au revoir et coupe : pas de réseau ni de
+     * batterie pour rien en arrière-plan.
+     */
+    suspend fun run(player: Player, active: StateFlow<Boolean> = MutableStateFlow(true)) {
         var wait = 1L
         while (true) {
+            if (!active.value) active.first { it }
             val user = account.session.value?.userId
             if (user != null) {
                 // Une commande donnée pendant qu'on était coupé n'a plus de sens.
                 while (outbox.tryReceive().isSuccess) Unit
                 val started = now()
+                var failed = false
                 try {
-                    session(user, player)
+                    session(user, player, active)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    failed = true
                     System.err.println("contrôle à distance : ${e.message}")
                 } finally {
                     _devices.value = emptyList()
                 }
-                // Une connexion qui a tenu repart vite ; un refus répété s'espace.
-                wait = if (now() - started > 60_000) 1 else (wait * 2).coerceAtMost(60)
+                // Une connexion qui a tenu, ou quittée volontairement, repart vite ; un refus répété s'espace.
+                wait = if (!failed || now() - started > 60_000) 1 else (wait * 2).coerceAtMost(60)
             } else wait = 1
             delay(wait * 1000)
         }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun session(user: String, player: Player) {
+    private suspend fun session(user: String, player: Player, active: StateFlow<Boolean>) {
         var token = withContext(Dispatchers.IO) { account.accessToken() } ?: return
         val incoming = Channel<String>(Channel.UNLIMITED)
         val request = Request.Builder().url("$baseUrl/realtime/v1/websocket?apikey=$key&vsn=1.0.0").build()
@@ -212,8 +220,8 @@ class Remote(
                         }
                     }
                 }
-                // Déconnexion ou changement de compte : on quitte le canal.
-                if (account.session.value?.userId != user) {
+                // Déconnexion, changement de compte, ou app plus utilisée : on quitte le canal.
+                if (account.session.value?.userId != user || !active.value) {
                     if (joined) broadcast(Message.Bye(deviceId))
                     return
                 }
@@ -244,10 +252,13 @@ class Remote(
     }
 
     companion object {
-        /** Un appareil redit son état à ce rythme, même sans changement. */
-        private const val STATE_EVERY_MS = 10_000L
-        /** Sans nouvelles pendant ce temps, un appareil n'est plus là. */
-        private const val GONE_AFTER_MS = 25_000L
+        /**
+         * Un appareil redit son état à ce rythme, même sans changement. Doit rester sous 25 s : c'est le délai après
+         * lequel les versions d'avant décembre 2026 considèrent un appareil parti.
+         */
+        private const val STATE_EVERY_MS = 20_000L
+        /** Sans nouvelles pendant ce temps, un appareil n'est plus là (deux battements manqués). */
+        private const val GONE_AFTER_MS = 45_000L
         /** Un écart plus grand que ça avec la position attendue est un saut : il est signalé tout de suite. */
         private const val JUMP_MS = 2_000L
         private const val HEARTBEAT_EVERY_MS = 20_000L

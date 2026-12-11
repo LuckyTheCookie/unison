@@ -89,11 +89,19 @@ pub fn run() {
             build_tray(app.handle(), ctl.clone())?;
             let account = Arc::new(unison_net::account::Account::new(data_dir.join("account.json")));
             let sync = Arc::new(unison_sync::Syncer::new(account.clone(), lib.clone(), data_dir.join("sync.json"), s.device_id.clone()));
-            let remote = Arc::new(unison_sync::remote::Remote::new(account.clone(), &s.device_id, "PC"));
+            let remote = Arc::new(unison_sync::remote::Remote::new(account.clone(), &s.device_id, &device_name()));
             start_sync(app.handle().clone(), sync.clone(), remote.clone(), lib.clone());
             start_playback_share(ctl.clone(), account.clone(), sync.clone());
             let (r, player) = (remote.clone(), Arc::new(RemotePlayer(ctl.clone())));
             tauri::async_runtime::spawn(async move { r.run(player).await });
+            // L'interface reçoit la liste des autres appareils quand elle change, sans la redemander sans cesse.
+            let (r, handle) = (remote.clone(), app.handle().clone());
+            tauri::async_runtime::spawn(async move {
+                let mut shown = r.watch();
+                while shown.changed().await.is_ok() {
+                    let _ = handle.emit("remote-devices", r.devices());
+                }
+            });
             app.manage(AppState { account, sync, remote, ctl, local, lib, lyrics, settings: store, downloads: downloads::Manager::new(data_dir.join("downloads")), presence, personal: Default::default(), palettes: Default::default() });
             Ok(())
         })
@@ -199,8 +207,47 @@ pub fn run() {
             commands::together_leave,
             commands::together_status,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                leave(app);
+            }
+        });
+}
+
+/// À la fermeture : l'endroit exact de l'écoute est laissé sur le compte pour la reprendre ailleurs, et les autres
+/// appareils cessent tout de suite d'afficher celui-ci. Deux secondes au plus.
+fn leave(app: &tauri::AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    state.remote.leave();
+    let (ctl, sync) = (state.ctl.clone(), state.sync.clone());
+    tauri::async_runtime::block_on(async move {
+        let snap = ctl.snapshot();
+        let publish = async {
+            let Some(item) = snap.anchor.item.as_ref().filter(|_| !snap.shared() && !ctl.in_blind_test()) else { return };
+            let now = unison_sync::resume::Playing {
+                track: item.track.clone(),
+                position_ms: snap.anchor.position_at(ctl.host_now()).max(0),
+                playing: false,
+            };
+            let _ = sync.publish_playback(&now, &device_name()).await;
+        };
+        // Le temps aussi que le « au revoir » parte sur le canal.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            tokio::join!(publish, tokio::time::sleep(std::time::Duration::from_millis(500)))
+        })
+        .await;
+    });
+}
+
+/// Le nom de cet ordinateur, tel que les autres appareils l'affichent.
+pub fn device_name() -> String {
+    std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|h| h.trim().to_owned())
+        .filter(|h| !h.is_empty() && h != "localhost")
+        .unwrap_or_else(|| "Ordinateur".into())
 }
 
 /// Synchronise la bibliothèque avec le compte au lancement, quelques secondes après chaque changement fait ici, dès
@@ -260,8 +307,6 @@ impl unison_sync::remote::Player for RemotePlayer {
 fn start_playback_share(ctl: Controller, account: Arc<unison_net::account::Account>, sync: Arc<unison_sync::Syncer>) {
     tauri::async_runtime::spawn(async move {
         let mut publisher = unison_sync::resume::Publisher::default();
-        // Les reprises antérieures au lancement ne nous concernent plus.
-        let mut handled = unison_core::session_logic::system_now() - 60_000;
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             if account.user_id().await.is_none() {
@@ -271,24 +316,14 @@ fn start_playback_share(ctl: Controller, account: Arc<unison_net::account::Accou
             let snap = ctl.snapshot();
             // À plusieurs, c'est l'écoute de la session, pas la sienne.
             let (Some(item), false) = (snap.anchor.item.as_ref(), snap.shared() || ctl.in_blind_test()) else { continue };
-            let mut now = unison_sync::resume::Playing {
+            let now = unison_sync::resume::Playing {
                 track: item.track.clone(),
                 position_ms: snap.anchor.position_at(ctl.host_now()).max(0),
                 playing: snap.anchor.playing,
             };
             let at = unison_core::session_logic::system_now();
-            // Un autre appareil a repris l'écoute : on se met en pause, sans écraser ce qu'il annonce.
-            if now.playing {
-                if let Ok(Some(taken_at)) = sync.taken_over(handled).await {
-                    handled = taken_at;
-                    ctl.dispatch(unison_core::protocol::Cmd::Pause);
-                    now.playing = false;
-                    publisher.sent(now, at);
-                    continue;
-                }
-            }
             if publisher.due(&now, at) {
-                match sync.publish_playback(&now, "PC").await {
+                match sync.publish_playback(&now, &device_name()).await {
                     Ok(()) => publisher.sent(now, at),
                     Err(e) => eprintln!("reprise de lecture : {e}"),
                 }

@@ -65,7 +65,8 @@ class RemoteTest {
         assertFalse(Remote.stateDue(said, Resume.Playing(track, 3_000, true), 3_000))
         assertTrue(Remote.stateDue(said, Resume.Playing(track, 3_000, false), 3_000))
         assertTrue(Remote.stateDue(said, null, 3_000))
-        assertTrue(Remote.stateDue(said, Resume.Playing(track, 10_000, true), 10_000))
+        assertFalse(Remote.stateDue(said, Resume.Playing(track, 10_000, true), 10_000))
+        assertTrue(Remote.stateDue(said, Resume.Playing(track, 20_000, true), 20_000))
         assertFalse(Remote.stateDue(null to 0L, null, 3_000))
     }
 
@@ -116,6 +117,40 @@ class RemoteTest {
                 phone.send("pc", Remote.Action.Pause)
                 while (Remote.Action.Pause !in pcPlayer.done) delay(25)
                 while (phone.devices.value.none { it.id == "pc" && !it.playing }) delay(25)
+            }
+        } finally {
+            jobs.forEach { it.cancelAndJoin() }
+            relay.sockets.forEach { it.close(1000, null) }
+            server.close()
+        }
+    }
+
+    @Test fun anIdlePhoneLeavesTheChannelAndComesBack() = runBlocking {
+        val relay = Relay()
+        val server = MockWebServer()
+        repeat(3) { server.enqueue(MockResponse.Builder().webSocketUpgrade(relay).build()) }
+        server.start()
+        val url = server.url("/").toString().trimEnd('/')
+        val file = File(tmp.root, "account.json")
+        file.writeText("""{"userId":"user-1","email":"a@b.c","accessToken":"t","refreshToken":"r","expiresAt":4000000000000}""")
+        val http = OkHttpClient()
+        fun remote(id: String) = Remote(Account(file, http, url, "key"), http, id, id, url, "key")
+        val pc = remote("pc")
+        val phone = remote("phone")
+        val active = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val jobs = listOf(
+            launch(Dispatchers.Default) { pc.run(Fake()) },
+            launch(Dispatchers.Default) { phone.run(Fake(Resume.Playing(track, 1_000, false)), active) },
+        )
+        try {
+            withTimeout(10_000) {
+                while (pc.devices.value.none { it.id == "phone" }) delay(25)
+                // En arrière-plan sans musique : le téléphone dit au revoir et coupe.
+                active.value = false
+                while (pc.devices.value.any { it.id == "phone" }) delay(25)
+                assertTrue(phone.devices.value.isEmpty())
+                active.value = true
+                while (pc.devices.value.none { it.id == "phone" }) delay(25)
             }
         } finally {
             jobs.forEach { it.cancelAndJoin() }
