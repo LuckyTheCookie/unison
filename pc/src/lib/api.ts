@@ -29,8 +29,10 @@ export const accountEmail = () => invoke<string | null>("account_email");
 export const accountSignIn = (email: string, password: string) => invoke<boolean>("account_sign_in", { email, password });
 export const accountSignUp = (email: string, password: string) => invoke<boolean>("account_sign_up", { email, password });
 export const accountSignOut = () => invoke<void>("account_sign_out");
-export interface SyncReport { plays: number; favorites: number; playlists: number }
+export interface SyncReport { plays: number; favorites: number; playlists: number; otherAccount: boolean }
 export const syncNow = () => invoke<SyncReport>("sync_now");
+export const syncOtherAccount = () => invoke<boolean>("sync_other_account");
+export const syncAdopt = (keepHere: boolean) => invoke<SyncReport>("sync_adopt", { keepHere });
 export interface RemoteDevice { id: string; name: string; track: Track | null; positionMs: number; playing: boolean }
 export type RemoteAction = { action: "play" | "pause" | "next" | "previous" } | { action: "seek"; positionMs: number };
 export const remoteDevices = () => invoke<RemoteDevice[]>("remote_devices");

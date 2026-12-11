@@ -73,6 +73,8 @@ struct State {
     /// synchro précédente n'est pas perdue, et les doublons sont ignorés.
     cursor: String,
     previous_cursor: String,
+    /// L'historique a été effacé ici : il reste à l'effacer du compte.
+    clear_plays: bool,
 }
 
 /// Ce qu'une synchro a changé sur cet appareil.
@@ -85,6 +87,9 @@ pub struct Report {
     /// Des favoris ou des playlists ont été envoyés : les autres appareils peuvent en être prévenus.
     #[serde(skip)]
     pub sent: bool,
+    /// Cet ordinateur garde la bibliothèque d'un autre compte : rien n'a été synchronisé, il faut choisir (voir
+    /// [`Syncer::adopt`]).
+    pub other_account: bool,
 }
 
 impl Report {
@@ -121,11 +126,20 @@ impl Syncer {
         let _guard = self.lock.lock().await;
         let Some(user) = self.account.user_id().await else { return Ok(Report::default()) };
         let token = self.account.access_token().await.ok_or("Connexion au compte impossible pour l'instant")?;
-        let mut state: State = std::fs::read_to_string(&self.state_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let mut state = self.read_state();
+        // La dernière synchro était celle d'un autre compte : rien ne part avant que l'utilisateur ait choisi.
+        if !state.user_id.is_empty() && state.user_id != user {
+            return Ok(Report { other_account: true, ..Default::default() });
+        }
         if state.user_id != user {
             state = State { user_id: user.clone(), ..Default::default() };
         }
         let mut report = Report::default();
+        if state.clear_plays {
+            self.delete_all(&token, "play_events", &user).await?;
+            state.clear_plays = false;
+            self.save(&state)?;
+        }
         // Chaque partie est enregistrée dès qu'elle a réussi.
         self.push_plays(&token, &mut state).await?;
         self.save(&state)?;
@@ -171,6 +185,52 @@ impl Syncer {
         let local: BTreeMap<i64, String> =
             self.library.playlist_rows().map_err(text)?.into_iter().map(|(pid, name, _, tracks)| (pid, signature(&name, &tracks))).collect();
         Ok(!merge::playlists_unchanged(&local, &state.playlists))
+    }
+
+    fn read_state(&self) -> State {
+        std::fs::read_to_string(&self.state_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// Vrai si cet ordinateur garde la bibliothèque d'un autre compte que celui connecté.
+    pub async fn other_account(&self) -> bool {
+        let Some(user) = self.account.user_id().await else { return false };
+        let state = self.read_state();
+        !state.user_id.is_empty() && state.user_id != user
+    }
+
+    /// Réponse à [`Report::other_account`] : `keep_here` ajoute la bibliothèque de cet ordinateur au compte connecté ;
+    /// sinon favoris, playlists et historique d'ici sont effacés avant de recevoir ceux du compte.
+    pub async fn adopt(&self, keep_here: bool) -> Result<Report, String> {
+        {
+            let _guard = self.lock.lock().await;
+            let Some(user) = self.account.user_id().await else { return Ok(Report::default()) };
+            if !keep_here {
+                for (t, _) in self.library.favorite_rows().map_err(text)? {
+                    self.library.remove_favorite(&t.id).map_err(text)?;
+                }
+                for (pid, ..) in self.library.playlist_rows().map_err(text)? {
+                    self.library.delete_playlist(pid).map_err(text)?;
+                }
+                self.library.clear_history().map_err(text)?;
+            }
+            self.save(&State { user_id: user, ..Default::default() })?;
+        }
+        self.run().await
+    }
+
+    /// L'historique vient d'être effacé ici : il l'est aussi du compte, à cette synchro ou à la suivante.
+    pub async fn forget_plays(&self) -> Result<Report, String> {
+        {
+            let _guard = self.lock.lock().await;
+            let Some(user) = self.account.user_id().await else { return Ok(Report::default()) };
+            let mut state = self.read_state();
+            if state.user_id != user {
+                state = State { user_id: user, ..Default::default() };
+            }
+            state.clear_plays = true;
+            self.save(&state)?;
+        }
+        self.run().await
     }
 
     fn save(&self, state: &State) -> Result<(), String> {
@@ -439,6 +499,24 @@ impl Syncer {
                 return Ok(all);
             }
         }
+    }
+
+    /// Efface toutes les lignes du compte dans `table` (le filtre est exigé par le serveur, la sécurité des lignes
+    /// limite de toute façon au compte connecté).
+    async fn delete_all(&self, token: &str, table: &str, user: &str) -> Result<(), String> {
+        let res = self
+            .http
+            .delete(format!("{}/{table}", self.rest))
+            .query(&[("user_id", format!("eq.{user}"))])
+            .header("apikey", &self.key)
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(offline)?;
+        if !res.status().is_success() {
+            return Err(format!("Le serveur a refusé l'effacement ({table}, erreur {})", res.status().as_u16()));
+        }
+        Ok(())
     }
 
     async fn upsert(&self, token: &str, table: &str, conflict: &str, resolution: &str, rows: &[Value]) -> Result<(), String> {

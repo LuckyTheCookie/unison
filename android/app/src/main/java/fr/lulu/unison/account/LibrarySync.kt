@@ -38,6 +38,8 @@ data class SyncUi(
     /** Dernière synchro réussie, en millisecondes ; 0 si pas encore. */
     val lastAt: Long = 0,
     val error: String? = null,
+    /** Ce téléphone garde la bibliothèque d'un autre compte : on attend de savoir quoi en faire (voir [LibrarySync.adopt]). */
+    val otherAccount: Boolean = false,
 )
 
 /** Synchro de la bibliothèque avec le compte Unison : historique d'écoute, favoris et playlists. */
@@ -65,6 +67,8 @@ class LibrarySync(
          */
         val cursor: String = "",
         val previousCursor: String = "",
+        /** L'historique a été effacé ici : il reste à l'effacer du compte. */
+        val clearPlays: Boolean = false,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -87,6 +91,12 @@ class LibrarySync(
      */
     suspend fun run(): Boolean = lock.withLock {
         val user = account.session.value?.userId ?: return@withLock false
+        // La dernière synchro était celle d'un autre compte : rien ne part avant que l'utilisateur ait choisi.
+        val stored = withContext(Dispatchers.IO) { readState() }
+        if (stored != null && stored.userId.isNotEmpty() && stored.userId != user) {
+            _ui.value = SyncUi(otherAccount = true)
+            return@withLock false
+        }
         _ui.update { it.copy(busy = true) }
         try {
             sent = false
@@ -103,6 +113,42 @@ class LibrarySync(
             _ui.update { it.copy(busy = false) }
         }
     }
+
+    /**
+     * Réponse à [SyncUi.otherAccount] : [keepHere] ajoute la bibliothèque de ce téléphone au compte connecté ; sinon
+     * favoris, playlists et historique d'ici sont effacés avant de recevoir ceux du compte.
+     */
+    suspend fun adopt(keepHere: Boolean) {
+        lock.withLock {
+            val user = account.session.value?.userId ?: return
+            withContext(Dispatchers.IO) {
+                if (!keepHere) {
+                    store.favorites().forEach { store.removeFavorite(it.first.id) }
+                    store.playlists().forEach { store.deletePlaylist(it.pid) }
+                    store.clearPlays()
+                }
+                writeState(State(userId = user))
+            }
+            _ui.value = SyncUi()
+        }
+        run()
+    }
+
+    /** L'historique vient d'être effacé ici : il l'est aussi du compte, tout de suite ou à la prochaine synchro. */
+    suspend fun forgetPlays() {
+        lock.withLock {
+            val user = account.session.value?.userId ?: return
+            withContext(Dispatchers.IO) {
+                val state = readState()?.takeIf { it.userId == user } ?: State(userId = user)
+                writeState(state.copy(clearPlays = true))
+            }
+        }
+        run()
+    }
+
+    private fun readState(): State? = runCatching { json.decodeFromString<State>(file.readText()) }.getOrNull()
+
+    private fun writeState(state: State) = file.writeText(json.encodeToString(State.serializer(), state))
 
     // --- Reprise de lecture ---
 
@@ -148,10 +194,13 @@ class LibrarySync(
 
     private suspend fun sync(user: String) {
         val token = account.accessToken() ?: throw IOException("pas de jeton")
-        var state = runCatching { json.decodeFromString<State>(file.readText()) }.getOrNull()?.takeIf { it.userId == user }
-            ?: State(userId = user)
+        var state = readState()?.takeIf { it.userId == user } ?: State(userId = user)
         // Chaque partie est enregistrée dès qu'elle a réussi.
-        fun save(next: State) { state = next; file.writeText(json.encodeToString(State.serializer(), next)) }
+        fun save(next: State) { state = next; writeState(next) }
+        if (state.clearPlays) {
+            execute(request(token, "play_events", listOf("user_id" to "eq.$user")).delete().build(), "play_events")
+            save(state.copy(clearPlays = false))
+        }
         save(pushPlays(token, state))
         val t = now()
         val marks = marks(token)

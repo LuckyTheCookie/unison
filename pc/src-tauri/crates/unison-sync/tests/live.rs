@@ -97,4 +97,14 @@ async fn two_devices_end_up_with_the_same_library() {
     pc.sync.run().await.unwrap();
     assert_eq!(favorites(&pc), vec!["a", "c"]);
     assert!(names(&pc).is_empty());
+
+    // L'historique effacé sur le téléphone quitte le compte : un nouvel appareil ne le reçoit pas, et le PC, qui en
+    // garde une copie, ne le renvoie pas.
+    phone.library.clear_history().unwrap();
+    phone.sync.forget_plays().await.unwrap();
+    pc.sync.run().await.unwrap();
+    let fresh = device("fresh", &rest, &token);
+    fresh.sync.run().await.unwrap();
+    assert!(fresh.library.history(10).unwrap().is_empty());
+    assert_eq!(pc.library.history(10).unwrap().len(), 1);
 }

@@ -15,12 +15,28 @@
 
   let syncing = $state(false);
   let syncMessage = $state("");
+  /** Cet ordinateur garde la bibliothèque d'un autre compte : on attend le choix avant de synchroniser. */
+  let otherAccount = $state(false);
 
-  onMount(async () => { connected = await api.accountEmail(); });
+  onMount(async () => {
+    connected = await api.accountEmail();
+    if (connected) otherAccount = await api.syncOtherAccount().catch(() => false);
+  });
 
   async function sync() {
     syncing = true; syncMessage = "";
-    try { await api.syncNow(); syncMessage = "Bibliothèque à jour"; }
+    try {
+      const report = await api.syncNow();
+      otherAccount = report.otherAccount;
+      if (!otherAccount) syncMessage = "Bibliothèque à jour";
+    }
+    catch (e) { syncMessage = String(e); }
+    syncing = false;
+  }
+
+  async function adopt(keepHere: boolean) {
+    syncing = true; syncMessage = "";
+    try { await api.syncAdopt(keepHere); otherAccount = false; syncMessage = "Bibliothèque à jour"; }
     catch (e) { syncMessage = String(e); }
     syncing = false;
   }
@@ -50,10 +66,18 @@
   <h2>Compte Unison</h2>
   {#if connected}
     <p class="muted">Connecté avec <b>{connected}</b></p>
-    <p class="muted">Ton historique, tes favoris et tes playlists se synchronisent avec tes autres appareils.</p>
+    {#if otherAccount}
+      <p class="muted warn">Cet ordinateur a encore la bibliothèque d'un autre compte (favoris, playlists, historique). Que veux-tu en faire ?</p>
+      <div class="actions">
+        <button class="btn primary" disabled={syncing} onclick={() => adopt(true)}>L'ajouter à ce compte</button>
+        <button class="btn danger" disabled={syncing} onclick={() => adopt(false)}>L'effacer de cet ordinateur</button>
+      </div>
+    {:else}
+      <p class="muted">Ton historique, tes favoris et tes playlists se synchronisent avec tes autres appareils.</p>
+    {/if}
     {#if syncMessage}<p class="muted">{syncMessage}</p>{/if}
     <div class="actions">
-      <button class="btn primary" onclick={sync} disabled={syncing}>{syncing ? "Synchronisation…" : "Synchroniser maintenant"}</button>
+      <button class="btn primary" onclick={sync} disabled={syncing || otherAccount}>{syncing ? "Synchronisation…" : "Synchroniser maintenant"}</button>
       <button class="btn ghost" onclick={signOut}>Se déconnecter</button>
       {#if !confirmDelete}
         <button class="btn danger" disabled={busy} onclick={() => (confirmDelete = true)}>Supprimer mon compte</button>

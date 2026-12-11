@@ -74,6 +74,7 @@ fun UnisonAccountPanel(vm: AppViewModel) {
             val sync by vm.librarySync.ui.collectAsStateWithLifecycle()
             Text(
                 when {
+                    sync.otherAccount -> "En attente de ton choix"
                     sync.busy -> "Synchronisation…"
                     sync.error != null -> sync.error!!
                     sync.lastAt == 0L -> "Connecté"
@@ -81,12 +82,24 @@ fun UnisonAccountPanel(vm: AppViewModel) {
                 },
                 style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 4.dp),
             )
-            Text(
+            if (sync.otherAccount) {
+                // Ce téléphone était relié à un autre compte : on ne mélange rien sans demander.
+                Text(
+                    "Ce téléphone a encore la bibliothèque d'un autre compte (favoris, playlists, historique). " +
+                        "Que veux-tu en faire ?",
+                    style = Type.Caption, color = Ink.Secondary, modifier = Modifier.padding(top = 8.dp),
+                )
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton("L'ajouter à ce compte", { scope.launch { vm.librarySync.adopt(keepHere = true) } }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                GlassButton("L'effacer de ce téléphone", { scope.launch { vm.librarySync.adopt(keepHere = false) } }, Modifier.fillMaxWidth(), tint = Ink.Danger)
+                Spacer(Modifier.height(10.dp))
+            } else Text(
                 "Ton historique, tes favoris et tes playlists se synchronisent avec tes autres appareils.",
                 style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(Modifier.height(14.dp))
-            PrimaryButton("Synchroniser maintenant", { scope.launch { vm.librarySync.run() } }, Modifier.fillMaxWidth(), enabled = !sync.busy)
+            PrimaryButton("Synchroniser maintenant", { scope.launch { vm.librarySync.run() } }, Modifier.fillMaxWidth(), enabled = !sync.busy && !sync.otherAccount)
             Spacer(Modifier.height(10.dp))
             GlassButton("Se déconnecter", { scope.launch { vm.account.signOut() } }, Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))

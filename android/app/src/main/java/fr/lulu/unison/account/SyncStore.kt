@@ -24,6 +24,8 @@ interface SyncStore {
     suspend fun playsAfter(device: String, after: Long, limit: Int): List<PlayEventRow>
     /** Range des écoutes reçues ; renvoie le nombre de nouvelles. */
     suspend fun mergePlays(rows: List<PlayEventRow>): Int
+    /** Efface l'historique d'écoute de ce téléphone (journal et liste des titres récents). */
+    suspend fun clearPlays()
 }
 
 class DeviceSyncStore(private val library: Library, private val log: WrappedLog) : SyncStore {
@@ -36,6 +38,11 @@ class DeviceSyncStore(private val library: Library, private val log: WrappedLog)
     override suspend fun deletePlaylist(pid: Long) = library.deletePlaylist(pid)
     override suspend fun playsHave() = log.have()
     override suspend fun playsAfter(device: String, after: Long, limit: Int) = log.after(device, after, limit)
+
+    override suspend fun clearPlays() {
+        log.clear()
+        library.clearHistory()
+    }
 
     override suspend fun mergePlays(rows: List<PlayEventRow>): Int {
         val fresh = log.apply(rows)
