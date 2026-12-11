@@ -9,21 +9,12 @@ use tokio::io::AsyncWriteExt;
 const REPO: &str = "Unison-App/unison";
 const TAG_PREFIX: &str = "pc-v";
 const MAX_BYTES: u64 = 500 * 1024 * 1024;
-const MAX_SIGNATURE_BYTES: usize = 8 * 1024;
-
-/// Clé publique minisign des releases PC. Seule une AppImage signée par la clé secrète correspondante, gardée hors du
-/// dépôt et hors de GitHub, s'installe d'elle-même : une release publiée par quelqu'un d'autre (droits d'écriture,
-/// jeton volé) ne passe pas. `None` tant que la clé n'a pas été créée : rien ne s'installe automatiquement, l'app
-/// renvoie vers la page de la release. Voir `pc/README.md`, « Publier une version ».
-pub const PUBLIC_KEY: Option<&str> = None;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Asset {
     pub url: String,
     pub sha256: String,
     pub size: u64,
-    /// La signature minisign du fichier (`<nom>.minisig`, publiée à côté).
-    pub signature: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,7 +23,7 @@ pub struct Release {
     pub notes: String,
     /// Page de la release, pour les installations qui ne se remplacent pas toutes seules.
     pub page: String,
-    /// AppImage de cette version, seulement si GitHub en donne l'empreinte et qu'elle est signée.
+    /// AppImage de cette version, seulement si GitHub en donne l'empreinte.
     pub appimage: Option<Asset>,
 }
 
@@ -79,19 +70,16 @@ fn release_of(o: &Value) -> Option<Release> {
     }
     let repo = format!("https://github.com/{REPO}/releases/");
     let page = Some(str_of(o, "html_url")).filter(|u| u.starts_with(&repo))?;
-    let download = |a: &Value| Some(str_of(a, "browser_download_url")).filter(|u| u.starts_with(&format!("{repo}download/")));
     let appimage = o.get("assets").and_then(Value::as_array).and_then(|assets| {
         assets.iter().find_map(|a| {
             let name = str_of(a, "name");
             if !name.ends_with(".AppImage") || !(name.contains("amd64") || name.contains("x86_64")) {
                 return None;
             }
-            let url = download(a)?;
+            let url = Some(str_of(a, "browser_download_url")).filter(|u| u.starts_with(&format!("{repo}download/")))?;
             let digest = str_of(a, "digest");
             let sha256 = digest.strip_prefix("sha256:").filter(|h| h.len() == 64)?.to_lowercase();
-            let signed = format!("{name}.minisig");
-            let signature = assets.iter().find(|s| str_of(s, "name") == signed).and_then(download)?;
-            Some(Asset { url, sha256, size: a.get("size").and_then(Value::as_u64).unwrap_or(0), signature })
+            Some(Asset { url, sha256, size: a.get("size").and_then(Value::as_u64).unwrap_or(0) })
         })
     });
     Some(Release { version, notes: str_of(o, "body").trim().chars().take(4_000).collect(), page, appimage })
@@ -119,9 +107,9 @@ pub async fn latest() -> Result<Option<Release>, String> {
     Ok(pick_release(&r.text().await.map_err(|e| e.to_string())?))
 }
 
-/// Télécharge `asset` et remplace `target` par ce fichier, rendu exécutable. `target` n'est touché que si le
-/// téléchargement est complet, son empreinte correcte et sa signature valide pour la clé publique `key`.
-pub async fn replace_with(asset: &Asset, target: &Path, key: &str, progress: impl Fn(f32)) -> Result<(), String> {
+/// Télécharge `asset` et remplace `target` par ce fichier, rendu exécutable. `target` n'est touché
+/// que si le téléchargement est complet et son empreinte correcte.
+pub async fn replace_with(asset: &Asset, target: &Path, progress: impl Fn(f32)) -> Result<(), String> {
     let mut part = target.as_os_str().to_owned();
     part.push(".new");
     let part = std::path::PathBuf::from(part);
@@ -148,9 +136,6 @@ pub async fn replace_with(asset: &Asset, target: &Path, key: &str, progress: imp
         }
         file.flush().await.map_err(|e| e.to_string())?;
         drop(file);
-        let signature = fetch_signature(&asset.signature).await?;
-        let bytes = tokio::fs::read(&part).await.map_err(|e| e.to_string())?;
-        verify(&bytes, &signature, key)?;
         install(&part, target, hash, &asset.sha256).await
     }
     .await;
@@ -158,25 +143,6 @@ pub async fn replace_with(asset: &Asset, target: &Path, key: &str, progress: imp
         let _ = tokio::fs::remove_file(&part).await;
     }
     result
-}
-
-async fn fetch_signature(url: &str) -> Result<String, String> {
-    let r = client()?.get(url).timeout(std::time::Duration::from_secs(20)).send().await.map_err(|e| e.to_string())?;
-    if !r.status().is_success() {
-        return Err(format!("Signature introuvable ({})", r.status()));
-    }
-    let bytes = r.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.len() > MAX_SIGNATURE_BYTES {
-        return Err("Signature invalide".into());
-    }
-    String::from_utf8(bytes.to_vec()).map_err(|_| "Signature invalide".to_string())
-}
-
-/// Vérifie que `data` a été signé (minisign, empreinte BLAKE2b) par la clé secrète de `key`.
-pub fn verify(data: &[u8], signature: &str, key: &str) -> Result<(), String> {
-    let key = minisign_verify::PublicKey::from_base64(key).map_err(|_| "Clé de mise à jour invalide".to_string())?;
-    let signature = minisign_verify::Signature::decode(signature).map_err(|_| "Signature invalide".to_string())?;
-    key.verify(data, &signature, false).map_err(|_| "Signature incorrecte : mise à jour refusée".to_string())
 }
 
 async fn install(part: &Path, target: &Path, hash: Sha256, expected: &str) -> Result<(), String> {
