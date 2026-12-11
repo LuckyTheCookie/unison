@@ -108,6 +108,10 @@ pub struct SessionSnapshot {
     pub queue_order: Vec<String>,
     #[serde(default)]
     pub version: i64,
+    /// Partie de blind test lancée par un hôte Android. Le PC ne sait pas y jouer : il s'en sert seulement pour
+    /// cacher le titre à deviner et ne pas compter les extraits comme des écoutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blind: Option<serde_json::Value>,
 }
 
 impl Default for SessionSnapshot {
@@ -125,6 +129,7 @@ impl Default for SessionSnapshot {
             shuffle: false,
             queue_order: vec![],
             version: 0,
+            blind: None,
         }
     }
 }
