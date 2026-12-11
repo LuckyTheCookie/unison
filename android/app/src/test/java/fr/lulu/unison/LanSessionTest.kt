@@ -47,8 +47,10 @@ class LanSessionTest {
         host.send(Cmd.AddTrack(track("c", "Troisième")))
 
         val hostState = withTimeout(5_000) { host.snapshot.first { it.queue.size == 2 } }
-        val g1 = withTimeout(5_000) { guest.snapshot.first { it.version == hostState.version } }
-        val g2 = withTimeout(5_000) { guest2.snapshot.first { it.version == hostState.version } }
+        // « Au moins » cette version : l'hôte peut en avoir publié une autre entre-temps (un invité ne voit que la
+        // dernière), et l'attente d'une version exacte expirait alors de temps en temps.
+        val g1 = withTimeout(5_000) { guest.snapshot.first { it.version >= hostState.version } }
+        val g2 = withTimeout(5_000) { guest2.snapshot.first { it.version >= hostState.version } }
         assertEquals(hostState.queue, g1.queue)
         assertEquals(hostState.queue, g2.queue)
         assertEquals(listOf("Max", "Hôte"), g1.queue.map { q -> g1.member(q.addedBy)?.name })
