@@ -83,13 +83,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="unison" android:host="join" />
             </intent-filter>
-            <!-- QR code de synchro affiché par l'application Unison d'un ordinateur -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="unison" android:host="sync" />
-            </intent-filter>
             <!-- Email confirmation link of a Unison account (App Link, verified by unison.lthb.fr/.well-known/assetlinks.json) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

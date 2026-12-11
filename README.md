@@ -175,6 +175,16 @@ then:
 
 Without this file the build simply isn't signed with your key.
 
+### Publishing a release (Android and desktop together)
+
+One release holds everything: the APK, the AppImage, the `.deb` and the `.rpm`, under one version number.
+
+1. Bump the version in `android/app/build.gradle.kts` (`versionName`, and `versionCode` + 1) and in `pc/package.json`, `pc/src-tauri/tauri.conf.json` and `pc/src-tauri/Cargo.toml`, through a pull request.
+2. Once it is merged, tag `main`: `git tag v2.17.0 && git push origin v2.17.0`.
+3. The **Release** workflow checks that the tag and both apps carry the same version, builds the signed APK and the desktop packages, and publishes them in one release marked "Latest". The phone's updater reads that latest release; the desktop's reads the newest release that has an AppImage.
+
+The workflow signs the APK with the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+
 ---
 
 ## 🧰 Tech stack
