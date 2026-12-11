@@ -59,6 +59,8 @@ pub enum Message {
         action: Action,
     },
     Bye { from: String },
+    /// « J'ai changé des favoris ou des playlists » : les autres se synchronisent tout de suite.
+    Changed { from: String },
 }
 
 /// Un autre appareil du compte, tel qu'on l'affiche.
@@ -83,6 +85,7 @@ pub enum Reaction {
     Nothing,
     SendState,
     Perform(Action),
+    Sync,
 }
 
 impl Devices {
@@ -94,6 +97,7 @@ impl Devices {
                 Reaction::Nothing
             }
             Message::Command { from, to, action } if to == me && from != me => Reaction::Perform(action),
+            Message::Changed { from } if from != me => Reaction::Sync,
             Message::Bye { from } => {
                 self.0.remove(&from);
                 Reaction::Nothing
@@ -156,6 +160,8 @@ pub struct Remote {
     devices: Mutex<Devices>,
     outbox: mpsc::UnboundedSender<Message>,
     inbox: tokio::sync::Mutex<mpsc::UnboundedReceiver<Message>>,
+    /// Réveillé quand un autre appareil annonce un changement de la bibliothèque.
+    pub changed: tokio::sync::Notify,
 }
 
 impl Remote {
@@ -174,6 +180,7 @@ impl Remote {
             devices: Default::default(),
             outbox,
             inbox: tokio::sync::Mutex::new(inbox),
+            changed: Default::default(),
         }
     }
 
@@ -184,6 +191,11 @@ impl Remote {
     /// Demande à l'appareil `to` de faire `action`.
     pub fn send(&self, to: &str, action: Action) {
         let _ = self.outbox.send(Message::Command { from: self.device.clone(), to: to.into(), action });
+    }
+
+    /// Prévient les autres appareils qu'on vient d'envoyer des favoris ou des playlists.
+    pub fn announce_changed(&self) {
+        let _ = self.outbox.send(Message::Changed { from: self.device.clone() });
     }
 
     /// Reste sur le canal tant qu'un compte est connecté, et s'y reconnecte après une coupure.
@@ -264,6 +276,7 @@ impl Remote {
                                 Reaction::Nothing => {}
                                 Reaction::SendState => said = None,
                                 Reaction::Perform(a) => player.perform(a),
+                                Reaction::Sync => self.changed.notify_one(),
                             }
                         }
                         _ => {}

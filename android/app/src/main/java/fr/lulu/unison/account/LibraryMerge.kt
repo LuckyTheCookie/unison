@@ -85,4 +85,10 @@ object LibraryMerge {
         free.forEach { actions += Action.Create(it.id) }
         return actions
     }
+
+    /** Vrai si aucune playlist n'a bougé ici depuis la dernière synchro : mêmes playlists, mêmes noms, mêmes titres. */
+    fun playlistsUnchanged(local: Map<Long, String>, base: Map<String, Linked>): Boolean {
+        val linked = base.values.associate { it.pid to it.signature }
+        return linked.size == local.size && local.all { (pid, signature) -> linked[pid] == signature }
+    }
 }

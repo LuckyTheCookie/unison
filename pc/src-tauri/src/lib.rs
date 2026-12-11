@@ -89,9 +89,9 @@ pub fn run() {
             build_tray(app.handle(), ctl.clone())?;
             let account = Arc::new(unison_net::account::Account::new(data_dir.join("account.json")));
             let sync = Arc::new(unison_sync::Syncer::new(account.clone(), lib.clone(), data_dir.join("sync.json"), s.device_id.clone()));
-            start_sync(app.handle().clone(), sync.clone(), lib.clone());
-            start_playback_share(ctl.clone(), account.clone(), sync.clone());
             let remote = Arc::new(unison_sync::remote::Remote::new(account.clone(), &s.device_id, "PC"));
+            start_sync(app.handle().clone(), sync.clone(), remote.clone(), lib.clone());
+            start_playback_share(ctl.clone(), account.clone(), sync.clone());
             let (r, player) = (remote.clone(), Arc::new(RemotePlayer(ctl.clone())));
             tauri::async_runtime::spawn(async move { r.run(player).await });
             app.manage(AppState { account, sync, remote, ctl, local, lib, lyrics, settings: store, downloads: downloads::Manager::new(data_dir.join("downloads")), presence, personal: Default::default(), palettes: Default::default() });
@@ -101,8 +101,8 @@ pub fn run() {
             // Retour sur la fenêtre : on récupère tout de suite ce qui s'est passé sur les autres appareils.
             if let tauri::WindowEvent::Focused(true) = ev {
                 if let Some(state) = w.try_state::<AppState>() {
-                    let (app, sync) = (w.app_handle().clone(), state.sync.clone());
-                    tauri::async_runtime::spawn(async move { sync_and_notify(&app, &sync).await });
+                    let (app, sync, remote) = (w.app_handle().clone(), state.sync.clone(), state.remote.clone());
+                    tauri::async_runtime::spawn(async move { sync_and_notify(&app, &sync, &remote).await });
                 }
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
@@ -203,18 +203,23 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
-/// Synchronise la bibliothèque avec le compte au lancement, quelques secondes après chaque changement fait ici, et
-/// sinon toutes les 30 secondes pour recevoir ceux des autres appareils (sans effet hors connexion).
-fn start_sync(app: tauri::AppHandle, sync: Arc<unison_sync::Syncer>, lib: Arc<Library>) {
+/// Synchronise la bibliothèque avec le compte au lancement, quelques secondes après chaque changement fait ici, dès
+/// qu'un autre appareil annonce un changement, et sinon toutes les 5 minutes (sans effet hors connexion). Une synchro
+/// sans rien de neuf ne coûte qu'une petite requête : voir `Syncer::run`.
+fn start_sync(app: tauri::AppHandle, sync: Arc<unison_sync::Syncer>, remote: Arc<unison_sync::remote::Remote>, lib: Arc<Library>) {
     tauri::async_runtime::spawn(async move {
         loop {
             let sent = lib.revision();
-            sync_and_notify(&app, &sync).await;
-            for _ in 0..15 {
-                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-                if lib.revision() != sent {
-                    break;
+            sync_and_notify(&app, &sync, &remote).await;
+            let edited = async {
+                while lib.revision() == sent {
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                 }
+            };
+            tokio::select! {
+                _ = edited => {}
+                _ = remote.changed.notified() => {}
+                _ = tokio::time::sleep(std::time::Duration::from_secs(5 * 60)) => {}
             }
         }
     });
@@ -293,8 +298,12 @@ fn start_playback_share(ctl: Controller, account: Arc<unison_net::account::Accou
 }
 
 /// Une synchro ; l'interface est prévenue si elle a apporté du nouveau.
-async fn sync_and_notify(app: &tauri::AppHandle, sync: &unison_sync::Syncer) {
-    match sync.run().await {
+async fn sync_and_notify(app: &tauri::AppHandle, sync: &unison_sync::Syncer, remote: &unison_sync::remote::Remote) {
+    let result = sync.run().await;
+    if result.as_ref().is_ok_and(|r| r.sent) {
+        remote.announce_changed();
+    }
+    match result {
         Ok(report) if report.changed() => {
             let _ = app.emit("library-synced", report);
         }

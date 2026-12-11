@@ -15,6 +15,50 @@ use unison_net::account::{Account, KEY, URL};
 
 const PAGE: usize = 1000;
 const CHUNK: usize = 500;
+/// Même sans changement signalé, tout est relu à ce rythme, au cas où une marque aurait été manquée.
+const FULL_EVERY_MS: i64 = 30 * 60_000;
+
+/// Date du dernier changement enregistré sur le compte, table par table (renvoyée par `sync_marks`).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", default)]
+pub struct Marks {
+    pub favorites: Option<String>,
+    pub playlists: Option<String>,
+    pub play_events: Option<String>,
+}
+
+/// Ce que la dernière synchro réussie a vu du compte.
+#[derive(Debug, Clone)]
+struct Seen {
+    user: String,
+    marks: Marks,
+    full_at: i64,
+}
+
+/// Les parties de la synchro à refaire. `seen` est None au lancement, et `marks` None si le serveur ne sait pas
+/// encore les donner : tout est alors relu, comme avant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Parts {
+    pub plays: bool,
+    pub favorites: bool,
+    pub playlists: bool,
+}
+
+pub fn parts_due(seen: Option<(&Marks, i64)>, marks: Option<&Marks>, now: i64) -> Parts {
+    let (Some((before, full_at)), Some(marks)) = (seen, marks) else { return Parts { plays: true, favorites: true, playlists: true } };
+    let stale = now - full_at >= FULL_EVERY_MS;
+    Parts {
+        plays: stale || before.play_events != marks.play_events,
+        favorites: stale || before.favorites != marks.favorites,
+        playlists: stale || before.playlists != marks.playlists,
+    }
+}
+
+/// Une pochette qui a un sens sur un autre appareil : une adresse web. Un fichier ou une image de cet ordinateur
+/// (`asset://`, chemin local) n'est pas envoyé.
+pub fn shared_cover(cover: &str) -> &str {
+    if cover.starts_with("https://") || cover.starts_with("http://") { cover } else { "" }
+}
 
 /// Ce qu'on retient d'une synchro à l'autre, pour un compte donné.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -38,6 +82,9 @@ pub struct Report {
     pub plays: usize,
     pub favorites: usize,
     pub playlists: usize,
+    /// Des favoris ou des playlists ont été envoyés : les autres appareils peuvent en être prévenus.
+    #[serde(skip)]
+    pub sent: bool,
 }
 
 impl Report {
@@ -57,6 +104,7 @@ pub struct Syncer {
     lock: tokio::sync::Mutex<()>,
     /// La dernière reprise faite ici : (appareil à qui on a pris l'écoute, quand).
     takeover: std::sync::Mutex<Option<(String, i64)>>,
+    seen: std::sync::Mutex<Option<Seen>>,
 }
 
 impl Syncer {
@@ -66,28 +114,77 @@ impl Syncer {
 
     pub fn with_server(account: Arc<Account>, library: Arc<Library>, state_path: PathBuf, device: String, rest: String, key: String) -> Self {
         let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build().unwrap_or_default();
-        Self { account, library, state_path, device, rest, key, http, lock: Default::default(), takeover: Default::default() }
+        Self { account, library, state_path, device, rest, key, http, lock: Default::default(), takeover: Default::default(), seen: Default::default() }
     }
 
-    /// Une synchro complète. Ne fait rien si l'on n'est pas connecté.
+    /// Une synchro. Les écoutes faites ici partent toujours ; le reste n'est relu que s'il a changé sur le compte
+    /// (d'après `sync_marks`) ou ici. Ne fait rien si l'on n'est pas connecté.
     pub async fn run(&self) -> Result<Report, String> {
         let _guard = self.lock.lock().await;
         let Some(user) = self.account.user_id().await else { return Ok(Report::default()) };
         let token = self.account.access_token().await.ok_or("Connexion au compte impossible pour l'instant")?;
         let mut state: State = std::fs::read_to_string(&self.state_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         if state.user_id != user {
-            state = State { user_id: user, ..Default::default() };
+            state = State { user_id: user.clone(), ..Default::default() };
         }
         let mut report = Report::default();
         // Chaque partie est enregistrée dès qu'elle a réussi.
         self.push_plays(&token, &mut state).await?;
-        report.plays = self.pull_plays(&token, &mut state).await?;
         self.save(&state)?;
-        report.favorites = self.sync_favorites(&token, &mut state).await?;
-        self.save(&state)?;
-        report.playlists = self.sync_playlists(&token, &mut state).await?;
-        self.save(&state)?;
+        let now = now_ms();
+        let marks = self.marks(&token).await;
+        let seen = self.seen.lock().unwrap().clone().filter(|s| s.user == user);
+        let due = parts_due(seen.as_ref().map(|s| (&s.marks, s.full_at)), marks.as_ref(), now);
+        if due.plays {
+            report.plays = self.pull_plays(&token, &mut state).await?;
+            self.save(&state)?;
+        }
+        if due.favorites || self.favorites_changed(&state)? {
+            report.favorites = self.sync_favorites(&token, &mut state, &mut report.sent).await?;
+            self.save(&state)?;
+        }
+        if due.playlists || self.playlists_changed(&state)? {
+            report.playlists = self.sync_playlists(&token, &mut state, &mut report.sent).await?;
+            self.save(&state)?;
+        }
+        // Ce qu'on vient d'envoyer déplace les marques : la prochaine fois, cette partie sera relue une fois de plus.
+        *self.seen.lock().unwrap() = marks.map(|marks| {
+            let everything = due == Parts { plays: true, favorites: true, playlists: true };
+            let full_at = match &seen {
+                Some(s) if !everything => s.full_at,
+                _ => now,
+            };
+            Seen { user, marks, full_at }
+        });
         Ok(report)
+    }
+
+    /// Les marques du compte, ou None si le serveur ne les donne pas (migration pas encore appliquée).
+    async fn marks(&self, token: &str) -> Option<Marks> {
+        let res = self
+            .http
+            .post(format!("{}/rpc/sync_marks", self.rest))
+            .header("apikey", &self.key)
+            .bearer_auth(token)
+            .json(&json!({}))
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        res.json().await.ok()
+    }
+
+    fn favorites_changed(&self, state: &State) -> Result<bool, String> {
+        let local: BTreeSet<String> = self.library.favorite_rows().map_err(text)?.into_iter().map(|(t, _)| t.id).collect();
+        Ok(local != state.favorites)
+    }
+
+    fn playlists_changed(&self, state: &State) -> Result<bool, String> {
+        let local: BTreeMap<i64, String> =
+            self.library.playlist_rows().map_err(text)?.into_iter().map(|(pid, name, _, tracks)| (pid, signature(&name, &tracks))).collect();
+        Ok(!merge::playlists_unchanged(&local, &state.playlists))
     }
 
     fn save(&self, state: &State) -> Result<(), String> {
@@ -157,7 +254,7 @@ impl Syncer {
                     json!({
                         "device": self.device, "seq": e.seq, "track_id": e.track.id,
                         "title": cut(&e.track.title, 300), "artist": cut(&e.track.artist, 300), "album": cut(&e.track.album, 300),
-                        "cover": cut(&e.track.cover, 600), "duration_ms": e.track.duration_ms.clamp(0, 86_400_000), "played_at": e.played_at,
+                        "cover": cut(shared_cover(&e.track.cover), 600), "duration_ms": e.track.duration_ms.clamp(0, 86_400_000), "played_at": e.played_at,
                     })
                 })
                 .collect();
@@ -206,7 +303,7 @@ impl Syncer {
 
     // ---- favoris ----
 
-    async fn sync_favorites(&self, token: &str, state: &mut State) -> Result<usize, String> {
+    async fn sync_favorites(&self, token: &str, state: &mut State, sent: &mut bool) -> Result<usize, String> {
         let remote = self.get_all(token, "favorites", "track_id").await?;
         let remote: BTreeMap<String, Value> = remote.into_iter().map(|r| (string(&r, "track_id"), r)).collect();
         let local: BTreeMap<String, (Track, i64)> = self.library.favorite_rows().map_err(text)?.into_iter().map(|(t, at)| (t.id.clone(), (t, at))).collect();
@@ -229,13 +326,14 @@ impl Syncer {
                 };
                 Some(json!({
                     "track_id": track.id, "title": cut(&track.title, 300), "artist": cut(&track.artist, 300),
-                    "album": cut(&track.album, 300), "cover": cut(&track.cover, 600),
+                    "album": cut(&track.album, 300), "cover": cut(shared_cover(&track.cover), 600),
                     "duration_ms": track.duration_ms.clamp(0, 86_400_000), "explicit": track.explicit,
                     "added_at": added_at, "deleted": deleted, "changed_at": now,
                 }))
             })
             .collect();
         self.upsert(token, "favorites", "user_id,track_id", "merge-duplicates", &rows).await?;
+        *sent |= !rows.is_empty();
         for id in &plan.add {
             if let Some(r) = remote.get(id) {
                 self.library.put_favorite(&track_of(r, "track_id", "duration_ms"), number(r, "added_at")).map_err(text)?;
@@ -250,7 +348,7 @@ impl Syncer {
 
     // ---- playlists ----
 
-    async fn sync_playlists(&self, token: &str, state: &mut State) -> Result<usize, String> {
+    async fn sync_playlists(&self, token: &str, state: &mut State, sent: &mut bool) -> Result<usize, String> {
         let remote_rows = self.get_all(token, "playlists", "id").await?;
         let by_id: BTreeMap<String, &Value> = remote_rows.iter().map(|r| (string(r, "id"), r)).collect();
         let remote: Vec<Remote> = remote_rows
@@ -273,11 +371,13 @@ impl Syncer {
             match action {
                 PlaylistAction::Push { id, pid } => {
                     let (name, created_at, tracks) = &local[&pid];
+                    let shared: Vec<Track> = tracks.iter().map(|t| Track { cover: shared_cover(&t.cover).to_owned(), ..t.clone() }).collect();
                     let row = json!({
-                        "id": id, "name": cut(name, 300), "tracks": tracks, "created_at": created_at,
+                        "id": id, "name": cut(name, 300), "tracks": shared, "created_at": created_at,
                         "deleted": false, "changed_at": now,
                     });
                     self.upsert(token, "playlists", "user_id,id", "merge-duplicates", &[row]).await?;
+                    *sent = true;
                     state.playlists.insert(id, Linked { pid, signature: signature(name, tracks), changed_at: now });
                 }
                 PlaylistAction::PushDeleted { id } => {
@@ -287,6 +387,7 @@ impl Syncer {
                         "deleted": true, "changed_at": now,
                     });
                     self.upsert(token, "playlists", "user_id,id", "merge-duplicates", &[row]).await?;
+                    *sent = true;
                     state.playlists.remove(&id);
                 }
                 PlaylistAction::Replace { id, pid } => {
@@ -413,7 +514,7 @@ fn tracks_of(row: &Value) -> Vec<Track> {
 
 /// Le titre tel qu'il est enregistré pour la reprise : la base limite sa taille.
 fn short(t: &Track) -> Track {
-    Track { title: cut(&t.title, 300), artist: cut(&t.artist, 300), album: cut(&t.album, 300), cover: cut(&t.cover, 600), ..t.clone() }
+    Track { title: cut(&t.title, 300), artist: cut(&t.artist, 300), album: cut(&t.album, 300), cover: cut(shared_cover(&t.cover), 600), ..t.clone() }
 }
 
 /// Ce qui fait qu'une playlist a changé : son nom, ses titres et leur ordre.

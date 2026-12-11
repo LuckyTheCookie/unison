@@ -73,13 +73,27 @@ class LibrarySync(
     private val _ui = MutableStateFlow(SyncUi())
     val ui: StateFlow<SyncUi> = _ui.asStateFlow()
 
-    /** Une synchro complète ; sans effet si l'on n'est pas connecté. Renvoie vrai si elle a réussi. */
+    /** Appelé après une synchro qui a envoyé des favoris ou des playlists, pour prévenir les autres appareils. */
+    @Volatile var onSent: (() -> Unit)? = null
+
+    /** Ce que la dernière synchro réussie a vu du compte : (compte, marques, heure de la dernière relecture complète). */
+    private var seen: Triple<String, SyncGate.Marks, Long>? = null
+
+    /** Des favoris ou des playlists sont partis pendant la synchro en cours. */
+    private var sent = false
+
+    /**
+     * Une synchro ; sans effet si l'on n'est pas connecté. Les écoutes faites ici partent toujours ; le reste n'est
+     * relu que s'il a changé sur le compte ou ici. Renvoie vrai si elle a réussi.
+     */
     suspend fun run(): Boolean = lock.withLock {
         val user = account.session.value?.userId ?: return@withLock false
         _ui.update { it.copy(busy = true) }
         try {
+            sent = false
             withContext(Dispatchers.IO) { sync(user) }
             _ui.value = SyncUi(lastAt = now())
+            if (sent) onSent?.invoke()
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -144,10 +158,28 @@ class LibrarySync(
         // Chaque partie est enregistrée dès qu'elle a réussi.
         fun save(next: State) { state = next; file.writeText(json.encodeToString(State.serializer(), next)) }
         save(pushPlays(token, state))
-        save(pullPlays(token, state))
-        save(syncFavorites(token, state))
-        syncPlaylists(token, state, ::save)
+        val t = now()
+        val marks = marks(token)
+        val before = seen?.takeIf { it.first == user }
+        val due = SyncGate.due(before?.let { it.second to it.third }, marks, t)
+        if (due.plays) save(pullPlays(token, state))
+        if (due.favorites || store.favorites().mapTo(HashSet()) { it.first.id } != state.favorites) save(syncFavorites(token, state))
+        if (due.playlists || !playlistsUnchanged(state)) syncPlaylists(token, state, ::save)
+        // Ce qu'on vient d'envoyer déplace les marques : la prochaine fois, cette partie sera relue une fois de plus.
+        seen = marks?.let { Triple(user, it, if (before != null && due != SyncGate.Parts(true, true, true)) before.third else t) }
     }
+
+    private suspend fun playlistsUnchanged(state: State): Boolean =
+        LibraryMerge.playlistsUnchanged(store.playlists().associate { it.pid to signature(it.name, it.tracks) }, state.playlists)
+
+    /** Les marques du compte, ou null si le serveur ne les donne pas (migration pas encore appliquée). */
+    private fun marks(token: String): SyncGate.Marks? = runCatching {
+        val request = request(token, "rpc/sync_marks", emptyList()).post("{}".toRequestBody("application/json".toMediaType())).build()
+        val o = json.parseToJsonElement(execute(request, "sync_marks")).jsonObject
+        SyncGate.Marks(o.stringOrNull("favorites"), o.stringOrNull("playlists"), o.stringOrNull("play_events"))
+    }.getOrNull()
+
+    private fun JsonObject.stringOrNull(name: String) = runCatching { this[name]?.jsonPrimitive?.contentOrNull }.getOrNull()
 
     // --- Écoutes ---
 
@@ -168,6 +200,7 @@ class LibrarySync(
     }
 
     private suspend fun pullPlays(token: String, state: State): State {
+        val pushed = state.pushed.toMutableMap()
         var newest = state.cursor
         var offset = 0
         while (true) {
@@ -185,15 +218,17 @@ class LibrarySync(
                 )
             })
             rows.lastOrNull()?.let { newest = it.string("synced_at") }
+            // Ce qui vient du compte n'a pas à y repartir.
+            for (r in rows) pushed.merge(r.string("device"), r.long("seq"), ::maxOf)
             if (rows.size < PAGE) break
             offset += PAGE
         }
-        return state.copy(cursor = newest, previousCursor = state.cursor)
+        return state.copy(cursor = newest, previousCursor = state.cursor, pushed = pushed)
     }
 
     private fun PlayEventRow.toJson() = buildJsonObject {
         put("device", device); put("seq", seq); put("track_id", trackId); put("title", title.take(300))
-        put("artist", artist.take(300)); put("album", album.take(300)); put("cover", cover.take(600))
+        put("artist", artist.take(300)); put("album", album.take(300)); put("cover", SyncGate.sharedCover(cover).take(600))
         put("duration_ms", durationMs.coerceIn(0, MAX_DURATION)); put("played_at", playedAt)
     }
 
@@ -210,12 +245,13 @@ class LibrarySync(
                 ?: return@mapNotNull null
             buildJsonObject {
                 put("track_id", track.id); put("title", track.title.take(300)); put("artist", track.artist.take(300))
-                put("album", track.album.take(300)); put("cover", track.cover.take(600))
+                put("album", track.album.take(300)); put("cover", SyncGate.sharedCover(track.cover).take(600))
                 put("duration_ms", track.durationMs.coerceIn(0, MAX_DURATION)); put("explicit", track.explicit)
                 put("added_at", addedAt); put("deleted", deleted); put("changed_at", t)
             }
         }
         upsert(token, "favorites", "user_id,track_id", "merge-duplicates", rows)
+        if (rows.isNotEmpty()) sent = true
         for (id in plan.add) remote[id]?.let { store.putFavorite(it.toTrack(id, it.long("duration_ms")), it.long("added_at")) }
         plan.remove.forEach { store.removeFavorite(it) }
         return state.copy(favorites = plan.base)
@@ -254,6 +290,7 @@ class LibrarySync(
                         put("created_at", p.createdAt); put("deleted", false); put("changed_at", t)
                     }))
                     links[action.id] = LibraryMerge.Linked(p.pid, signature(p.name, p.tracks), t)
+                    sent = true
                 }
                 is LibraryMerge.Action.PushDeleted -> {
                     val r = byId.getValue(action.id)
@@ -262,6 +299,7 @@ class LibrarySync(
                         put("created_at", r.long("created_at")); put("deleted", true); put("changed_at", t)
                     }))
                     links.remove(action.id)
+                    sent = true
                 }
                 is LibraryMerge.Action.Replace -> write(action.id, action.pid)
                 is LibraryMerge.Action.Create -> write(action.id, null)
@@ -285,7 +323,7 @@ class LibrarySync(
     private fun signature(name: String, tracks: List<Track>) = (listOf(name.take(300)) + tracks.map { it.id }).joinToString("\n")
 
     private fun Track.toPlaylistJson() = buildJsonObject {
-        put("id", id); put("title", title); put("artist", artist); put("album", album); put("cover", cover)
+        put("id", id); put("title", title); put("artist", artist); put("album", album); put("cover", SyncGate.sharedCover(cover))
         put("durationMs", durationMs); put("explicit", explicit)
     }
 
