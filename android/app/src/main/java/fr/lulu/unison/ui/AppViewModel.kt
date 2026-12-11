@@ -567,7 +567,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun wrappedCard(w: Wrapped): WrappedCard = WrappedCard.of(w, profile.value?.name.orEmpty())
 
     /** Efface le journal d'écoutes : les Wrapped déjà passés disparaissent avec lui. */
-    fun clearWrappedData() = viewModelScope.launch(Dispatchers.IO) { graph.wrapped.clear() }
+    /** Efface le journal des écoutes ici, puis sur le compte s'il y en a un. */
+    fun clearWrappedData() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { graph.wrapped.clear() }
+        graph.librarySync.forgetPlays()
+    }
 
     /** Garde ces titres sur le téléphone pour les écouter sans réseau. */
     fun download(requested: List<Track>) {

@@ -247,7 +247,9 @@ class ClientSession private constructor(
 
     private fun run(c: Connection) = scope.launch {
         for (msg in c.incoming) when (msg) {
-            is Msg.State -> state.value = msg.snapshot
+            // L'hôte envoie chaque état à part : deux états rapprochés peuvent arriver dans le désordre. Un état plus
+            // ancien que celui qu'on a (même session) est ignoré, sinon l'invité resterait sur une file périmée.
+            is Msg.State -> if (msg.snapshot.sessionId != state.value.sessionId || msg.snapshot.version >= state.value.version) state.value = msg.snapshot
             is Msg.Pong -> clock.addSample(msg.clientTime, msg.hostTime, System.currentTimeMillis())
             is Msg.Rejected -> { _status.value = LinkStatus.Lost(msg.reason); return@launch }
             Msg.Bye -> { _status.value = LinkStatus.Lost("${info.hostName} a terminé la session"); return@launch }

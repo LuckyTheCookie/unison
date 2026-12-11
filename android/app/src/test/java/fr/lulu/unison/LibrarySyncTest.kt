@@ -98,6 +98,7 @@ class LibrarySyncTest {
         override suspend fun playsHave() = plays.groupBy { it.device }.mapValues { e -> e.value.maxOf { it.seq } }
         override suspend fun playsAfter(device: String, after: Long, limit: Int) =
             plays.filter { it.device == device && it.seq > after }.sortedBy { it.seq }.take(limit)
+        override suspend fun clearPlays() { plays.clear() }
         override suspend fun mergePlays(rows: List<PlayEventRow>): Int {
             val fresh = rows.filter { r -> plays.none { it.device == r.device && it.seq == r.seq } }
             plays += fresh
@@ -152,5 +153,34 @@ class LibrarySyncTest {
         syncA.ok(); syncB.ok()
         assertEquals(setOf("a", "c"), b.favs.keys)
         assertTrue(b.lists.isEmpty())
+
+        // Historique effacé sur le premier : il quitte le compte, et le second (qui en garde une copie) ne le renvoie pas.
+        a.plays.clear()
+        syncA.forgetPlays()
+        assertEquals(null, syncA.ui.value.error)
+        syncB.ok()
+        val (c, syncC) = device("third")
+        syncC.ok()
+        assertTrue(c.plays.isEmpty())
+        assertEquals(1, b.plays.size)
+    }
+
+    @Test fun anotherAccountsLibraryWaitsForAChoice() = runBlocking {
+        val session = tmp.newFile("account.json")
+        session.writeText("""{"userId":"user-b","email":"b@b.fr","accessToken":"t","refreshToken":"r","expiresAt":99999999999999}""")
+        val state = tmp.newFile("sync.json")
+        state.writeText("""{"userId":"user-a"}""")
+        val store = MemoryStore("phone")
+        store.like(track("a")); store.play(track("a")); store.writePlaylist(null, "Route", 1, listOf(track("a")))
+        val offline = "http://127.0.0.1:1"
+        val sync = LibrarySync(state, Account(session, OkHttpClient(), offline, "k"), store, OkHttpClient(), "phone", offline, "k")
+        assertFalse(sync.run())
+        assertTrue(sync.ui.value.otherAccount)
+        assertEquals(1, store.favs.size)
+
+        sync.adopt(keepHere = false)
+        assertFalse(sync.ui.value.otherAccount)
+        assertTrue(store.favs.isEmpty() && store.lists.isEmpty() && store.plays.isEmpty())
+        assertTrue(state.readText().contains("user-b"))
     }
 }

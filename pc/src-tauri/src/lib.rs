@@ -160,6 +160,8 @@ pub fn run() {
             commands::account_sign_up,
             commands::account_sign_out,
             commands::sync_now,
+            commands::sync_other_account,
+            commands::sync_adopt,
             commands::resume_offer,
             commands::resume_play,
             commands::remote_devices,

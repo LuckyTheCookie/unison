@@ -42,13 +42,17 @@ data class DeviceHave(val device: String, val max: Long)
 
 @Dao
 interface WrappedDao {
-    /** Une écoute de cet appareil : son rang est calculé dans la même requête, donc sans trou ni doublon. */
+    /**
+     * Une écoute de cet appareil : son rang est calculé dans la même requête, donc sans trou ni doublon. Il ne
+     * redescend jamais sous [floor], le dernier rang donné avant un effacement : un rang déjà envoyé au compte n'est
+     * pas réutilisé.
+     */
     @Query(
         "INSERT INTO play_event (trackId, title, artist, album, cover, durationMs, playedAt, device, seq) VALUES " +
             "(:trackId, :title, :artist, :album, :cover, :durationMs, :playedAt, :device, " +
-            "(SELECT COALESCE(MAX(seq), 0) + 1 FROM play_event WHERE device = :device))",
+            "(SELECT MAX(COALESCE(MAX(seq), 0), :floor) + 1 FROM play_event WHERE device = :device))",
     )
-    suspend fun insertLocal(trackId: String, title: String, artist: String, album: String, cover: String, durationMs: Long, playedAt: Long, device: String)
+    suspend fun insertLocal(trackId: String, title: String, artist: String, album: String, cover: String, durationMs: Long, playedAt: Long, device: String, floor: Long)
 
     /** Écoutes venues d'un autre appareil : ignorées si on les a déjà ; renvoie -1 pour chacune ignorée. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -98,8 +102,11 @@ class WrappedLog(context: Context, private val device: String, private val zone:
     /** Date de la toute première écoute enregistrée, null tant qu'il n'y en a pas. */
     val firstPlay: Flow<Long?> = dao.firstPlay()
 
+    /** Le plus grand rang donné par ce téléphone avant le dernier effacement. */
+    private val floors = context.getSharedPreferences("wrapped", Context.MODE_PRIVATE)
+
     suspend fun record(track: Track, at: Long) {
-        dao.insertLocal(track.id, track.title, track.artist, track.album, track.cover, track.durationMs, at, device)
+        dao.insertLocal(track.id, track.title, track.artist, track.album, track.cover, track.durationMs, at, device, floors.getLong(FLOOR, 0))
     }
 
     // --- Synchro avec un autre appareil ---
@@ -130,5 +137,14 @@ class WrappedLog(context: Context, private val device: String, private val zone:
         return WrappedStats.compute(period, events, known, z, minPlays)
     }
 
-    suspend fun clear() = dao.clear()
+    /** Efface le journal. La numérotation de ce téléphone continue là où elle en était. */
+    suspend fun clear() {
+        val last = maxOf(floors.getLong(FLOOR, 0), have()[device] ?: 0)
+        floors.edit().putLong(FLOOR, last).commit()
+        dao.clear()
+    }
+
+    private companion object {
+        const val FLOOR = "seqFloor"
+    }
 }

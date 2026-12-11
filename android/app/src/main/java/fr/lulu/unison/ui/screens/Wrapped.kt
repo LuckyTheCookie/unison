@@ -184,12 +184,20 @@ fun WrappedListScreen(vm: AppViewModel) {
             ) {
                 items(home.entries, key = { it.period.key }) { e -> WrappedCardRow(e) { nav.wrappedStory(e.period.key) } }
                 item(key = "clear") {
-                    Box(Modifier.fillMaxWidth().padding(top = 18.dp), contentAlignment = Alignment.Center) {
+                    Column(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         GlassButton(
                             if (confirmClear) "Appuie encore pour effacer" else "Effacer les données du Wrapped",
                             { if (confirmClear) { vm.clearWrappedData(); confirmClear = false } else confirmClear = true },
                             tint = if (confirmClear) Ink.Danger else Ink.Secondary,
                         )
+                        if (confirmClear) {
+                            Text(
+                                "Ton historique d'écoute sera effacé de ce téléphone et de ton compte Unison. " +
+                                    "Tes autres appareils gardent leur copie tant que tu ne l'effaces pas aussi.",
+                                style = Type.Caption, color = Ink.Secondary, textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 10.dp, start = 24.dp, end = 24.dp),
+                            )
+                        }
                     }
                 }
             }

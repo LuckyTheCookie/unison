@@ -157,6 +157,24 @@ pub async fn sync_now(app: tauri::AppHandle, s: State<'_, AppState>) -> R<unison
     Ok(report)
 }
 
+/// Vrai si cet ordinateur garde la bibliothèque d'un autre compte et attend qu'on choisisse quoi en faire.
+#[tauri::command]
+pub async fn sync_other_account(s: State<'_, AppState>) -> R<bool> {
+    Ok(s.sync.other_account().await)
+}
+
+/// Garde la bibliothèque de cet ordinateur (ajoutée au compte) ou l'efface, puis synchronise.
+#[tauri::command]
+pub async fn sync_adopt(app: tauri::AppHandle, s: State<'_, AppState>, keep_here: bool) -> R<unison_sync::Report> {
+    let report = s.sync.adopt(keep_here).await?;
+    if report.sent {
+        s.remote.announce_changed();
+    }
+    // Effacée ou complétée : les pages ouvertes se rechargent.
+    let _ = tauri::Emitter::emit(&app, "library-synced", report.clone());
+    Ok(report)
+}
+
 /// L'écoute d'un autre appareil à proposer, si l'on n'est pas déjà en train d'écouter quelque chose ici.
 #[tauri::command]
 pub async fn resume_offer(s: State<'_, AppState>) -> R<Option<unison_sync::resume::Offer>> {
@@ -325,7 +343,15 @@ pub fn most_played(s: State<'_, AppState>, limit: i64) -> R<Vec<Track>> {
 
 #[tauri::command]
 pub fn clear_history(s: State<'_, AppState>) -> R<()> {
-    s.lib.clear_history().map_err(e)
+    s.lib.clear_history().map_err(e)?;
+    // Effacé ici, effacé du compte : tout de suite, ou à la prochaine synchro si l'on est hors ligne.
+    let sync = s.sync.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(err) = sync.forget_plays().await {
+            eprintln!("synchro : {err}");
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]
