@@ -15,34 +15,42 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Qobuz comme source lossless, dans le même esprit que [SaavnSource] : la recherche et le flux passent par un
- * proxy Qobuz public (celui que [API_BASE] désigne), qui détient côté serveur ce qu'il faut pour parler à Qobuz,
- * si bien qu'aucun compte n'est demandé ici. Chaque titre trouvé renvoie un objet Qobuz natif (le proxy ne fait
- * que le relayer) ; on en tire l'identifiant numérique, puis on redemande au proxy l'adresse directe du fichier
- * FLAC (signée et temporaire, servie par streaming.qobuz.com). Le débit par défaut vise le FLAC Hi-Res
- * (24 bits jusqu'à 192 kHz), et l'« économie de données » bascule sur du MP3.
+ * Qobuz comme source lossless, dans le même esprit que [SaavnSource] (façon Flacora) : la recherche et le flux
+ * passent par des proxys Qobuz publics qui détiennent côté serveur ce qu'il faut pour parler à Qobuz, si bien
+ * qu'aucun compte n'est demandé ici.
  *
- * Le proxy n'est que des données HTTP non fiables, traitées par la même sécurité que les sources importées
+ * - Recherche : Jumo-DL ([SEARCH_BASE]) renvoie des objets Qobuz natifs (`tracks.items`), sans clé — mais vérifie
+ *   le Referer et un User-Agent de navigateur, qu'on envoie donc.
+ * - Flux : dabmusic ([STREAM_BASE]) donne l'adresse directe du fichier FLAC (signée, servie par streaming.qobuz.com)
+ *   à partir de l'identifiant Qobuz, sans clé non plus. Le débit par défaut vise le FLAC Hi-Res (format_id 27,
+ *   24 bits jusqu'à 192 kHz), l'« économie de données » le MP3 320 (format_id 5).
+ *
+ * Les proxys ne sont que des données HTTP non fiables, traitées par la même sécurité que les sources importées
  * ([SourcePolicy]) : HTTPS obligatoire, adresses de flux vérifiées, aucun cookie, tailles bornées.
  *
- * Deux détails seuls dépendent de l'instance choisie, isolés pour pouvoir changer de proxy en un seul endroit :
- * [searchUrl] (chemin et paramètre de la recherche) et [streamUrl] (chemin pour obtenir l'adresse du fichier).
- * Le reste lit des objets Qobuz natifs, communs à tous ces proxies.
+ * Aucune API Qobuz « sans compte » n'étant stable dans le temps, les deux adresses de base sont des constantes,
+ * qu'un proxy compatible peut remplacer sans toucher au reste.
  */
 class QobuzSource(
     http: OkHttpClient,
     policy: SourcePolicy,
     userAgent: String,
-    /** Adresse de base du proxy Qobuz, sans « / » final. Remplaçable par n'importe quelle instance compatible. */
-    private val apiBase: String = API_BASE,
+    /** Adresse de base de la recherche (Jumo-DL), sans « / » final. */
+    private val searchBase: String = SEARCH_BASE,
+    /** Adresse de base du flux (dabmusic), sans « / » final. */
+    private val streamBase: String = STREAM_BASE,
     private val now: () -> Long = System::currentTimeMillis,
 ) : MusicSource {
     override val id = SourceIds.QOBUZ
     override val displayName = "Qobuz"
 
-    private val base: HttpUrl = apiBase.toHttpUrl()
-    private val rule = policy.ruleFor(base.toString()) ?: error("Adresse du proxy Qobuz refusée")
-    private val client = AddonClient(http, rule, userAgent)
+    private val searchUrlBase: HttpUrl = searchBase.toHttpUrl()
+    private val streamUrlBase: HttpUrl = streamBase.toHttpUrl()
+    private val searchRule = policy.ruleFor(searchUrlBase.toString()) ?: error("Adresse de recherche Qobuz refusée")
+    private val streamRule = policy.ruleFor(streamUrlBase.toString()) ?: error("Adresse de flux Qobuz refusée")
+    /** Jumo-DL vérifie le navigateur : client avec un User-Agent de navigateur. */
+    private val searchClient = AddonClient(http, searchRule, BROWSER_UA)
+    private val streamClient = AddonClient(http, streamRule, userAgent)
 
     private class Entry<T>(val value: T, val until: Long)
 
@@ -63,7 +71,7 @@ class QobuzSource(
         if (q.isEmpty()) return emptyList()
         searches[q]?.takeIf { it.until > now() }?.let { return it.value.take(limit) }
         val tracks = try {
-            parseTracks(client.get(searchUrl(q), AddonClient.MAX_SEARCH_BYTES))
+            parseTracks(searchClient.get(searchUrl(q), AddonClient.MAX_SEARCH_BYTES, headers = SEARCH_HEADERS))
         } catch (e: AddonException.NotFound) {
             emptyList()
         }
@@ -78,7 +86,7 @@ class QobuzSource(
         val key = "$trackId|$quality"
         streams[key]?.takeIf { it.until > now() }?.let { return it.value }
         val info = try {
-            describeStream(client.get(streamUrl(trackId, quality), AddonClient.MAX_STREAM_BYTES), trackId, quality, now())
+            describeStream(streamClient.get(streamUrl(trackId, quality), AddonClient.MAX_STREAM_BYTES), trackId, quality, now())
         } catch (e: AddonException.NotFound) {
             null
         }?.takeIf { allowedStream(it.url) }
@@ -94,23 +102,24 @@ class QobuzSource(
     /** L'adresse de flux renvoyée par le proxy passe la sécurité des sources (HTTPS, jamais vers le réseau local). */
     private fun allowedStream(raw: String): Boolean {
         val url = runCatching { raw.toHttpUrl() }.getOrNull() ?: return false
-        return rule.allows(url)
+        return streamRule.allows(url)
     }
 
     // --- Spécifique à l'instance : à ajuster si le proxy choisi diffère ---
 
-    /** Recherche de titres. Contrat type qobuz-rest-api / Qobuz natif : `GET {base}/search?q=…&type=tracks`. */
-    private fun searchUrl(query: String): HttpUrl = base.newBuilder()
+    /** Recherche de titres. Jumo-DL : `GET {searchBase}/search?query=…&offset=0&limit=…&region=NZ`. */
+    private fun searchUrl(query: String): HttpUrl = searchUrlBase.newBuilder()
         .addPathSegment("search")
-        .addQueryParameter("q", query)
-        .addQueryParameter("type", "tracks")
+        .addQueryParameter("query", query)
+        .addQueryParameter("offset", "0")
         .addQueryParameter("limit", MAX_TRACKS.toString())
+        .addQueryParameter("region", "NZ")
         .build()
 
-    /** Adresse du fichier d'un titre : `GET {base}/download-url/{id}?quality=…`, réponse portant le champ `url`. */
-    private fun streamUrl(trackId: String, quality: String): HttpUrl = base.newBuilder()
-        .addPathSegment("download-url")
-        .addPathSegment(trackId)
+    /** Adresse du fichier d'un titre. dabmusic : `GET {streamBase}/stream?trackId=…&quality=…`, réponse portant `url`. */
+    private fun streamUrl(trackId: String, quality: String): HttpUrl = streamUrlBase.newBuilder()
+        .addPathSegment("stream")
+        .addQueryParameter("trackId", trackId)
         .addQueryParameter("quality", quality)
         .build()
 
@@ -119,11 +128,14 @@ class QobuzSource(
     }
 
     companion object {
-        /**
-         * Instance publique du proxy Qobuz. À remplacer par celle que l'on veut ; si son format de réponse diffère,
-         * seules [searchUrl]/[streamUrl] et le parsing ci-dessous sont à ajuster.
-         */
-        const val API_BASE = "https://dab.yeet.su/api"
+        /** Recherche : Jumo-DL (objets Qobuz natifs, keyless). Remplaçable par un proxy compatible. */
+        const val SEARCH_BASE = "https://jumo-dl.pages.dev"
+        /** Flux : dabmusic (adresse directe du fichier FLAC à partir de l'identifiant Qobuz, keyless). */
+        const val STREAM_BASE = "https://dabmusic.xyz/api"
+
+        private const val BROWSER_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36"
+        private val SEARCH_HEADERS = mapOf("Referer" to "https://jumo-dl.pages.dev/")
 
         private const val MAX_QUERY = 200
         private const val MAX_TRACKS = 50
@@ -138,7 +150,10 @@ class QobuzSource(
         private val TOKEN = Regex("^[0-9]{1,15}$")
         private const val PROBE_QUERY = "music"
 
-        /** Plafond de l'« économie de données », en kbps : au-delà on sert du FLAC, en dessous du MP3. */
+        /** Qualité Qobuz (format_id) : 27 = 24 bits jusqu'à 192 kHz, 5 = MP3 320 (économie de données). */
+        private const val BEST_QUALITY = "27"
+        private const val LOW_QUALITY = "5"
+        /** Plafond de l'« économie de données », en kbps. */
         private const val LOW_CAP_KBPS = 192
         private const val MP3_KBPS = 320
 
@@ -146,8 +161,8 @@ class QobuzSource(
 
         /** Qualité demandée au proxy pour [request] : son meilleur FLAC Hi-Res, ou du MP3 en économie de données. */
         fun quality(request: StreamRequest): String = when (request) {
-            StreamRequest.Best -> "hi96"
-            is StreamRequest.Capped -> if (request.maxKbps <= LOW_CAP_KBPS) "mp3" else "flac"
+            StreamRequest.Best -> BEST_QUALITY
+            is StreamRequest.Capped -> if (request.maxKbps <= LOW_CAP_KBPS) LOW_QUALITY else BEST_QUALITY
         }
 
         /** Titres lus de la réponse de recherche (`{ "tracks": { "items": [ objets Qobuz ] } }`). */
@@ -163,7 +178,9 @@ class QobuzSource(
 
         private fun trackOf(o: JsonObject): Track? {
             val tokenId = (o["id"] as? JsonPrimitive)?.content?.takeIf { TOKEN.matches(it) } ?: return null
-            val title = o.str("title")?.cleanText()?.takeIf { it.isNotBlank() } ?: return null
+            val titleBase = o.str("title")?.cleanText()?.takeIf { it.isNotBlank() } ?: return null
+            val version = o.str("version")?.cleanText()?.takeIf { it.isNotBlank() }
+            val title = if (version != null) "$titleBase ($version)" else titleBase
             val album = o["album"] as? JsonObject
             val artist = (o["performer"] as? JsonObject)?.str("name")?.cleanText()
                 ?: (o["artist"] as? JsonObject)?.str("name")?.cleanText()
@@ -184,16 +201,17 @@ class QobuzSource(
             )
         }
 
-        /** [StreamInfo] tiré de la réponse d'adresse de fichier (champ `url` + format annoncé), ou null si illisible. */
+        /** [StreamInfo] tiré de la réponse d'adresse de fichier (champ `url` + format éventuellement annoncé), ou null. */
         fun describeStream(text: String, trackId: String, quality: String, now: Long): StreamInfo? {
             val o = runCatching { Store.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
             val url = (o.str("url") ?: (o["data"] as? JsonObject)?.str("url"))
                 ?.takeIf { it.startsWith("https://") } ?: return null
             val mime = o.str("mime_type")
+            val mp3 = quality == LOW_QUALITY
             val codec = when {
                 mime?.endsWith("/flac") == true -> "flac"
                 mime?.contains("mpeg") == true || mime?.endsWith("/mp3") == true -> "mp3"
-                quality == "mp3" -> "mp3"
+                mp3 -> "mp3"
                 else -> "flac"
             }
             val bitDepth = (o["bit_depth"] as? JsonPrimitive)?.longOrNull?.toInt()?.takeIf { it > 0 }

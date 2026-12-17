@@ -526,7 +526,7 @@ class QobuzSourceTest {
              "bit_depth":24,"sampling_rate":96.0,"file_size":42831737,
              "url":"https://streaming.qobuz.com/file?uid=1&sig=x&expire=1780005600"}
         """.trimIndent()
-        val info = QobuzSource.describeStream(json, "12345", "hi96", now = 0)!!
+        val info = QobuzSource.describeStream(json, "12345", "27", now = 0)!!
         assertEquals("flac", info.codec)
         assertEquals("flac", info.container)
         assertEquals("audio/flac", info.mimeType)
@@ -536,12 +536,13 @@ class QobuzSourceTest {
         assertEquals(42831737L, info.contentLength)
         assertEquals(1780005600L * 1000, info.expiresAtMs)
         assertEquals(SourceIds.QOBUZ, info.sourceId)
-        assertEquals("qobuz:12345:hi96", info.cacheKey)
+        assertEquals("qobuz:12345:27", info.cacheKey)
     }
 
-    @Test fun mp3QualityFallsBackToDefaultLifetime() {
-        val json = """{"url":"https://streaming.qobuz.com/file?uid=1","mime_type":"audio/mpeg"}"""
-        val info = QobuzSource.describeStream(json, "12345", "mp3", now = 1_000)!!
+    @Test fun readsBareDabmusicStreamAndDefaultsLifetime() {
+        // dabmusic renvoie en général juste l'adresse ; en économie de données (format_id 5), c'est du MP3.
+        val json = """{"url":"https://streaming.qobuz.com/file?uid=1"}"""
+        val info = QobuzSource.describeStream(json, "12345", "5", now = 1_000)!!
         assertEquals("mp3", info.codec)
         assertEquals(320, info.bitrateKbps)
         // Pas de « expire » dans l'adresse : durée de vie par défaut (30 min) à partir de « now ».
@@ -550,13 +551,13 @@ class QobuzSourceTest {
 
     @Test fun rejectsNonHttpsStreamUrl() {
         val json = """{"url":"http://streaming.qobuz.com/file?uid=1","mime_type":"audio/flac"}"""
-        assertNull(QobuzSource.describeStream(json, "12345", "hi96", now = 0))
-        assertNull(QobuzSource.describeStream("pas du json", "12345", "hi96", now = 0))
+        assertNull(QobuzSource.describeStream(json, "12345", "27", now = 0))
+        assertNull(QobuzSource.describeStream("pas du json", "12345", "27", now = 0))
     }
 
     @Test fun qualityMapsRequestToQobuzFormat() {
-        assertEquals("hi96", QobuzSource.quality(StreamRequest.Best))
-        assertEquals("mp3", QobuzSource.quality(StreamRequest.Capped(96)))
-        assertEquals("flac", QobuzSource.quality(StreamRequest.Capped(320)))
+        assertEquals("27", QobuzSource.quality(StreamRequest.Best))
+        assertEquals("5", QobuzSource.quality(StreamRequest.Capped(96)))
+        assertEquals("27", QobuzSource.quality(StreamRequest.Capped(320)))
     }
 }

@@ -47,13 +47,14 @@ class AddonClient(
      * GET de [url] et corps de la réponse (au plus [maxBytes] octets). Une 429 ou une 503 est retentée au plus
      * [retries] fois, après l'attente demandée par la source (bornée à [maxWaitMs]).
      */
-    suspend fun get(url: HttpUrl, maxBytes: Long, retries: Int = 1, maxWaitMs: Long = 3_000, timeoutMs: Long = 15_000): String {
+    suspend fun get(url: HttpUrl, maxBytes: Long, retries: Int = 1, maxWaitMs: Long = 3_000, timeoutMs: Long = 15_000, headers: Map<String, String> = emptyMap()): String {
         if (!rule.allows(url)) throw AddonException.Rejected("Adresse refusée par la sécurité des sources")
         var attempt = 0
         while (true) {
             val request = Request.Builder().url(url).get()
                 .header("Accept", "application/json")
                 .header("User-Agent", userAgent)
+                .apply { headers.forEach { (k, v) -> header(k, v) } }
                 .build()
             val call = http.newCall(request)
             call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
