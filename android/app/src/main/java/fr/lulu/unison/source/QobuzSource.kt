@@ -58,8 +58,13 @@ class QobuzSource(
     private val streams = ConcurrentHashMap<String, Entry<StreamInfo?>>()
 
     override suspend fun health(): SourceHealth = try {
-        search(PROBE_QUERY, 1)
-        SourceHealth.Ok
+        // On teste la recherche ET le flux : un proxy de recherche qui répond mais un flux en panne n'est pas « OK ».
+        val first = search(PROBE_QUERY, 1).firstOrNull()
+            ?: return SourceHealth.Unreachable("Aucun résultat")
+        val tid = SourceTrackId.parse(first.id)?.second
+            ?: return SourceHealth.Unreachable("Résultat invalide")
+        if (stream(tid, StreamRequest.Best) != null) SourceHealth.Ok
+        else SourceHealth.Unreachable("Flux indisponible")
     } catch (e: AddonException.Rejected) {
         SourceHealth.Rejected(e.message ?: "Refusée")
     } catch (e: AddonException) {
@@ -165,13 +170,18 @@ class QobuzSource(
             is StreamRequest.Capped -> if (request.maxKbps <= LOW_CAP_KBPS) LOW_QUALITY else BEST_QUALITY
         }
 
-        /** Titres lus de la réponse de recherche (`{ "tracks": { "items": [ objets Qobuz ] } }`). */
+        /**
+         * Titres lus de la réponse de recherche (`{ "tracks": { "items": [ objets Qobuz ] } }`). Échoue si ce n'est
+         * pas du JSON de recherche : un proxy en panne renvoie souvent sa page d'accueil HTML avec un code 200, qu'il
+         * ne faut pas lire comme une recherche vide (sinon la source paraît « en ligne » et le vide est mis en cache).
+         */
         fun parseTracks(text: String): List<Track> {
-            val root = runCatching { Store.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return emptyList()
+            val root = runCatching { Store.parseToJsonElement(text) }.getOrNull() as? JsonObject
+                ?: throw AddonException.Rejected("Réponse de recherche Qobuz inattendue (pas du JSON)")
             val items = (root["tracks"] as? JsonObject)?.get("items") as? JsonArray
                 ?: root["items"] as? JsonArray
                 ?: root["data"] as? JsonArray
-                ?: return emptyList()
+                ?: throw AddonException.Rejected("Réponse de recherche Qobuz sans liste de titres")
             return items.asSequence().mapNotNull { it as? JsonObject }
                 .mapNotNull { trackOf(it) }.distinctBy { it.id }.take(MAX_TRACKS).toList()
         }
@@ -231,9 +241,18 @@ class QobuzSource(
             )
         }
 
-        /** Les adresses signées de Qobuz portent « expire=<secondes> » : on en fait la date d'expiration du flux. */
-        private fun expiryFromUrl(url: String): Long? =
-            url.toHttpUrlSafe()?.queryParameter("expire")?.toLongOrNull()?.takeIf { it > 0 }?.times(1000)
+        /**
+         * Les adresses signées de Qobuz portent leur expiration en secondes Unix, sous un nom qui varie selon la
+         * source (`expire`, `etsp`, `exp`) : on la lit pour ne pas servir un lien déjà mort. À défaut, [describeStream]
+         * retombe sur une durée de vie par défaut.
+         */
+        private fun expiryFromUrl(url: String): Long? {
+            val u = url.toHttpUrlSafe() ?: return null
+            return EXPIRY_PARAMS.firstNotNullOfOrNull { u.queryParameter(it)?.toLongOrNull() }
+                ?.takeIf { it > 0 }?.times(1000)
+        }
+
+        private val EXPIRY_PARAMS = listOf("expire", "etsp", "exp")
 
         private fun String.toHttpUrlSafe(): HttpUrl? = runCatching { toHttpUrl() }.getOrNull()
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.lulu.unison.BuildConfig
 import fr.lulu.unison.R
+import fr.lulu.unison.source.SourceIds
 import fr.lulu.unison.wrapped.WrappedPeriod
 import fr.lulu.unison.wrapped.WrappedStats
 import fr.lulu.unison.apkshare.ApkSharer
@@ -126,7 +127,12 @@ fun SettingsScreen(vm: AppViewModel) {
 
             Label("Écoute")
             GlassPanel(Modifier.fillMaxWidth()) {
-                val activeName = sources.firstOrNull { it.id == settings.activeSource }?.name ?: "YouTube Music"
+                val activeName = when (settings.activeSource) {
+                    SourceIds.SAAVN -> "JioSaavn"
+                    SourceIds.QOBUZ -> "Qobuz"
+                    SourceIds.YOUTUBE -> "YouTube Music"
+                    else -> sources.firstOrNull { it.id == settings.activeSource }?.name ?: "YouTube Music"
+                }
                 PageRow(SettingsPage.Playback, R.drawable.ic_headphone_line, listOfNotNull(
                     "Qualité ${settings.quality.label.lowercase()}",
                     "volume égalisé".takeIf { settings.normalizeVolume },
@@ -134,7 +140,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 ).joinToString(" · "))
                 RowDivider()
                 PageRow(SettingsPage.Sources, R.drawable.ic_music_line,
-                    if (sources.isEmpty()) "YouTube Music" else "$activeName · ${sources.size + 1} sources")
+                    if (sources.isEmpty()) activeName else "$activeName · ${sources.size + 1} sources")
                 RowDivider()
                 PageRow(SettingsPage.Account, R.drawable.ic_user_line, login?.account ?: "Non connecté · titres réservés aux adultes")
             }

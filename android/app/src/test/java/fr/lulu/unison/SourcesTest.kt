@@ -520,6 +520,14 @@ class QobuzSourceTest {
         assertEquals("", tracks[1].cover)
     }
 
+    @Test fun searchParsingFailsOnHtmlOrMissingItems() {
+        // Un proxy en panne renvoie sa page d'accueil (HTML, code 200) : ce n'est pas une recherche vide.
+        assertTrue(runCatching { QobuzSource.parseTracks("<!doctype html><html>…</html>") }.exceptionOrNull() is fr.lulu.unison.source.AddonException.Rejected)
+        assertTrue(runCatching { QobuzSource.parseTracks("""{"ok":true}""") }.exceptionOrNull() is fr.lulu.unison.source.AddonException.Rejected)
+        // Une vraie recherche vide (JSON valide avec une liste vide) reste une liste vide, pas une erreur.
+        assertEquals(emptyList<fr.lulu.unison.model.Track>(), QobuzSource.parseTracks("""{"tracks":{"items":[]}}"""))
+    }
+
     @Test fun describesFlacStreamWithSignedExpiry() {
         val json = """
             {"track_id":"12345","quality":"hi24","format_id":7,"mime_type":"audio/flac",
