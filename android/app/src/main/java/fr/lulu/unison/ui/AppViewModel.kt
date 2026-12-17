@@ -960,9 +960,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Sources importées (aucune par défaut). */
     val sources: StateFlow<List<SourceConfig>> = graph.sources.sources
 
-    /** Choisit d'où vient le son : [SourceIds.YOUTUBE], [SourceIds.SAAVN] ou une source importée. */
+    /** Choisit d'où vient le son : [SourceIds.YOUTUBE], [SourceIds.SAAVN], [SourceIds.QOBUZ] ou une source importée. */
     fun setActiveSource(id: String) = viewModelScope.launch {
-        if (id != SourceIds.YOUTUBE && id != SourceIds.SAAVN && graph.sources.get(id) == null) return@launch
+        if (id != SourceIds.YOUTUBE && id != SourceIds.SAAVN && id != SourceIds.QOBUZ && graph.sources.get(id) == null) return@launch
         graph.prefs.setActiveSource(id)
     }
 
@@ -981,9 +981,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Dernier test de santé de chaque source importée. */
     val sourceHealth: StateFlow<Map<String, SourceHealth>> = _sourceHealth.asStateFlow()
 
-    /** Teste JioSaavn et toutes les sources importées (à l'ouverture des réglages). */
+    /** Teste JioSaavn, Qobuz et toutes les sources importées (à l'ouverture des réglages). */
     fun refreshSourceHealth() {
         viewModelScope.launch { _sourceHealth.value += SourceIds.SAAVN to graph.saavn.health() }
+        viewModelScope.launch { _sourceHealth.value += SourceIds.QOBUZ to graph.qobuz.health() }
         sources.value.forEach { s ->
             viewModelScope.launch { _sourceHealth.value += s.id to graph.sourceHub.health(s.id) }
         }

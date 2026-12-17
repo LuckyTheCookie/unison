@@ -2,6 +2,7 @@ package fr.lulu.unison
 
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.source.ResolverSettings
+import fr.lulu.unison.source.QobuzSource
 import fr.lulu.unison.source.SourceIds
 import fr.lulu.unison.source.SourceResolver
 import fr.lulu.unison.source.StreamInfo
@@ -489,4 +490,73 @@ class LyricFadeTest {
         assertEquals(0f, alpha(2, 9_300), 0.001f)
     }
 
+}
+
+class QobuzSourceTest {
+    @Test fun parsesNativeQobuzTracksAndSkipsBrokenOnes() {
+        val json = """
+            {"tracks":{"items":[
+              {"id":12345,"title":"Bohemian Rhapsody","duration":355,"parental_warning":true,
+               "performer":{"id":1,"name":"Queen"},
+               "album":{"title":"A Night at the Opera","image":{"small":"https://img/s.jpg","large":"https://img/l.jpg"}}},
+              {"id":67890,"title":"Sans pochette","duration":200,
+               "artist":{"name":"Divers"},"album":{"title":"X"}},
+              {"title":"Sans identifiant","duration":100},
+              {"id":12345,"title":"Doublon ignoré"}
+            ]}}
+        """.trimIndent()
+        val tracks = QobuzSource.parseTracks(json)
+        assertEquals(2, tracks.size)
+        val first = tracks[0]
+        assertEquals("src:qobuz::12345", first.id)
+        assertEquals("Bohemian Rhapsody", first.title)
+        assertEquals("Queen", first.artist)
+        assertEquals("A Night at the Opera", first.album)
+        assertEquals("https://img/l.jpg", first.cover)
+        assertEquals(355_000L, first.durationMs)
+        assertTrue(first.explicit)
+        // Repli sur « artist.name » quand « performer » manque, pochette absente laissée vide.
+        assertEquals("Divers", tracks[1].artist)
+        assertEquals("", tracks[1].cover)
+    }
+
+    @Test fun describesFlacStreamWithSignedExpiry() {
+        val json = """
+            {"track_id":"12345","quality":"hi24","format_id":7,"mime_type":"audio/flac",
+             "bit_depth":24,"sampling_rate":96.0,"file_size":42831737,
+             "url":"https://streaming.qobuz.com/file?uid=1&sig=x&expire=1780005600"}
+        """.trimIndent()
+        val info = QobuzSource.describeStream(json, "12345", "hi96", now = 0)!!
+        assertEquals("flac", info.codec)
+        assertEquals("flac", info.container)
+        assertEquals("audio/flac", info.mimeType)
+        assertEquals(24, info.bitDepth)
+        assertEquals(96_000, info.sampleRateHz)
+        assertNull(info.bitrateKbps)
+        assertEquals(42831737L, info.contentLength)
+        assertEquals(1780005600L * 1000, info.expiresAtMs)
+        assertEquals(SourceIds.QOBUZ, info.sourceId)
+        assertEquals("qobuz:12345:hi96", info.cacheKey)
+    }
+
+    @Test fun mp3QualityFallsBackToDefaultLifetime() {
+        val json = """{"url":"https://streaming.qobuz.com/file?uid=1","mime_type":"audio/mpeg"}"""
+        val info = QobuzSource.describeStream(json, "12345", "mp3", now = 1_000)!!
+        assertEquals("mp3", info.codec)
+        assertEquals(320, info.bitrateKbps)
+        // Pas de « expire » dans l'adresse : durée de vie par défaut (30 min) à partir de « now ».
+        assertEquals(1_000 + 30 * 60_000L, info.expiresAtMs)
+    }
+
+    @Test fun rejectsNonHttpsStreamUrl() {
+        val json = """{"url":"http://streaming.qobuz.com/file?uid=1","mime_type":"audio/flac"}"""
+        assertNull(QobuzSource.describeStream(json, "12345", "hi96", now = 0))
+        assertNull(QobuzSource.describeStream("pas du json", "12345", "hi96", now = 0))
+    }
+
+    @Test fun qualityMapsRequestToQobuzFormat() {
+        assertEquals("hi96", QobuzSource.quality(StreamRequest.Best))
+        assertEquals("mp3", QobuzSource.quality(StreamRequest.Capped(96)))
+        assertEquals("flac", QobuzSource.quality(StreamRequest.Capped(320)))
+    }
 }

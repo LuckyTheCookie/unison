@@ -190,6 +190,7 @@ private fun formatOf(row: DownloadRow, sources: List<SourceConfig>): String? {
     val origin = when (row.sourceId) {
         SourceIds.YOUTUBE -> null
         SourceIds.SAAVN -> "JioSaavn"
+        SourceIds.QOBUZ -> "Qobuz"
         else -> sources.firstOrNull { it.id == row.sourceId }?.name ?: "source retirée"
     }
     return listOfNotNull(format, origin).joinToString(" · ").ifBlank { null }

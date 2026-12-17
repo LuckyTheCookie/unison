@@ -72,7 +72,7 @@ fun SourcesPanel(vm: AppViewModel) {
     var removing by remember { mutableStateOf<SourceConfig?>(null) }
     LaunchedEffect(sources.size) { vm.refreshSourceHealth() }
     val active = settings.activeSource.takeIf { id ->
-        id == SourceIds.YOUTUBE || id == SourceIds.SAAVN || sources.any { it.id == id }
+        id == SourceIds.YOUTUBE || id == SourceIds.SAAVN || id == SourceIds.QOBUZ || sources.any { it.id == id }
     } ?: SourceIds.YOUTUBE
 
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
@@ -95,6 +95,13 @@ fun SourcesPanel(vm: AppViewModel) {
             onSelect = { vm.setActiveSource(SourceIds.SAAVN) },
             status = { HealthLine(health[SourceIds.SAAVN]) },
         )
+        SourceRow(
+            title = "Qobuz",
+            detail = "Intégrée · FLAC lossless jusqu'à 24 bits/192 kHz",
+            selected = active == SourceIds.QOBUZ,
+            onSelect = { vm.setActiveSource(SourceIds.QOBUZ) },
+            status = { HealthLine(health[SourceIds.QOBUZ]) },
+        )
         sources.sortedBy { it.addedAt }.forEach { s ->
             SourceRow(
                 title = s.name,
@@ -113,7 +120,7 @@ fun SourcesPanel(vm: AppViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         GlassButton("Ajouter une source", vm::startAddSource, Modifier.fillMaxWidth(), icon = R.drawable.ic_add_line)
-        if (sources.isNotEmpty() || active == SourceIds.SAAVN) {
+        if (sources.isNotEmpty() || active == SourceIds.SAAVN || active == SourceIds.QOBUZ) {
             Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
             Row(Modifier.fillMaxWidth().pressable(scale = 0.99f) { vm.setFallbackToYouTube(!settings.fallbackToYouTube) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
