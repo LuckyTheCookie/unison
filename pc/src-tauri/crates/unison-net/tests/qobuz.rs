@@ -30,20 +30,23 @@ fn parses_native_qobuz_tracks() {
 
 #[test]
 fn reads_direct_flac_url() {
-    let info = parse_stream(r#"{"url":"https://streaming.qobuz.com/file?uid=1&sig=x","mimeType":"audio/flac"}"#).unwrap();
+    let info = parse_stream(r#"{"url":"https://streaming.qobuz.com/file?uid=1&sig=x"}"#, BEST_QUALITY).unwrap();
     assert_eq!(info.url.as_str(), "https://streaming.qobuz.com/file?uid=1&sig=x");
     assert_eq!(info.codec, "flac");
     // Variante imbriquée.
-    let nested = parse_stream(r#"{"data":{"url":"https://streaming.qobuz.com/x"}}"#).unwrap();
+    let nested = parse_stream(r#"{"data":{"url":"https://streaming.qobuz.com/x"}}"#, BEST_QUALITY).unwrap();
     assert_eq!(nested.url.as_str(), "https://streaming.qobuz.com/x");
+    // Économie de données (format_id 5) : étiqueté MP3.
+    let mp3 = parse_stream(r#"{"url":"https://streaming.qobuz.com/y"}"#, LOW_QUALITY).unwrap();
+    assert_eq!(mp3.codec, "mp3");
 }
 
 #[test]
 fn rejects_bad_stream_responses() {
-    assert!(parse_stream(r#"{"error":"not available"}"#).is_err());
-    assert!(parse_stream(r#"{"url":"http://insecure.example/x"}"#).is_err());
-    assert!(parse_stream(r#"{}"#).is_err());
-    assert!(parse_stream("pas du json").is_err());
+    assert!(parse_stream(r#"{"error":"not available"}"#, BEST_QUALITY).is_err());
+    assert!(parse_stream(r#"{"url":"http://insecure.example/x"}"#, BEST_QUALITY).is_err());
+    assert!(parse_stream(r#"{}"#, BEST_QUALITY).is_err());
+    assert!(parse_stream("pas du json", BEST_QUALITY).is_err());
 }
 
 #[tokio::test]

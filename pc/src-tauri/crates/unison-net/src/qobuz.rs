@@ -24,7 +24,7 @@ const SEARCH_UA: &str =
 /// Flux : dabmusic donne l'adresse directe du fichier FLAC à partir de l'identifiant Qobuz, sans clé.
 const STREAM_BASE: &str = "https://dabmusic.xyz/api";
 
-/// Qualité Qobuz (format_id) : 27 = 24 bits jusqu'à 192 kHz, 5 = 16 bits CD (économie de données).
+/// Qualité Qobuz (format_id) : 27 = FLAC 24 bits jusqu'à 192 kHz ; 5 = MP3 320 (économie de données ; 6 = FLAC 16 bits CD).
 pub const BEST_QUALITY: &str = "27";
 pub const LOW_QUALITY: &str = "5";
 
@@ -93,8 +93,9 @@ pub fn parse_search(text: &str) -> Result<Vec<Track>, String> {
     Ok(items.iter().filter_map(track_of).filter(|t| seen.insert(t.id.clone())).take(addon::MAX_TRACKS).collect())
 }
 
-/// Adresse du fichier FLAC lue de la réponse de dabmusic (`{ "url": "https://…" }`).
-pub fn parse_stream(text: &str) -> Result<StreamInfo, String> {
+/// Adresse du fichier lue de la réponse de dabmusic (`{ "url": "https://…" }`). Le codec est le MP3 en économie de
+/// données ([`LOW_QUALITY`]) ou ce qu'annonce `mime_type`, sinon du FLAC — le décodage, lui, devine seul le format.
+pub fn parse_stream(text: &str, quality: &str) -> Result<StreamInfo, String> {
     let o: Value = serde_json::from_str(text).map_err(|_| "Réponse de flux illisible".to_string())?;
     if let Some(e) = o.get("error").and_then(Value::as_str) {
         return Err(clean(e));
@@ -105,7 +106,15 @@ pub fn parse_stream(text: &str) -> Result<StreamInfo, String> {
         .or_else(|| o.pointer("/data/url").and_then(Value::as_str))
         .ok_or("Flux Qobuz sans adresse")?;
     let url = addon::check_stream_url(raw).ok_or("Adresse de flux refusée")?;
-    Ok(StreamInfo { url, headers: vec![], codec: "flac".into() })
+    let mime = o.get("mime_type").and_then(Value::as_str).unwrap_or("").to_lowercase();
+    let codec = if mime.ends_with("/flac") {
+        "flac"
+    } else if mime.contains("mpeg") || mime.ends_with("/mp3") || quality == LOW_QUALITY {
+        "mp3"
+    } else {
+        "flac"
+    };
+    Ok(StreamInfo { url, headers: vec![], codec: codec.into() })
 }
 
 #[derive(Clone)]
@@ -156,7 +165,7 @@ impl Qobuz {
             return Err("Titre Qobuz invalide".into());
         }
         let url = format!("{STREAM_BASE}/stream?trackId={id}&quality={quality}");
-        parse_stream(&self.get(url, false).await?)
+        parse_stream(&self.get(url, false).await?, quality)
     }
 
     /// Flux du même enregistrement que `t` (un titre d'une autre source), si Qobuz l'a.
