@@ -17,6 +17,7 @@ use unison_core::sync_policy::{self, SyncAction};
 use unison_library::Library;
 use unison_net::innertube::InnerTube;
 use unison_net::resolve::Resolver;
+use unison_net::qobuz::{self, Qobuz};
 use unison_net::saavn::{self, Saavn};
 
 #[derive(Debug, Clone, Serialize)]
@@ -54,6 +55,34 @@ pub enum Role {
 
 /// Temps accordé à JioSaavn avant de lire le titre sur YouTube Music.
 const SAAVN_BUDGET: std::time::Duration = std::time::Duration::from_secs(6);
+
+/// Temps accordé à Qobuz avant de lire le titre sur YouTube Music (recherche + adresse du flux : un peu plus long).
+const QOBUZ_BUDGET: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Réglages de Qobuz, lus par le moteur audio à chaque titre ouvert (voir [`SaavnPrefs`]).
+#[derive(Default)]
+pub struct QobuzPrefs {
+    /// Lire les titres depuis Qobuz quand il les a.
+    preferred: AtomicBool,
+    data_saver: AtomicBool,
+    /// En écoute partagée, tout le monde doit jouer le même enregistrement : pas de substitution.
+    shared: AtomicBool,
+}
+
+impl QobuzPrefs {
+    fn quality(&self) -> &'static str {
+        if self.data_saver.load(Ordering::Relaxed) { qobuz::LOW_QUALITY } else { qobuz::BEST_QUALITY }
+    }
+
+    fn substitute(&self) -> bool {
+        let on = |b: &AtomicBool| b.load(Ordering::Relaxed);
+        on(&self.preferred) && !on(&self.data_saver) && !on(&self.shared)
+    }
+
+    fn preferred(&self) -> bool {
+        self.preferred.load(Ordering::Relaxed)
+    }
+}
 
 /// Réglages de JioSaavn, lus par le moteur audio à chaque titre ouvert.
 #[derive(Default)]
@@ -128,6 +157,8 @@ pub struct Controller {
     local_files: Arc<std::sync::OnceLock<LocalLookup>>,
     pub saavn: Saavn,
     saavn_prefs: Arc<SaavnPrefs>,
+    pub qobuz: Qobuz,
+    qobuz_prefs: Arc<QobuzPrefs>,
     pub lib: Arc<Library>,
     pub rt: tokio::runtime::Handle,
     meta: Arc<Mutex<HashMap<String, Track>>>,
@@ -177,6 +208,9 @@ impl Controller {
         let saavn = Saavn::new(yt.http().clone());
         let saavn_prefs: Arc<SaavnPrefs> = Default::default();
         let (saavn2, prefs2) = (saavn.clone(), saavn_prefs.clone());
+        let qobuz = Qobuz::new(yt.http().clone());
+        let qobuz_prefs: Arc<QobuzPrefs> = Default::default();
+        let (qobuz2, qprefs2) = (qobuz.clone(), qobuz_prefs.clone());
         let opener: Opener = Arc::new(move |id| {
             let downloaded = |id: &str| {
                 let p = dl_dir.as_ref()?.join(format!("{id}.m4a"));
@@ -199,6 +233,8 @@ impl Controller {
                     }
                     let info = if cfg_id == saavn::ID {
                         h2.block_on(saavn2.stream(tid, prefs2.kbps())).ok()
+                    } else if cfg_id == qobuz::ID {
+                        h2.block_on(qobuz2.stream(tid, qprefs2.quality())).ok()
                     } else {
                         sources(cfg_id).and_then(|base| h2.block_on(addon.stream(&base, tid)).ok())
                     };
@@ -217,7 +253,14 @@ impl Controller {
                 if let Some(file) = downloaded(&id) {
                     return Ok(file);
                 }
-                if prefs2.substitute() {
+                // Qobuz (FLAC) d'abord s'il est choisi, sinon JioSaavn : on cherche le même enregistrement.
+                if qprefs2.substitute() {
+                    let track = meta2.lock().unwrap().get(&id).cloned();
+                    let info = track.and_then(|t| h2.block_on(async { tokio::time::timeout(QOBUZ_BUDGET, qobuz2.find(&t, qprefs2.quality())).await }).ok().flatten());
+                    if let Some(src) = info.and_then(|i| http(i).ok()) {
+                        return Ok(Box::new(src) as _);
+                    }
+                } else if prefs2.substitute() {
                     let track = meta2.lock().unwrap().get(&id).cloned();
                     let info = track.and_then(|t| h2.block_on(async { tokio::time::timeout(SAAVN_BUDGET, saavn2.find(&t, prefs2.kbps())).await }).ok().flatten());
                     // Absent, trop lent ou illisible : YouTube Music prend le relais.
@@ -234,7 +277,12 @@ impl Controller {
                     // sans connexion, que la substitution soit activée ou non.
                     if unison_net::resolve::is_age_gated(&message) {
                         let track = meta2.lock().unwrap().get(&id).cloned();
-                        let info = track.and_then(|t| h2.block_on(async { tokio::time::timeout(SAAVN_BUDGET, saavn2.find(&t, prefs2.kbps())).await }).ok().flatten());
+                        // Qobuz d'abord quand c'est la source choisie, puis JioSaavn (secours systématique).
+                        let info = track
+                            .clone()
+                            .filter(|_| qprefs2.preferred())
+                            .and_then(|t| h2.block_on(async { tokio::time::timeout(QOBUZ_BUDGET, qobuz2.find(&t, qprefs2.quality())).await }).ok().flatten())
+                            .or_else(|| track.and_then(|t| h2.block_on(async { tokio::time::timeout(SAAVN_BUDGET, saavn2.find(&t, prefs2.kbps())).await }).ok().flatten()));
                         if let Some(src) = info.and_then(|i| http(i).ok()) {
                             return Ok(Box::new(src) as _);
                         }
@@ -295,6 +343,8 @@ impl Controller {
             local_files,
             saavn,
             saavn_prefs,
+            qobuz,
+            qobuz_prefs,
             lib,
             rt: rt.clone(),
             meta,
@@ -523,6 +573,17 @@ impl Controller {
         self.saavn_prefs.kbps()
     }
 
+    /// `preferred` : lire les titres depuis Qobuz (FLAC) quand il les a.
+    pub fn set_qobuz(&self, preferred: bool, data_saver: bool) {
+        self.qobuz_prefs.preferred.store(preferred, Ordering::Relaxed);
+        self.qobuz_prefs.data_saver.store(data_saver, Ordering::Relaxed);
+    }
+
+    /// Qualité Qobuz demandée (format_id).
+    pub fn qobuz_quality(&self) -> &'static str {
+        self.qobuz_prefs.quality()
+    }
+
     // ---- commandes ----
 
     /// Commande d'un membre local : l'hôte (ou le solo) l'applique, l'invité la relaie à l'hôte.
@@ -657,7 +718,9 @@ impl Controller {
         let host_now = Self::host_now_locked(&st);
         let uid = item.uid.clone();
         let shared = snap.shared();
-        self.saavn_prefs.shared.store(shared || !matches!(st.role, Role::Solo), Ordering::Relaxed);
+        let shared_now = shared || !matches!(st.role, Role::Solo);
+        self.saavn_prefs.shared.store(shared_now, Ordering::Relaxed);
+        self.qobuz_prefs.shared.store(shared_now, Ordering::Relaxed);
         if st.cur.as_ref().map(|c| &c.1) != Some(&uid) {
             let start = if shared { snap.anchor.position_at(host_now).max(0) } else { snap.anchor.position_ms.max(0) };
             if let Some((tok, u)) = st.preloaded.clone().filter(|(_, u)| *u == uid) {

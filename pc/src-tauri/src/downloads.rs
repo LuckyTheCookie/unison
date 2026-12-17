@@ -9,6 +9,7 @@ use unison_core::model::Track;
 use unison_library::{download_state as ds, Library};
 use unison_net::resolve::Resolver;
 use unison_net::innertube::InnerTube;
+use unison_net::qobuz::{self, Qobuz};
 use unison_net::saavn::{self, Saavn};
 
 #[derive(Clone, Serialize)]
@@ -40,7 +41,7 @@ impl Manager {
         let _ = std::fs::remove_file(self.dir.join(format!("{id}.part")));
     }
 
-    pub fn enqueue(&self, app: AppHandle, lib: Arc<Library>, resolver: Resolver, (saavn, kbps): (Saavn, u32), yt: InnerTube, http: reqwest::Client, track: Track) {
+    pub fn enqueue(&self, app: AppHandle, lib: Arc<Library>, resolver: Resolver, (saavn, kbps): (Saavn, u32), (qobuz, quality): (Qobuz, &'static str), yt: InnerTube, http: reqwest::Client, track: Track) {
         if self.path(&track.id).exists() {
             let _ = lib.upsert_download(&track, ds::DONE, 0, 0, 140);
             return;
@@ -59,6 +60,15 @@ impl Manager {
                     Some((saavn::ID, token)) => match saavn.stream(token, kbps).await {
                         Ok(s) => (s.url.to_string(), s.headers, None),
                         // Fichier retiré de JioSaavn : on télécharge le même titre depuis YouTube Music, comme à la lecture.
+                        Err(_) => {
+                            let yt_id = unison_session::youtube_match(&yt, &track).await?;
+                            let s = resolver.resolve(&yt_id).await.map_err(|e| e.to_string())?;
+                            (s.url, s.headers.into_iter().collect(), s.content_length)
+                        }
+                    },
+                    Some((qobuz::ID, token)) => match qobuz.stream(token, quality).await {
+                        Ok(s) => (s.url.to_string(), s.headers, None),
+                        // Fichier absent de Qobuz : on télécharge le même titre depuis YouTube Music, comme à la lecture.
                         Err(_) => {
                             let yt_id = unison_session::youtube_match(&yt, &track).await?;
                             let s = resolver.resolve(&yt_id).await.map_err(|e| e.to_string())?;

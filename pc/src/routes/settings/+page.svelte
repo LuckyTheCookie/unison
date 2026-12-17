@@ -97,10 +97,11 @@
 
     <section class="card glass">
       <h2>Source de lecture</h2>
-      <p class="muted">Avec JioSaavn (AAC jusqu'à 320 kbps), chaque titre qu'il propose est lu depuis chez lui, et les autres depuis YouTube Music. Le titre met parfois quelques secondes de plus à démarrer. En écoute partagée, tout le monde reste sur YouTube Music.</p>
+      <p class="muted">Avec JioSaavn (AAC jusqu'à 320 kbps) ou Qobuz (FLAC lossless jusqu'à 24 bits/192 kHz), chaque titre qu'il propose est lu depuis chez lui, et les autres depuis YouTube Music. Le titre met parfois quelques secondes de plus à démarrer. En écoute partagée, tout le monde reste sur YouTube Music.</p>
       <div class="levels">
-        <button class="chip" class:active={!s.preferSaavn} onclick={async () => (s = await api.setPreferSaavn(false))}>YouTube Music</button>
+        <button class="chip" class:active={!s.preferSaavn && !s.preferQobuz} onclick={async () => { await api.setPreferQobuz(false); s = await api.setPreferSaavn(false); }}>YouTube Music</button>
         <button class="chip" class:active={s.preferSaavn} onclick={async () => (s = await api.setPreferSaavn(true))}>JioSaavn</button>
+        <button class="chip" class:active={s.preferQobuz} onclick={async () => (s = await api.setPreferQobuz(true))}>Qobuz</button>
       </div>
     </section>
 

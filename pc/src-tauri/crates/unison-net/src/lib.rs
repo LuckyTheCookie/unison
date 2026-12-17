@@ -6,6 +6,7 @@ pub mod matcher;
 pub mod parser;
 mod direct;
 pub mod resolve;
+pub mod qobuz;
 pub mod saavn;
 pub mod update;
 pub mod ytdlp;

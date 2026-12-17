@@ -148,6 +148,7 @@ export interface Settings {
   ytDlp: string;
   dataSaver: boolean;
   preferSaavn: boolean;
+  preferQobuz: boolean;
   accent: string | null;
   discordEnabled: boolean;
   tray: boolean;

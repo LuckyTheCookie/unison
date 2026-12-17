@@ -96,4 +96,5 @@ export const sources = () => invoke<SourceCfg[]>("sources");
 export const addSource = (url: string) => invoke<SourceCfg>("add_source", { url });
 export const removeSource = (id: string) => invoke<void>("remove_source", { id });
 export const setPreferSaavn = (enabled: boolean) => invoke<import("./types").Settings>("set_prefer_saavn", { enabled });
+export const setPreferQobuz = (enabled: boolean) => invoke<import("./types").Settings>("set_prefer_qobuz", { enabled });
 export const searchSource = (id: string, query: string) => invoke<Track[]>("search_source", { id, query });

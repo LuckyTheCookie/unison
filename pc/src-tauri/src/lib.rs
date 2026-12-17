@@ -101,6 +101,7 @@ pub fn run() {
             ctl.set_volume(s.volume);
             ctl.set_bass(s.bass);
             ctl.set_saavn(s.prefer_saavn, s.data_saver);
+            ctl.set_qobuz(s.prefer_qobuz, s.data_saver);
             let local = Arc::new(unison_library::local::LocalMusic::open(data_dir.join("local.json"), data_dir.join("covers")));
             let files = local.clone();
             ctl.set_local_files(Arc::new(move |id| files.path_of(id)));
@@ -224,6 +225,7 @@ pub fn run() {
             commands::remove_source,
             commands::search_source,
             commands::set_prefer_saavn,
+            commands::set_prefer_qobuz,
             commands::set_discord,
             commands::import_csv,
             commands::download_tracks,
