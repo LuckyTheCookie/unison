@@ -6,6 +6,8 @@ cd "$(dirname "$0")/../.."
 command -v xcodegen >/dev/null || brew install xcodegen
 rm -rf src-tauri/gen/apple
 pnpm tauri ios init --ci
+# The lock screen player needs MediaPlayer (tauri.ios.conf.json, bundle.iOS.frameworks): fail here, not at link time.
+grep -rq "MediaPlayer" src-tauri/gen/apple/project.yml || { echo "MediaPlayer missing from project.yml"; cat src-tauri/gen/apple/project.yml; exit 1; }
 # The iPhone icon is the app's own (two rings on violet night), opaque as iOS wants it. Generated in a scratch folder
 # so the desktop icons stay as they are, then copied into the Xcode asset catalog (same file names).
 tmp=$(mktemp -d)

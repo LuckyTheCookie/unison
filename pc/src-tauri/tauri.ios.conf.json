@@ -10,7 +10,11 @@
   },
   "bundle": {
     "iOS": {
-      "minimumSystemVersion": "16.4"
+      "minimumSystemVersion": "16.4",
+      "frameworks": [
+        "MediaPlayer",
+        "AVFAudio"
+      ]
     }
   }
 }
