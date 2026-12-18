@@ -18,20 +18,25 @@ pub struct Available {
 
 /// Fichier AppImage en cours d'exécution, si c'est ainsi qu'Unison a été lancé.
 #[cfg(not(windows))]
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 fn appimage() -> Option<std::path::PathBuf> {
     std::env::var_os("APPIMAGE").map(std::path::PathBuf::from).filter(|p| p.is_file())
 }
 
 /// Vrai si `cmd args` réussit (sortie ignorée).
 #[cfg(not(windows))]
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 fn succeeds(cmd: &str, args: &[&std::ffi::OsStr]) -> bool {
     std::process::Command::new(cmd).args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
 }
 
 fn method() -> Option<Method> {
+    // Sur iPhone, on prévient seulement : la nouvelle version s'installe avec l'outil qui a installé celle-ci.
+    #[cfg(target_os = "ios")]
+    return None;
     #[cfg(windows)]
     return std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("uninstall.exe").is_file())).unwrap_or(false).then_some(Method::Windows);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "ios")))]
     {
         if appimage().is_some() {
             return Some(Method::AppImage);
@@ -74,6 +79,7 @@ fn private_dir() -> std::io::Result<std::path::PathBuf> {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 fn manager(method: Method) -> Option<&'static [&'static str]> {
     let available = |name: &str| succeeds("which", &[name.as_ref()]);
     if !available("pkexec") {
@@ -89,6 +95,7 @@ fn manager(method: Method) -> Option<&'static [&'static str]> {
 
 fn installable(method: Method) -> bool {
     match method {
+        Method::Ipa => false,
         #[cfg(not(windows))]
         Method::Deb | Method::Rpm => manager(method).is_some(),
         _ => true,

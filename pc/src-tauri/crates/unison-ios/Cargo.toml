@@ -1,0 +1,17 @@
+[package]
+name = "unison-ios"
+version = "0.1.0"
+edition = "2024"
+
+# Intégration au système d'iOS : session audio, écran verrouillé et Centre de contrôle, appels entrants, écouteurs
+# débranchés. Sans dépendance au reste de l'appli, pour se vérifier seule (`cargo check --target aarch64-apple-ios`).
+# Ailleurs qu'iOS, la crate est vide.
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = "0.3"
+objc2-core-foundation = "0.3"
+objc2-avf-audio = "0.3"
+objc2-media-player = "0.3"
+objc2-ui-kit = "0.3"

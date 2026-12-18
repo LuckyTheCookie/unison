@@ -61,3 +61,20 @@ pub fn local_restore(s: State<'_, AppState>) -> View {
     s.local.restore_hidden();
     s.local.view()
 }
+
+/// Sur iPhone, la musique se dépose dans le dossier de l'appli, visible dans Fichiers > Sur mon iPhone > Unison. Son
+/// chemin change à chaque mise à jour de l'appli (iOS la déplace) : l'ancien est oublié et le nouveau ajouté.
+#[cfg(target_os = "ios")]
+pub fn use_documents(local: &LocalMusic) {
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let docs = PathBuf::from(home).join("Documents");
+    let _ = std::fs::create_dir_all(&docs);
+    for folder in local.view().folders {
+        if !Path::new(&folder).is_dir() {
+            local.remove_folder(Path::new(&folder));
+        }
+    }
+    if let Err(e) = local.add_folder(docs) {
+        eprintln!("Mes fichiers : {e}");
+    }
+}

@@ -1,6 +1,8 @@
 mod commands;
 mod discord;
 mod downloads;
+#[cfg(target_os = "ios")]
+mod ios;
 mod local;
 #[cfg(any(target_os = "linux", windows))]
 mod mpris;
@@ -51,7 +53,12 @@ pub fn run() {
             let mpris: Arc<std::sync::OnceLock<mpris::Mpris>> = Arc::new(std::sync::OnceLock::new());
             #[cfg(any(target_os = "linux", windows))]
             let mpris_ui = mpris.clone();
-            let presence = Arc::new(discord::Presence::new(s.discord_enabled));
+            #[cfg(target_os = "ios")]
+            let media: Arc<std::sync::OnceLock<Arc<ios::Media>>> = Arc::new(std::sync::OnceLock::new());
+            #[cfg(target_os = "ios")]
+            let media_ui = media.clone();
+            // Discord n'existe que sur ordinateur.
+            let presence = Arc::new(discord::Presence::new(s.discord_enabled && cfg!(desktop)));
             let presence_ui = presence.clone();
             // Vrai pendant qu'on pilote un autre appareil : l'interface montre alors sa lecture, pas la nôtre.
             let controlling = Arc::new(AtomicBool::new(false));
@@ -60,6 +67,10 @@ pub fn run() {
                 presence_ui.on_event(&ev);
                 #[cfg(any(target_os = "linux", windows))]
                 if let Some(m) = mpris_ui.get() {
+                    m.on_event(&ev);
+                }
+                #[cfg(target_os = "ios")]
+                if let Some(m) = media_ui.get() {
                     m.on_event(&ev);
                 }
                 if controlling_ui.load(Ordering::Relaxed) && matches!(ev, UiEvent::State { .. } | UiEvent::Position { .. }) {
@@ -86,8 +97,12 @@ pub fn run() {
             if let Some(m) = mpris::Mpris::new(ctl.clone(), main_hwnd(app)) {
                 let _ = mpris.set(m);
             }
+            #[cfg(target_os = "ios")]
+            let _ = media.set(ios::start(app.handle(), ctl.clone()));
             ctl.resolver.set_cookies_browser(Some(s.yt_cookies_browser.clone()));
-            // Sans yt-dlp sur l'ordinateur, il est téléchargé ici ; les titres demandés d'ici là attendent la fin.
+            // Sans yt-dlp sur l'ordinateur, il est téléchargé ici ; les titres demandés d'ici là attendent la fin. Sur
+            // iPhone, il n'y en a pas : tout passe par la voie directe.
+            #[cfg(desktop)]
             if let Ok(guard) = ctl.resolver.installing().try_lock_owned() {
                 let (resolver, configured, dir) = (ctl.resolver.clone(), s.yt_dlp.clone(), data_dir.join("bin"));
                 tauri::async_runtime::spawn(async move {
@@ -110,9 +125,13 @@ pub fn run() {
                     .into_iter()
                     .find_map(|candidate| files.path_of(&candidate))
             }));
+            // Sur iPhone, « Mes fichiers » est le dossier Unison de l'appli Fichiers (« Sur mon iPhone »).
+            #[cfg(target_os = "ios")]
+            local::use_documents(&local);
             let files = local.clone();
             std::thread::spawn(move || files.scan());
             let lyrics = LyricsRepository::new(ctl.yt.http().clone());
+            #[cfg(desktop)]
             build_tray(app.handle(), ctl.clone())?;
             let account = Arc::new(unison_net::account::Account::new(data_dir.join("account.json")));
             let sync = Arc::new(unison_sync::Syncer::new(account.clone(), lib.clone(), data_dir.join("sync.json"), s.device_id.clone()));
@@ -142,6 +161,7 @@ pub fn run() {
                     tauri::async_runtime::spawn(async move { sync_and_notify(&app, &sync, &remote).await });
                 }
             }
+            #[cfg(desktop)]
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
                 let keep = w.try_state::<AppState>().map(|s| s.settings.get().tray).unwrap_or(false);
                 if keep {
@@ -243,6 +263,7 @@ pub fn run() {
             commands::together_keep_queue,
             commands::together_leave,
             commands::together_status,
+            take_opened_link,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -250,7 +271,32 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 leave(app);
             }
+            // Lien unison:// ouvert depuis l'appareil photo, Messages ou Safari (session à rejoindre, quiz Wrapped).
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+            if let tauri::RunEvent::Opened { urls } = &event
+                && let Some(url) = urls.iter().find(|u| u.scheme() == "unison")
+            {
+                *OPENED.lock().unwrap() = Some(url.to_string());
+                let _ = app.emit("open-link", url.to_string());
+            }
+            // Retour dans l'appli sur iPhone : comme le retour sur la fenêtre d'un ordinateur.
+            #[cfg(mobile)]
+            if let tauri::RunEvent::Resumed = event
+                && let Some(state) = app.try_state::<AppState>()
+            {
+                let (app, sync, remote) = (app.clone(), state.sync.clone(), state.remote.clone());
+                tauri::async_runtime::spawn(async move { sync_and_notify(&app, &sync, &remote).await });
+            }
         });
+}
+
+/// Dernier lien `unison://` qui a ouvert l'appli, gardé pour l'interface si elle n'était pas encore prête.
+static OPENED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Le lien qui a ouvert l'appli, une seule fois.
+#[tauri::command]
+fn take_opened_link() -> Option<String> {
+    OPENED.lock().unwrap().take()
 }
 
 /// À la fermeture : l'endroit exact de l'écoute est laissé sur le compte pour la reprendre ailleurs, et les autres
@@ -279,6 +325,14 @@ fn leave(app: &tauri::AppHandle) {
 }
 
 /// Le nom de cet ordinateur, tel que les autres appareils l'affichent.
+#[cfg(target_os = "ios")]
+pub fn device_name() -> String {
+    // iOS ne donne plus le nom choisi par l'utilisateur aux applis.
+    "iPhone".into()
+}
+
+/// Le nom de cet ordinateur, tel que les autres appareils l'affichent.
+#[cfg(not(target_os = "ios"))]
 pub fn device_name() -> String {
     #[cfg(windows)]
     let name = std::env::var("COMPUTERNAME").ok();
@@ -436,6 +490,7 @@ async fn sync_and_notify(app: &tauri::AppHandle, sync: &unison_sync::Syncer, rem
     }
 }
 
+#[cfg(desktop)]
 fn build_tray(app: &tauri::AppHandle, ctl: Controller) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};

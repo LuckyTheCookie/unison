@@ -13,20 +13,23 @@ const CLIENT_NAME: &str = "VISIONOS";
 /// À reprendre de yt-dlp (`_base.py`, client `visionos`) si YouTube finit par refuser celle-ci.
 const CLIENT_VERSION: &str = "1.02";
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
-/// Au-delà, mieux vaut passer à yt-dlp que d'attendre.
-const TIMEOUT: Duration = Duration::from_secs(4);
+/// Au-delà, mieux vaut passer à yt-dlp que d'attendre. Sur iPhone il n'y a pas d'autre voie, et le réseau mobile
+/// peut être lent : on attend davantage.
+const TIMEOUT: Duration = Duration::from_secs(if cfg!(target_os = "ios") { 12 } else { 4 });
 
 pub(crate) struct Direct {
     http: reqwest::Client,
     base: String,
     /// Identifiant anonyme de visiteur, donné par YouTube à la première demande et exigé ensuite.
     visitor: Mutex<Option<String>>,
+    /// Titres que YouTube réserve aux comptes dont l'âge est vérifié.
+    age_gated: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Direct {
     pub fn new(base: Option<&str>) -> Self {
         let http = reqwest::Client::builder().timeout(TIMEOUT).build().unwrap_or_default();
-        Self { http, base: base.unwrap_or(BASE).into(), visitor: Default::default() }
+        Self { http, base: base.unwrap_or(BASE).into(), visitor: Default::default(), age_gated: Default::default() }
     }
 
     /// Le flux audio (AAC, itag 140) du titre `id`, ou `None` s'il faut s'y prendre autrement.
@@ -34,6 +37,9 @@ impl Direct {
         loop {
             let visitor = self.visitor.lock().unwrap().clone();
             let answer = self.ask(id, visitor.as_deref()).await?;
+            if is_age_gated(&answer) {
+                self.age_gated.lock().unwrap().insert(id.into());
+            }
             if let Some(stream) = read(&answer, id) {
                 self.remember(&answer);
                 return Some(stream);
@@ -43,6 +49,11 @@ impl Direct {
                 return None;
             }
         }
+    }
+
+    /// YouTube a-t-il répondu que ce titre demande un compte dont l'âge est vérifié ?
+    pub fn age_gated(&self, id: &str) -> bool {
+        self.age_gated.lock().unwrap().contains(id)
     }
 
     fn remember(&self, answer: &Value) -> bool {
@@ -66,6 +77,12 @@ impl Direct {
         }
         request.send().await.ok()?.error_for_status().ok()?.json().await.ok()
     }
+}
+
+fn is_age_gated(answer: &Value) -> bool {
+    let status = &answer["playabilityStatus"];
+    let reason = format!("{} {}", status["reason"].as_str().unwrap_or(""), status["status"].as_str().unwrap_or("")).to_lowercase();
+    reason.contains("age") && (reason.contains("confirm") || reason.contains("restricted") || reason.contains("login_required"))
 }
 
 /// Le flux à lire dans la réponse, s'il est bien là et bien celui du titre demandé.

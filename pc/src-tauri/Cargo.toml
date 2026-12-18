@@ -48,6 +48,10 @@ opt-level = 3
 panic = "abort"
 strip = true
 
+# Écran verrouillé, Centre de contrôle et session audio sur iPhone.
+[target.'cfg(target_os = "ios")'.dependencies]
+unison-ios = { path = "crates/unison-ios" }
+
 # Touches média et lecteur affiché par le système : MPRIS sous Linux, SMTC sous Windows.
 [target.'cfg(any(target_os = "linux", windows))'.dependencies]
 souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }

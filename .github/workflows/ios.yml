@@ -1,0 +1,45 @@
+name: iOS
+# Builds the iPhone app as an unsigned IPA, to install with AltStore, SideStore, Sideloadly or TrollStore (they sign
+# it with the user's own Apple account). The release workflow builds the same file for each version.
+on:
+  push:
+    branches: [main, claude/relaxed-maxwell-vshcw4]
+    paths: ["pc/**", "protocol/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["pc/**", "protocol/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10, package_json_file: pc/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: pc/pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: "pc/src-tauri -> target" }
+      - run: pnpm install --frozen-lockfile
+      - name: Xcode project
+        run: ./src-tauri/ios/prepare.sh
+      - name: Build the IPA
+        run: pnpm tauri ios build --no-sign --target aarch64 --ci
+      - name: Collect
+        run: |
+          mkdir -p ../out
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          cp "$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)" "../out/Unison-v${version}.ipa"
+          ls -la ../out
+          # The app must carry what Info.ios.plist adds (background audio, Files folder, unison:// links).
+          unzip -o -q ../out/*.ipa -d ../ipa
+          plutil -p ../ipa/Payload/*.app/Info.plist | grep -E 'UIBackgroundModes|UIFileSharingEnabled|CFBundleURLSchemes|MinimumOSVersion' -A2
+      - uses: actions/upload-artifact@v4
+        with: { name: unison-ios, path: out/*.ipa, if-no-files-found: error }

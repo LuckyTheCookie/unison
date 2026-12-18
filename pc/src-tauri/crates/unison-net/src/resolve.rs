@@ -18,6 +18,9 @@ pub fn is_age_gated(message: &str) -> bool {
     m.contains("confirm your age") || m.contains("age-restricted") || m.contains("age restricted") || m.contains(AGE_NOT_VERIFIED)
 }
 
+/// iOS ne laisse pas une appli lancer un autre programme : tout passe par la voie directe.
+const NO_YT_DLP: bool = cfg!(any(target_os = "ios", target_os = "android"));
+
 const EXPIRY_MARGIN_MS: i64 = 10 * 60 * 1000;
 const DEFAULT_LIFETIME_MS: i64 = 5 * 60 * 60 * 1000;
 
@@ -146,7 +149,8 @@ impl Resolver {
         if let Some(s) = self.cached(video_id).await {
             return Ok(s);
         }
-        let direct = if self.distrusted.lock().await.contains(video_id) { None } else { self.direct.lookup(video_id).await };
+        // Sur iPhone, pas de yt-dlp : une adresse refusée est redemandée par la voie directe.
+        let direct = if self.distrusted.lock().await.contains(video_id) && !NO_YT_DLP { None } else { self.direct.lookup(video_id).await };
         let s = match match direct {
             Some(s) => Ok(s),
             None => self.extract(video_id, None).await,
@@ -171,6 +175,9 @@ impl Resolver {
         let chosen = self.browser.lock().unwrap().clone();
         let known = self.working_browser.lock().unwrap().clone();
         let mut tried = vec![];
+        if NO_YT_DLP {
+            return Err(first);
+        }
         let candidates: Vec<String> = match (chosen, known) {
             (Some(b), _) => vec![b],
             (None, Some(b)) => vec![b],
@@ -219,6 +226,14 @@ impl Resolver {
     }
 
     async fn extract(&self, video_id: &str, browser: Option<String>) -> Result<ResolvedStream> {
+        if NO_YT_DLP {
+            // Ce que la voie directe a lu dans la réponse de YouTube, sous une forme que l'appelant reconnaît.
+            return Err(NetError::Other(if self.direct.age_gated(video_id) {
+                "titre réservé aux adultes (age-restricted)".into()
+            } else {
+                "YouTube n'a pas donné ce titre. Réessaie dans un instant.".into()
+            }));
+        }
         let _ready = self.installing.lock().await;
         let bin = self.bin.lock().unwrap().clone();
         let mut cmd = tokio::process::Command::new(bin);

@@ -32,6 +32,8 @@ pub struct Release {
     pub deb: Option<Asset>,
     /// Paquet Fedora / openSUSE (`….x86_64.rpm`), pour les installations faites avec dnf.
     pub rpm: Option<Asset>,
+    /// Appli iPhone non signée (`….ipa`), à installer avec AltStore, SideStore, Sideloadly ou TrollStore.
+    pub ipa: Option<Asset>,
 }
 
 /// Comment cette installation se met à jour.
@@ -46,11 +48,19 @@ pub enum Method {
     Deb,
     /// Paquet installé par dnf / zypper.
     Rpm,
+    /// Appli iPhone : iOS ne laisse pas une appli se remplacer, la page de la release est ouverte à la place.
+    Ipa,
 }
 
 impl Default for Method {
     fn default() -> Self {
-        if cfg!(windows) { Self::Windows } else { Self::AppImage }
+        if cfg!(windows) {
+            Self::Windows
+        } else if cfg!(target_os = "ios") {
+            Self::Ipa
+        } else {
+            Self::AppImage
+        }
     }
 }
 
@@ -61,6 +71,7 @@ impl Release {
             Method::Windows => self.windows.as_ref(),
             Method::Deb => self.deb.as_ref(),
             Method::Rpm => self.rpm.as_ref(),
+            Method::Ipa => self.ipa.as_ref(),
         }
     }
 }
@@ -127,7 +138,8 @@ fn release_of(o: &Value) -> Option<Release> {
     let windows = asset(|name| name.ends_with("_x64-setup.exe"));
     let deb = asset(|name| name.ends_with(".deb") && name.contains("amd64"));
     let rpm = asset(|name| name.ends_with(".rpm") && name.contains("x86_64"));
-    Some(Release { version, notes: str_of(o, "body").trim().chars().take(4_000).collect(), page, appimage, windows, deb, rpm })
+    let ipa = asset(|name| name.ends_with(".ipa"));
+    Some(Release { version, notes: str_of(o, "body").trim().chars().take(4_000).collect(), page, appimage, windows, deb, rpm, ipa })
 }
 
 fn client() -> Result<reqwest::Client, String> {

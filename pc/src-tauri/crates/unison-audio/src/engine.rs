@@ -6,7 +6,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{CODEC_TYPE_NULL, Decoder, DecoderOptions};
 use symphonia::core::errors::Error as SymError;
@@ -38,6 +38,46 @@ pub enum Sink {
 const TARGET_MS: u64 = 300;
 /// Attente maximale du fil de décodage quand rien ne bouge (il est réveillé par chaque commande).
 const IDLE_WAIT: Duration = Duration::from_millis(250);
+/// Sur iPhone, la sortie audio est arrêtée après ce temps en pause : tant qu'elle tourne (même muette), iOS garde
+/// l'appli éveillée en arrière-plan et la batterie s'use. Elle repart dès la reprise. Sur ordinateur, elle tourne
+/// toujours.
+const OUTPUT_IDLE: Option<Duration> = if cfg!(target_os = "ios") { Some(Duration::from_secs(90)) } else { None };
+
+/// La sortie du système, arrêtée et relancée au besoin.
+struct Output {
+    stream: Option<cpal::Stream>,
+    running: bool,
+    quiet_since: Option<Instant>,
+}
+
+impl Output {
+    fn tick(&mut self, playing: bool) {
+        let Some(stream) = &self.stream else { return };
+        if playing {
+            self.quiet_since = None;
+            if !self.running {
+                match stream.play() {
+                    Ok(()) => self.running = true,
+                    Err(e) => eprintln!("[audio] reprise de la sortie : {e}"),
+                }
+            }
+            return;
+        }
+        let since = *self.quiet_since.get_or_insert_with(Instant::now);
+        if self.running && OUTPUT_IDLE.is_some_and(|d| since.elapsed() >= d) {
+            let _ = stream.pause();
+            self.running = false;
+        }
+    }
+
+    /// Le système a coupé la sortie (appel, alarme…) sans le dire au flux : on la relance.
+    fn restart(&mut self) {
+        let Some(stream) = &self.stream else { return };
+        let _ = stream.pause();
+        self.running = stream.play().is_ok();
+        self.quiet_since = None;
+    }
+}
 
 struct Point {
     abs: u64,
@@ -163,6 +203,8 @@ enum Msg {
     OpenFailed { token: u64, message: String },
     /// Lecture reprise ou mise en pause : réveille le fil s'il attendait sans rien à faire.
     Wake,
+    /// Relance la sortie du système.
+    RestartOutput,
 }
 
 /// La source, telle que le décodeur la voit pendant l'ouverture : « sans déplacement ».
@@ -250,6 +292,7 @@ struct Worker {
     next_token: Option<u64>,
     finished: Option<u64>,
     last_reported: Option<u64>,
+    output: Output,
 }
 
 impl Worker {
@@ -302,6 +345,7 @@ impl Worker {
                 }
             }
             Msg::Wake => {}
+            Msg::RestartOutput => self.output.restart(),
             Msg::OpenFailed { token, message } => {
                 if self.want_play.is_some_and(|(t, _)| t == token) {
                     self.want_play = None;
@@ -516,12 +560,12 @@ impl Engine {
             .name("unison-audio".into())
             .spawn(move || {
                 let rate;
-                let _stream;
+                let stream;
                 match sink {
                     Sink::Device => match open_device(sh.clone()) {
                         Ok((s, r)) => {
                             rate = r;
-                            _stream = Some(s);
+                            stream = Some(s);
                         }
                         Err(e) => {
                             let _ = ready_tx.send(Err(e));
@@ -530,7 +574,7 @@ impl Engine {
                     },
                     Sink::Discard { rate: r } => {
                         rate = r;
-                        _stream = None;
+                        stream = None;
                         sh.rate.store(r, Ordering::Relaxed);
                         let s2 = sh.clone();
                         std::thread::spawn(move || {
@@ -558,6 +602,7 @@ impl Engine {
                     next_token: None,
                     finished: None,
                     last_reported: None,
+                    output: Output { running: stream.is_some(), stream, quiet_since: None },
                 };
                 run(&mut w, rx);
             })
@@ -587,6 +632,10 @@ impl Engine {
         if self.shared.playing.swap(on, Ordering::Relaxed) != on {
             let _ = self.tx.send(Msg::Wake);
         }
+    }
+    /// À appeler quand le système rend le son (fin d'un appel sur iPhone) : la sortie est relancée.
+    pub fn restart_output(&self) {
+        let _ = self.tx.send(Msg::RestartOutput);
     }
     pub fn is_playing(&self) -> bool {
         self.shared.playing.load(Ordering::Relaxed)
@@ -630,6 +679,7 @@ fn run(w: &mut Worker, rx: Receiver<Msg>) {
         }
         w.pump();
         w.report();
+        w.output.tick(w.shared.playing.load(Ordering::Relaxed));
     }
 }
 
