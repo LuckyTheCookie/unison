@@ -41,6 +41,7 @@
   <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
   <div class="veil"></div>
 
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={down}>
     <button class="icon-btn" onclick={() => (player.nowPlayingOpen = false)} aria-label="Réduire"><ChevronDown size={26} /></button>
     <div class="ctx">
@@ -55,6 +56,7 @@
 
   <div class="body">
     <section class="left">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="art" class:paused={!player.playing} onpointerdown={down}>
         <div class="glow"></div>
         <Cover src={t?.cover} size="100%" radius={26} />

@@ -98,7 +98,7 @@ h3 { font-size: 15px; font-weight: 650; }
 
 /* ---- Téléphone : onglets en bas, mini lecteur au-dessus, pages pleine largeur ---- */
 @media (max-width: 760px) {
-  :root { --sidebar: 0px; --player-h: 64px; --tabbar-h: calc(56px + var(--safe-bottom)); --radius: 16px; }
+  :root { --sidebar: 0px; --player-h: 64px; --tabbar-h: calc(68px + var(--safe-bottom)); --radius: 16px; }
   html, body { overscroll-behavior: none; }
   body { -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
   /* Sous 16 px, iOS zoome la page quand un champ prend le clavier. */
@@ -109,6 +109,10 @@ h3 { font-size: 15px; font-weight: 650; }
   .page-head { flex-wrap: wrap; align-items: flex-start; }
   .section { margin-top: 26px; }
   .icon-btn { width: 42px; height: 42px; }
+}
+/* iPhone : les barres sont natives (UIKit) ; la page leur laisse la hauteur qu'elles annoncent. */
+@media (max-width: 760px) {
+  :root.native-chrome { --tabbar-h: var(--chrome-h, calc(56px + var(--safe-bottom))); --player-h: 0px; }
 }
 /* Pas de survol au doigt : les états de survol ne doivent pas rester collés après un appui. */
 @media (hover: none) {

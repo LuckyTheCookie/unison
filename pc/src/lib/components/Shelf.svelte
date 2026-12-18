@@ -32,4 +32,9 @@
   .scroller { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x proximity; padding: 12px 10px 18px; margin: -12px -10px -18px; scrollbar-width: none; }
   .scroller::-webkit-scrollbar { display: none; }
   .scroller > :global(*) { scroll-snap-align: start; }
+  /* Téléphone : la rangée va d'un bord à l'autre de l'écran, et se fait défiler au doigt. */
+  @media (max-width: 760px) {
+    .ctrl .icon-btn { display: none; }
+    .scroller { gap: 14px; padding: 4px 16px 6px; margin: -4px -16px -6px; scroll-padding-inline: 16px; }
+  }
 </style>

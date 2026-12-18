@@ -7,21 +7,14 @@
   import DevicePicker from "./DevicePicker.svelte";
   import SleepButton from "./SleepButton.svelte";
   import { player } from "../player.svelte";
-  import { MOBILE_QUERY } from "../platform";
+  import { phone, native } from "../platform";
   const t = $derived(player.current);
   const fav = $derived(t ? player.isFav(t.id) : false);
   let lastVol = 1;
   // Barre de progression du mini lecteur (téléphone), redessinée à chaque image tant que la musique joue.
   let fill = $state(0);
-  const phone = matchMedia(MOBILE_QUERY);
-  let small = $state(phone.matches);
   $effect(() => {
-    const on = () => (small = phone.matches);
-    phone.addEventListener("change", on);
-    return () => phone.removeEventListener("change", on);
-  });
-  $effect(() => {
-    if (!small) return;
+    if (!phone.current || native.chrome) return;
     const playing = player.playing;
     player.snap;
     let raf = 0;
@@ -87,9 +80,9 @@
   @media (max-width: 1000px) { .vol { display: none; } .now { width: 34%; } }
   .mini, .line { display: none; }
   @media (max-width: 760px) {
-    .bar { left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px); height: var(--player-h); border-radius: 18px; padding: 0 6px 0 6px; gap: 4px; overflow: hidden;
+    .bar { left: 10px; right: 10px; bottom: calc(var(--tabbar-h) + 8px); height: var(--player-h); border-radius: 16px; padding: 0 6px 0 6px; gap: 4px; overflow: hidden;
       background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 22%, #15151d), #121219); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
-    .bar.idle { display: none; }
+    .bar.idle, :global(.native-chrome) .bar { display: none; }
     .now { flex: 1; width: auto; gap: 11px; }
     .now :global(.cover) { width: 48px !important; height: 48px !important; border-radius: 10px !important; }
     .title { font-size: 14px; } .artist { font-size: 12.5px; }

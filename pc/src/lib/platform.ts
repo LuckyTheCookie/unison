@@ -1,3 +1,5 @@
+import { MediaQuery } from "svelte/reactivity";
+
 /** iPhone ou iPad : l'appli iOS (la version de bureau ne tourne que sous Linux et Windows). */
 export const ios = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -6,6 +8,29 @@ export const touch = typeof matchMedia !== "undefined" && matchMedia("(hover: no
 
 /** Mise en page de téléphone (onglets en bas, mini lecteur), décidée par la largeur. */
 export const MOBILE_QUERY = "(max-width: 760px)";
+
+/** Vrai tant que la mise en page de téléphone s'applique (suit la largeur de la fenêtre). */
+export const phone = new MediaQuery(MOBILE_QUERY, false);
+
+/**
+ * Sur iPhone, les onglets et le mini lecteur sont de vrais composants UIKit posés sur la page (verre « Liquid Glass »
+ * d'iOS 26) : la page cache alors les siens, faits en HTML pour les fenêtres étroites d'ordinateur.
+ */
+export const native = { get chrome() { return ios && phone.current; } };
+
+/** Les onglets du téléphone, comme sur Android : Accueil, Rechercher, Bibliothèque. */
+export const TABS = ["/", "/search", "/library"] as const;
+
+/** L'onglet dont relève une page, ou `null` (réglages, Ensemble…). */
+export function tabOf(path: string): number | null {
+  if (path === "/") return 0;
+  if (path.startsWith("/search")) return 1;
+  if (["/library", "/playlist", "/collection", "/wrapped", "/blind"].some((p) => path.startsWith(p))) return 2;
+  return null;
+}
+
+/** Pages plein écran, sans onglets : un Wrapped et son quiz. */
+export const fullscreen = (path: string) => path.startsWith("/wrapped/story") || path.startsWith("/wrapped/quiz");
 
 /**
  * Appui long sur un élément (tactile) : `run` reçoit la position du doigt. Un déplacement annule (c'est un défilement),

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Play, Shuffle, Heart, ListMusic, Disc3, Mic2 } from "@lucide/svelte";
+  import { Play, Shuffle, Heart, ListMusic, Disc3, Mic2, Users, Settings as Gear, Sparkles, LoaderCircle } from "@lucide/svelte";
+  import { phone } from "$lib/platform";
+  import { intColor } from "$lib/format";
   import * as api from "$lib/api";
   import { player } from "$lib/player.svelte";
   import { menu } from "$lib/ui.svelte";
@@ -27,9 +29,24 @@
   let loading = $state(true);
   let error = $state("");
   let wrapped = $state<Period | null>(null);
+  let me = $state<{ name: string; color: string } | null>(null);
+  let mixing = $state(false);
+
+  /** « Mix » (comme sur Android) : favoris et titres les plus écoutés, mélangés. */
+  async function mix() {
+    if (mixing) return;
+    mixing = true;
+    try {
+      const [f, m] = await Promise.all([api.favorites(), api.mostPlayed(100)]);
+      const all = [...f, ...m].filter((t, i, a) => a.findIndex((x) => x.id === t.id) === i);
+      if (all.length) player.play(all, 0, true);
+      else player.toast("Ajoute des favoris pour lancer un mix");
+    } finally { mixing = false; }
+  }
 
   onMount(async () => {
     events().then((log) => (wrapped = fresh(log))).catch(() => {});
+    api.getSettings().then((s) => (me = { name: s.name, color: intColor(s.color) })).catch(() => {});
     api.homeShortcuts().then((s) => (shortcuts = s.items)).catch(() => {});
     api.history(24).then((h) => (recent = h)).catch(() => {});
     api.homePersonal().then((p) => (rawPersonal = p)).catch(() => {});
@@ -59,19 +76,35 @@
 </script>
 
 <div class="page">
+  {#if phone.current}
+    <!-- Téléphone, comme sur Android : avatar, salutation et prénom ; Ensemble et Réglages à droite. -->
+    <header class="me">
+      <a class="avatar" href="/settings" style="background:{me?.color ?? "var(--c1)"}" aria-label="Profil">{(me?.name ?? "?").slice(0, 1).toUpperCase()}</a>
+      <div class="hello"><span>{greeting()},</span><b class="ellipsis">{me?.name ?? ""}</b></div>
+      <a class="icon-btn round" class:live={player.shared} href="/together" aria-label="Écouter ensemble"><Users size={22} />{#if player.shared}<i></i>{/if}</a>
+      <a class="icon-btn round" href="/settings" aria-label="Réglages"><Gear size={22} /></a>
+    </header>
+  {:else}
   <div class="page-head">
     <div>
       <div class="kicker muted">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
       <h1>{greeting()}.</h1>
     </div>
   </div>
+  {/if}
 
   {#if wrapped}
     <a class="wrapped" href="/wrapped/story?p={periodKey(wrapped)}">✨ Ton Wrapped de {periodLabel(wrapped)} est prêt</a>
   {/if}
 
-  {#if shortcuts.length}
+  {#if shortcuts.length || phone.current}
     <div class="shortcuts">
+      {#if phone.current}
+        <button class="sc mix" onclick={mix}>
+          <div class="ico">{#if mixing}<LoaderCircle size={22} class="spin" />{:else}<Sparkles size={22} fill="currentColor" />{/if}</div>
+          <span class="n"><span class="ellipsis">Mix</span><small class="ellipsis muted">{mixing ? "Préparation…" : "Ta bibliothèque mélangée"}</small></span>
+        </button>
+      {/if}
       {#each shortcuts as c, i (c.key)}
         {@const Icon = key(c)}
         <a class="sc enter" style="animation-delay:{i * 40}ms" href={href(c)}>
@@ -170,4 +203,28 @@
   .skeletons { display: flex; gap: 22px; margin-top: 40px; } .sk { width: 176px; height: 220px; border-radius: 18px; background: linear-gradient(110deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%); background-size: 200% 100%; animation: sh 1.4s linear infinite; }
   @keyframes sh { to { background-position: -200% 0; } }
   .err { margin-top: 40px; padding: 24px; border-radius: 18px; }
+  .me { display: flex; align-items: center; gap: 12px; margin: 0 -8px 10px 2px; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: #fff; flex-shrink: 0; }
+  .avatar:active { transform: scale(0.92); }
+  .hello { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .hello span { font-size: 14px; font-weight: 500; color: var(--muted); } .hello b { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+  .round { position: relative; width: 44px; height: 44px; color: var(--muted); }
+  .round.live { color: var(--c1); } .round i { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--c1); }
+  .mix { text-align: left; }
+  .mix .ico { background: linear-gradient(135deg, #8b5cf6, #ec4899, #14b8a6); }
+  .mix .n { display: flex; flex-direction: column; min-width: 0; } .mix small { font-size: 12px; font-weight: 500; }
+  /* Téléphone : raccourcis sur deux colonnes, tuiles de 56 points comme sur Android. */
+  @media (max-width: 760px) {
+    .wrapped { padding: 14px 18px; font-size: 15px; border-radius: 16px; margin-bottom: 14px; }
+    .shortcuts { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sc { height: 56px; gap: 10px; padding-right: 8px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.07); }
+    .sc:hover { transform: none; background: rgba(255,255,255,0.07); } .sc:active { transform: scale(0.97); }
+    .sc :global(.cover) { width: 56px !important; height: 56px !important; }
+    .ico { width: 56px; height: 56px; border-radius: 10px; }
+    .sc .n { font-size: 14px; font-weight: 550; }
+    .go { display: none; }
+    .quickgrid { grid-template-columns: 1fr; }
+    .q { padding: 6px 0; } .q:active { background: var(--surface); }
+    .skeletons { overflow: hidden; } .sk { width: 124px; height: 160px; flex-shrink: 0; }
+  }
 </style>

@@ -5,6 +5,7 @@
   import { menu } from "../ui.svelte";
   import { selection, type Removal } from "../selection.svelte";
   import { duration } from "../format";
+  import { longpress } from "../platform";
   import type { Track } from "../types";
 
   let { track, index, onplay, showAlbum = true, showCover = true, extra = [], removal }: {
@@ -18,6 +19,13 @@
 
   let key = $state(0);
   const selected = $derived(selection.keys.has(key));
+
+  /** Au doigt, un appui sur la ligne lance le titre (pas de double-clic sur un téléphone). */
+  function phoneTap(e: MouseEvent) {
+    if (!matchMedia("(hover: none)").matches || selection.count) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    onplay();
+  }
 
   function selectable(el: HTMLElement) {
     const row = selection.register({ el, track: () => track, removal: () => removal });
@@ -35,14 +43,16 @@
     else selection.toggle(key);
   }
 
+  const items = () => [{ label: selected ? "Désélectionner" : "Sélectionner", run: () => selection.toggle(key) }, ...extra];
   function showMenu(e: MouseEvent) {
-    menu.show(e, track, [{ label: selected ? "Désélectionner" : "Sélectionner", run: () => selection.toggle(key) }, ...extra]);
+    menu.show(e, track, items());
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="row" class:active class:selected role="row" tabindex="-1" aria-selected={selected} use:selectable
-  onclickcapture={pick} ondblclick={(e) => !(selection.count || e.ctrlKey || e.metaKey || e.shiftKey) && onplay()} oncontextmenu={showMenu}>
+  use:longpress={(x, y) => menu.at(x, y, track, items())}
+  onclickcapture={pick} onclick={(e) => phoneTap(e)} ondblclick={(e) => !(selection.count || e.ctrlKey || e.metaKey || e.shiftKey) && onplay()} oncontextmenu={showMenu}>
   <button class="lead" onclick={onplay} aria-label="Lire {track.title}">
     {#if selection.count}
       <span class="box">{#if selected}<Check size={13} strokeWidth={3.5} />{/if}</span>
@@ -90,4 +100,16 @@
   .eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; }
   @keyframes eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
   @media (max-width: 900px) { .alb { display: none; } }
+  /* Téléphone, comme sur Android : pochette, titre et artiste, puis « ⋮ ». Toute la ligne lance le titre. */
+  @media (max-width: 760px) {
+    .row { gap: 12px; padding: 6px 4px 6px 0; border-radius: 12px; -webkit-touch-callout: none; }
+    .row:hover { background: none; }
+    .row:active { background: var(--surface); }
+    .lead { display: none; }
+    .row:has(.box) .lead, .row:not(:has(:global(.cover))) .lead { display: grid; }
+    .row :global(.cover) { width: 48px !important; height: 48px !important; }
+    .t { font-size: 15px; font-weight: 550; } .a { font-size: 13.5px; }
+    .dur, .fav:not(.on) { display: none; }
+    .more { opacity: 1; color: var(--muted); }
+  }
 </style>

@@ -6,8 +6,8 @@
 use crate::Chrome;
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::{AnyClass, ProtocolObject};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::CGFloat;
 use objc2_foundation::{NSArray, NSData, NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
@@ -89,13 +89,13 @@ fn symbol(name: &str, size: CGFloat, mtm: MainThreadMarker) -> Option<Retained<U
 }
 
 /// Le verre d'iOS 26 s'il existe, sinon le flou sombre des barres système.
-fn glass() -> Retained<UIVisualEffect> {
+fn glass(mtm: MainThreadMarker) -> Retained<UIVisualEffect> {
     if AnyClass::get(c"UIGlassEffect").is_some() {
-        let effect = UIGlassEffect::effectWithStyle(UIGlassEffectStyle::Regular);
+        let effect = UIGlassEffect::effectWithStyle(UIGlassEffectStyle::Regular, mtm);
         effect.setInteractive(true);
         Retained::into_super(effect)
     } else {
-        Retained::into_super(UIBlurEffect::effectWithStyle(UIBlurEffectStyle::SystemChromeMaterialDark))
+        Retained::into_super(UIBlurEffect::effectWithStyle(UIBlurEffectStyle::SystemChromeMaterialDark, mtm))
     }
 }
 
@@ -104,9 +104,10 @@ fn button(icon: &str, size: CGFloat, run: impl Fn() + 'static, mtm: MainThreadMa
     if let Some(img) = symbol(icon, size, mtm) {
         b.setImage_forState(Some(&img), UIControlState::Normal);
     }
-    b.setTintColor(Some(&UIColor::whiteColor()));
+    unsafe { b.setTintColor(Some(&UIColor::whiteColor())) };
     let handler = RcBlock::new(move |_: NonNull<UIAction>| run());
-    let action = UIAction::actionWithHandler(&handler, mtm);
+    // UIAction copie le bloc : il peut être relâché ici.
+    let action = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&handler), mtm) };
     b.addAction_forControlEvents(&action, UIControlEvents::TouchUpInside);
     b.setTranslatesAutoresizingMaskIntoConstraints(false);
     b
@@ -114,8 +115,10 @@ fn button(icon: &str, size: CGFloat, run: impl Fn() + 'static, mtm: MainThreadMa
 
 fn label(size: CGFloat, weight: CGFloat, color: &UIColor, mtm: MainThreadMarker) -> Retained<UILabel> {
     let l = UILabel::new(mtm);
-    l.setFont(Some(&UIFont::systemFontOfSize_weight(size, weight)));
-    l.setTextColor(Some(color));
+    unsafe {
+        l.setFont(Some(&UIFont::systemFontOfSize_weight(size, weight)));
+        l.setTextColor(Some(color));
+    }
     l.setTextAlignment(NSTextAlignment::Left);
     l.setTranslatesAutoresizingMaskIntoConstraints(false);
     l
@@ -127,14 +130,18 @@ fn label(size: CGFloat, weight: CGFloat, color: &UIColor, mtm: MainThreadMarker)
 /// `root` doit être une `UIView` vivante ; à appeler sur le fil principal.
 pub unsafe fn install(root: *mut std::ffi::c_void, on: impl Fn(Chrome) + 'static) {
     let Some(mtm) = MainThreadMarker::new() else { return };
-    let Some(root) = (unsafe { Retained::retain(root.cast::<UIView>()) }) else { return };
+    let Some(webview) = (unsafe { Retained::retain(root.cast::<UIView>()) }) else { return };
+    // Balayer depuis le bord gauche revient à la page précédente, comme dans Safari.
+    let _: () = unsafe { msg_send![&*webview, setAllowsBackForwardNavigationGestures: true] };
+    // Posées à côté de la page (et non dedans) : elles ne défilent pas avec elle.
+    let root = webview.superview().unwrap_or(webview);
     // L'appli est sombre : le verre et les icônes suivent, quel que soit le réglage de l'iPhone.
     root.setOverrideUserInterfaceStyle(UIUserInterfaceStyle::Dark);
 
     // ---- Onglets ----
     let bar = UITabBar::new(mtm);
     bar.setTranslatesAutoresizingMaskIntoConstraints(false);
-    bar.setTintColor(Some(&UIColor::whiteColor()));
+    unsafe { bar.setTintColor(Some(&UIColor::whiteColor())) };
     let items: Vec<Retained<UITabBarItem>> = TABS
         .iter()
         .enumerate()
@@ -157,7 +164,7 @@ pub unsafe fn install(root: *mut std::ffi::c_void, on: impl Fn(Chrome) + 'static
     root.addSubview(&bar);
 
     // ---- Mini lecteur : une capsule de verre au-dessus des onglets ----
-    let mini = UIVisualEffectView::initWithEffect(UIVisualEffectView::alloc(mtm), Some(&glass()));
+    let mini = UIVisualEffectView::initWithEffect(UIVisualEffectView::alloc(mtm), Some(&glass(mtm)));
     mini.setTranslatesAutoresizingMaskIntoConstraints(false);
     let layer = mini.layer();
     layer.setCornerRadius(MINI_HEIGHT / 2.0);
@@ -225,7 +232,7 @@ pub unsafe fn install(root: *mut std::ffi::c_void, on: impl Fn(Chrome) + 'static
         c(play.heightAnchor().constraintEqualToConstant(44.0)),
     ];
     let refs: Vec<&NSLayoutConstraint> = constraints.iter().map(|c| &**c).collect();
-    NSLayoutConstraint::activateConstraints(&NSArray::from_slice(&refs));
+    NSLayoutConstraint::activateConstraints(&NSArray::from_slice(&refs), mtm);
 
     VIEWS.set(Some(Views {
         root,
@@ -327,6 +334,3 @@ pub fn cover(bytes: Option<&[u8]>) {
         v.cover.setImage(image.as_deref());
     });
 }
-
-#[allow(dead_code)]
-fn _unused(_: &AnyObject) {}

@@ -8,8 +8,10 @@ on:
   pull_request:
     paths: ["pc/**", "protocol/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+  # Called by release.yml for each version tag.
+  workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   ipa:

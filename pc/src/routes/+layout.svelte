@@ -8,7 +8,10 @@
   import { invoke } from "@tauri-apps/api/core";
   import { goto } from "$app/navigation";
   import * as api from "$lib/api";
-  import { ios } from "$lib/platform";
+  import { menu } from "$lib/ui.svelte";
+  import { ios, native, phone, tabOf, fullscreen, TABS } from "$lib/platform";
+  import { ChevronLeft } from "@lucide/svelte";
+  import { page } from "$app/state";
   import { extract } from "$lib/wrapped/share";
   import PlayerBar from "$lib/components/PlayerBar.svelte";
   import NowPlaying from "$lib/components/NowPlaying.svelte";
@@ -39,7 +42,39 @@
     document.documentElement.classList.toggle("ios", ios);
     opened();
     const off = listen("open-link", opened);
-    return () => { off.then((f) => f()); };
+    const offChrome = ios ? listen<ChromeEvent>("chrome", (e) => chrome(e.payload)) : null;
+    return () => { off.then((f) => f()); offChrome?.then((f) => f()); };
+  });
+
+  // ---- iPhone : onglets et mini lecteur natifs (UITabBar, capsule de verre), voir crates/unison-ios/src/chrome.rs ----
+  type ChromeEvent = { t: "tab"; i: number } | { t: "open" } | { t: "toggle" } | { t: "next" } | { t: "inset"; h: number };
+  let scroller: HTMLElement | undefined = $state();
+  function chrome(e: ChromeEvent) {
+    if (e.t === "tab") {
+      const root = TABS[e.i];
+      // Un nouvel appui sur l'onglet de la page affichée remonte en haut, comme partout sur iPhone.
+      if (page.url.pathname === root) scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      else goto(root);
+    } else if (e.t === "open") player.nowPlayingOpen = true;
+    else if (e.t === "toggle") player.toggle();
+    else if (e.t === "next") player.cmd({ t: "skip" });
+    else document.documentElement.style.setProperty("--chrome-h", `${e.h}px`);
+  }
+  $effect(() => { document.documentElement.classList.toggle("native-chrome", native.chrome); });
+  $effect(() => {
+    if (!ios) return;
+    const path = page.url.pathname;
+    // Le menu d'un titre (en feuille) passe devant les onglets : ils s'effacent le temps qu'il est ouvert.
+    const bar = native.chrome && !player.nowPlayingOpen && !player.snap.blind && !menu.open && !fullscreen(path);
+    invoke("chrome_show", { bar, mini: true, tab: tabOf(path) }).catch(() => {});
+  });
+  $effect(() => {
+    if (!ios) return;
+    const t = player.current;
+    // Pendant un blind test, le titre reste caché, jusque dans le mini lecteur.
+    const blind = !!player.snap.blind;
+    const now = t && { title: blind ? "Blind test" : t.title, artist: blind ? "Unison" : t.artist, playing: player.playing, cover: blind ? "" : t.cover };
+    invoke("chrome_now", { now }).catch(() => {});
   });
 
   function key(e: KeyboardEvent) {
@@ -57,7 +92,11 @@
 <div class="ambient"></div>
 <Sidebar />
 <TabBar />
-<main>
+<main bind:this={scroller} class:sub={phone.current && !TABS.includes(page.url.pathname as (typeof TABS)[number]) && !fullscreen(page.url.pathname)}>
+  {#if phone.current && !TABS.includes(page.url.pathname as (typeof TABS)[number]) && !fullscreen(page.url.pathname)}
+    <!-- Téléphone : retour, en pastille de verre comme les boutons de barre d'iOS 26 (balayer depuis le bord marche aussi). -->
+    <button class="back" onclick={() => history.back()} aria-label="Retour"><ChevronLeft size={26} strokeWidth={2.2} /></button>
+  {/if}
   {#key navigating.to?.url.pathname ?? ""}
     <div class="view">{@render children()}</div>
   {/key}
@@ -82,6 +121,14 @@
   @media (max-width: 760px) {
     main { margin-left: 0; height: 100dvh; -webkit-overflow-scrolling: touch; }
     .fade { height: calc(var(--tabbar-h) + var(--player-h) + 30px); }
+  }
+  .back { display: none; }
+  @media (max-width: 760px) {
+    .back { display: grid; place-items: center; position: fixed; z-index: 30; left: 14px; top: calc(var(--safe-top) + 8px); width: 44px; height: 44px; border-radius: 50%; color: var(--text);
+      background: rgba(40,40,46,0.55); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8);
+      border: 0.5px solid rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 20px -8px rgba(0,0,0,0.6); }
+    .back:active { transform: scale(0.9); }
+    main.sub :global(.page) { padding-top: calc(var(--safe-top) + 62px); }
   }
   .fade { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70%); }
   .view { animation: fade-up 0.45s var(--ease) both; }

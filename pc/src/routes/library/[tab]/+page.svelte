@@ -63,7 +63,11 @@
 </script>
 
 <div class="page">
-  <div class="page-head">
+  <div class="page-head" class:list={tab === "favorites" || tab === "downloads"}>
+    {#if tab === "favorites" || tab === "downloads"}
+      <!-- Téléphone : pochette dessinée au centre, comme les listes d'Android. -->
+      <span class="gen" class:dl={tab === "downloads"}>{#if tab === "favorites"}<Heart size={76} fill="currentColor" />{:else}<Download size={76} />{/if}</span>
+    {/if}
     <h1>{titles[tab] ?? "Bibliothèque"}</h1>
     {#if tab === "favorites" && favs.length}
       <div class="acts">
@@ -135,6 +139,18 @@
 
 <style>
   .acts { display: flex; gap: 10px; }
+  .gen { display: none; }
+  @media (max-width: 760px) {
+    .page-head.list { flex-direction: column; align-items: center; text-align: center; gap: 0; }
+    .gen { display: grid; place-items: center; width: 180px; height: 180px; border-radius: 16px; color: #fff; margin-bottom: 18px;
+      background: linear-gradient(135deg, #7a4dff, #2a1b5e); box-shadow: 0 24px 50px -20px rgba(0,0,0,0.8); }
+    .gen.dl { background: linear-gradient(135deg, #2f80ed, #0f2a4d); }
+    .list h1 { font-size: 30px; }
+    .list .acts { order: 3; margin-top: 18px; }
+    .page-head.list + .sub { text-align: center; margin: -6px 0 18px; }
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 20px 14px; padding: 0; }
+    .grid :global(.card) { width: 100% !important; }
+  }
   .dl { display: flex; align-items: center; gap: 10px; } .dl .main { flex: 1; position: relative; min-width: 0; } .st { font-size: 12px; width: 84px; text-align: right; display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
   .bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px; background: var(--surface-2); overflow: hidden; } .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 0.3s; } .sub { margin: -10px 0 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, 176px); gap: 28px 24px; padding: 10px; }

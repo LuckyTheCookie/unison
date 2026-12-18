@@ -1,6 +1,8 @@
 <script lang="ts">
   import { EyeOff, Eye, ListStart, ListPlus, Heart, ListMusic, Link, Plus, ChevronRight, Play, Download } from "@lucide/svelte";
   import * as api from "../api";
+  import Cover from "./Cover.svelte";
+  import { phone } from "../platform";
   import { menu } from "../ui.svelte";
   import { player } from "../player.svelte";
 
@@ -17,7 +19,12 @@
 
 {#if menu.open && menu.track}
   {@const t = menu.track}
-  <div class="menu glass" bind:this={el} style="left:{pos.x}px;top:{pos.y}px" onclick={(e) => e.stopPropagation()} role="menu" tabindex="-1" onkeydown={() => {}}>
+  <!-- Téléphone : le menu monte du bas de l'écran, en feuille, avec le titre en tête (comme sur Android et iOS). -->
+  {#if phone.current}<div class="scrim" aria-hidden="true"></div>{/if}
+  <div class="menu glass" class:sheet={phone.current} bind:this={el} style={phone.current ? "" : `left:${pos.x}px;top:${pos.y}px`} onclick={(e) => e.stopPropagation()} role="menu" tabindex="-1" onkeydown={() => {}}>
+    {#if phone.current}
+      <div class="head"><Cover src={t.cover} size={52} radius={10} /><div class="ht"><b class="ellipsis">{t.title}</b><span class="ellipsis muted">{t.artist}</span></div></div>
+    {/if}
     <button onclick={() => run(() => player.play([t]))}><Play size={17} />Lire maintenant</button>
     <button onclick={() => run(() => player.addNext(t))}><ListStart size={17} />Lire ensuite</button>
     <button onclick={() => run(() => player.addToQueue(t))}><ListPlus size={17} />Ajouter à la file</button>
@@ -56,4 +63,14 @@
   .sub button span { margin-left: auto; font-size: 12px; }
   .sep { height: 1px; background: var(--line); margin: 5px 6px; }
   .danger { color: #ff7a8a; }
+  .scrim { position: fixed; inset: 0; z-index: 99; background: rgba(0,0,0,0.45); animation: fade 0.2s ease; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { left: 8px; right: 8px; bottom: calc(var(--safe-bottom) + 8px); top: auto; width: auto; max-height: 78dvh; padding: 8px 8px 10px; border-radius: 28px;
+    background: rgba(28,28,30,0.94); backdrop-filter: blur(40px) saturate(1.8); -webkit-backdrop-filter: blur(40px) saturate(1.8); animation: rise 0.32s var(--ease); transform-origin: bottom; }
+  @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
+  .sheet button { padding: 13px 14px; font-size: 16px; font-weight: 500; border-radius: 14px; }
+  .sheet button:hover { background: none; } .sheet button:active { background: var(--surface-3); }
+  .head { display: flex; align-items: center; gap: 12px; padding: 8px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .ht { display: flex; flex-direction: column; min-width: 0; } .ht b { font-size: 16px; font-weight: 600; } .ht span { font-size: 14px; }
+  .sheet .sub { max-height: 40dvh; }
 </style>

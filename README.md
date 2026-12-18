@@ -148,6 +148,21 @@ On a computer, the same page has the desktop app: the AppImage, `.deb` or `.rpm`
 **Requirements**
 - Android 13 or newer.
 
+### iPhone
+
+The release also has `Unison-vX.Y.Z.ipa`, an **unsigned** iPhone app (iOS 16.4 or newer; on iOS 26 the tab bar and mini player use Liquid Glass). It isn't on the App Store, so you sign it with your own Apple account using one of these tools:
+
+| Tool | How | Notes |
+|---|---|---|
+| [AltStore](https://altstore.io) | Install AltServer on your computer, then AltStore on the iPhone. Open the `.ipa` from Files › Share › AltStore. | Free Apple account: re-signed every 7 days, automatically when AltServer is on the same Wi-Fi. |
+| [SideStore](https://sidestore.io) | Same as AltStore, but it refreshes itself from the iPhone, no computer needed after setup. | Same 7-day limit, refreshed on the phone. |
+| [Sideloadly](https://sideloadly.io) | Plug the iPhone into a Mac or PC, drop the `.ipa` into Sideloadly, sign in with your Apple ID. | Redo it every 7 days with a free account (1 year with a paid developer account). |
+| [TrollStore](https://github.com/opa334/TrollStore) | Open the `.ipa` with TrollStore. | Only on the iOS versions it supports; installed for good, no re-signing. |
+
+The first time, allow the app in Settings › General › VPN & Device Management, and turn on Developer Mode if iOS asks (Settings › Privacy & Security). When a new version is out, the app says so and opens the `.ipa` of the release; install it the same way, over the old one, to keep your library.
+
+On iPhone, *My files* is the **Unison** folder in Files › On My iPhone: put your music there. To join a listening session, scan its QR code with the Camera app.
+
 ---
 
 ## 🛠️ Building from source
@@ -182,7 +197,9 @@ Without this file the build simply isn't signed with your key.
 
 ### Publishing a release (Android and desktop together)
 
-One release holds everything: the APK, the AppImage, the `.deb`, the `.rpm` and the Windows installer (`…_x64-setup.exe`), under one version number.
+One release holds everything: the APK, the AppImage, the `.deb`, the `.rpm`, the Windows installer (`…_x64-setup.exe`) and the unsigned iPhone app (`Unison-vX.Y.Z.ipa`, built on macOS by `ios.yml`; if that build fails, the release goes out without it), under one version number.
+
+To build the iPhone app yourself, on a Mac with Xcode: `cd pc && pnpm install && ./src-tauri/ios/prepare.sh && pnpm tauri ios build --no-sign`.
 
 1. Bump the version in `android/app/build.gradle.kts` (`versionName`, and `versionCode` + 1) and in `pc/package.json`, `pc/src-tauri/tauri.conf.json` and `pc/src-tauri/Cargo.toml`, through a pull request.
 2. Once it is merged, tag `main`: `git tag v2.17.0 && git push origin v2.17.0`.

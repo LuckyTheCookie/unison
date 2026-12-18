@@ -41,8 +41,23 @@ pub struct Info {
     pub playing: bool,
 }
 
+/// Ce que l'utilisateur touche dans les barres natives de l'iPhone (onglets, mini lecteur), ou ce qu'elles annoncent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Chrome {
+    /// Onglet choisi : 0 Accueil, 1 Rechercher, 2 Bibliothèque.
+    Tab(usize),
+    /// Toucher sur le mini lecteur : ouvrir le lecteur plein écran.
+    OpenPlayer,
+    Toggle,
+    Next,
+    /// Hauteur (en points) que les barres couvrent en bas de l'écran : la page la laisse libre.
+    Inset(f64),
+}
+
 #[cfg(target_os = "ios")]
 mod imp;
+#[cfg(target_os = "ios")]
+pub mod chrome;
 
 #[cfg(target_os = "ios")]
 pub use imp::{activate, set_artwork, set_now_playing, setup};

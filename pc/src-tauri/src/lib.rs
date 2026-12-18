@@ -99,6 +99,8 @@ pub fn run() {
             }
             #[cfg(target_os = "ios")]
             let _ = media.set(ios::start(app.handle(), ctl.clone()));
+            #[cfg(target_os = "ios")]
+            ios::install_chrome(app);
             ctl.resolver.set_cookies_browser(Some(s.yt_cookies_browser.clone()));
             // Sans yt-dlp sur l'ordinateur, il est téléchargé ici ; les titres demandés d'ici là attendent la fin. Sur
             // iPhone, il n'y en a pas : tout passe par la voie directe.
@@ -264,6 +266,8 @@ pub fn run() {
             commands::together_leave,
             commands::together_status,
             take_opened_link,
+            chrome_show,
+            chrome_now,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
@@ -292,6 +296,25 @@ pub fn run() {
 
 /// Dernier lien `unison://` qui a ouvert l'appli, gardé pour l'interface si elle n'était pas encore prête.
 static OPENED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Les onglets natifs de l'iPhone : visibles ou non (lecteur plein écran, blind test…), mini lecteur compris, et
+/// l'onglet allumé. Sans effet ailleurs.
+#[tauri::command]
+fn chrome_show(app: tauri::AppHandle, bar: bool, mini: bool, tab: Option<usize>) {
+    #[cfg(target_os = "ios")]
+    ios::chrome_show(&app, bar, mini, tab);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (app, bar, mini, tab);
+}
+
+/// Le titre du mini lecteur natif de l'iPhone, ou `null` quand rien ne joue. Sans effet ailleurs.
+#[tauri::command]
+fn chrome_now(app: tauri::AppHandle, state: tauri::State<'_, AppState>, now: Option<serde_json::Value>) {
+    #[cfg(target_os = "ios")]
+    ios::chrome_now(&app, state.ctl.yt.http().clone(), now.and_then(|n| serde_json::from_value(n).ok()));
+    #[cfg(not(target_os = "ios"))]
+    let _ = (app, state, now);
+}
 
 /// Le lien qui a ouvert l'appli, une seule fois.
 #[tauri::command]

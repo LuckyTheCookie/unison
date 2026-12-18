@@ -3,12 +3,13 @@
   import { menu } from "../ui.svelte";
   import type { Track } from "../types";
   import Cover from "./Cover.svelte";
+  import { longpress } from "../platform";
   let { track, title, subtitle = "", image = "", href, round = false, onplay, onclick, width = 176 }: {
     track?: Track; title: string; subtitle?: string; image?: string; href?: string; round?: boolean; onplay?: () => void; onclick?: () => void; width?: number;
   } = $props();
 </script>
 
-<a class="card" oncontextmenu={(e) => track && menu.show(e, track)} {href} style="width:{width}px" onclick={(e) => { if (!href) { e.preventDefault(); onclick?.(); } }}>
+<a class="card" oncontextmenu={(e) => track && menu.show(e, track)} use:longpress={(x, y) => track && menu.at(x, y, track)} {href} style="width:{width}px" onclick={(e) => { if (!href) { e.preventDefault(); onclick?.(); } }}>
   <div class="art">
     <Cover src={image} size="100%" radius={round ? 999 : 16} round={round} />
     {#if onplay}
@@ -30,4 +31,13 @@
   .card:hover .go { opacity: 1; transform: none; }
   .go:hover { transform: scale(1.08) !important; }
   .t { font-weight: 650; } .s { font-size: 13px; margin-top: 2px; } .center { text-align: center; }
+  /* Téléphone : cartes de 124 points comme sur Android, sans bouton au survol ; l'appui long ouvre le menu. */
+  @media (max-width: 760px) {
+    .card { width: 124px !important; padding: 0; margin: 0; border-radius: 0; -webkit-touch-callout: none; }
+    .card:hover { background: none; }
+    .card:active .art :global(.cover) { transform: scale(0.96); }
+    .art { margin-bottom: 8px; }
+    .go { display: none; }
+    .t { font-size: 14px; font-weight: 550; } .s { font-size: 12px; -webkit-line-clamp: 1; line-clamp: 1; }
+  }
 </style>

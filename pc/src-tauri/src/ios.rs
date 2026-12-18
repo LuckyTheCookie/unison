@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use unison_core::protocol::Cmd;
-use unison_ios::{Audio, Info, Remote};
+use unison_ios::{Audio, Chrome, Info, Remote};
 use unison_session::{Controller, UiEvent};
 
 struct Last {
@@ -75,14 +75,7 @@ impl Media {
     fn artwork(&self, cover: String, uid: Option<String>) {
         let (app, http, last) = (self.app.clone(), self.ctl.yt.http().clone(), self.last.clone());
         tauri::async_runtime::spawn(async move {
-            let bytes = if cover.starts_with("http") {
-                match http.get(&cover).send().await.and_then(|r| r.error_for_status()) {
-                    Ok(r) => r.bytes().await.ok().map(|b| b.to_vec()),
-                    Err(_) => None,
-                }
-            } else {
-                tokio::fs::read(cover.trim_start_matches("file://")).await.ok()
-            };
+            let bytes = image(&http, &cover).await;
             // Arrivée trop tard : un autre titre est déjà affiché.
             let current = last.lock().unwrap().uid.clone();
             if current == uid {
@@ -157,4 +150,74 @@ impl Media {
             _ => {}
         }
     }
+}
+
+/// Une pochette : téléchargée, ou lue sur le téléphone (titres de « Mes fichiers »).
+async fn image(http: &reqwest::Client, cover: &str) -> Option<Vec<u8>> {
+    if cover.starts_with("http") {
+        let r = http.get(cover).send().await.and_then(|r| r.error_for_status()).ok()?;
+        r.bytes().await.ok().map(|b| b.to_vec())
+    } else {
+        tokio::fs::read(cover.trim_start_matches("file://")).await.ok()
+    }
+}
+
+/// Pose les onglets et le mini lecteur natifs (verre « Liquid Glass » sur iOS 26) au-dessus de la page. Leurs
+/// touchers arrivent à la page sous l'évènement `chrome`.
+pub fn install_chrome(app: &tauri::App) {
+    use tauri::{Emitter, Manager};
+    let Some(window) = app.get_webview_window("main") else { return };
+    let handle = app.handle().clone();
+    let _ = window.with_webview(move |w| {
+        let handle = handle.clone();
+        let on = move |c: Chrome| {
+            let payload = match c {
+                Chrome::Tab(i) => serde_json::json!({ "t": "tab", "i": i }),
+                Chrome::OpenPlayer => serde_json::json!({ "t": "open" }),
+                Chrome::Toggle => serde_json::json!({ "t": "toggle" }),
+                Chrome::Next => serde_json::json!({ "t": "next" }),
+                Chrome::Inset(h) => serde_json::json!({ "t": "inset", "h": h }),
+            };
+            let _ = handle.emit("chrome", payload);
+        };
+        // SAFETY : `inner` est la WKWebView de la fenêtre, et ce rappel tourne sur le fil principal.
+        unsafe { unison_ios::chrome::install(w.inner(), on) };
+    });
+}
+
+/// Le titre que la page montre dans le mini lecteur.
+#[derive(serde::Deserialize)]
+pub struct NowChrome {
+    title: String,
+    artist: String,
+    playing: bool,
+    cover: String,
+}
+
+/// Dernière pochette demandée : une réponse arrivée après un changement de titre est jetée.
+static COVER: Mutex<String> = Mutex::new(String::new());
+
+pub fn chrome_now(app: &tauri::AppHandle, http: reqwest::Client, now: Option<NowChrome>) {
+    let cover = now.as_ref().map(|n| n.cover.clone()).unwrap_or_default();
+    let changed = std::mem::replace(&mut *COVER.lock().unwrap(), cover.clone()) != cover;
+    let info = now.map(|n| (n.title, n.artist, n.playing));
+    let _ = app.run_on_main_thread(move || unison_ios::chrome::track(info));
+    if !changed {
+        return;
+    }
+    let _ = app.run_on_main_thread(|| unison_ios::chrome::cover(None));
+    if cover.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let bytes = image(&http, &cover).await;
+        if *COVER.lock().unwrap() == cover {
+            let _ = app.run_on_main_thread(move || unison_ios::chrome::cover(bytes.as_deref()));
+        }
+    });
+}
+
+pub fn chrome_show(app: &tauri::AppHandle, bar: bool, mini: bool, tab: Option<usize>) {
+    let _ = app.run_on_main_thread(move || unison_ios::chrome::show(bar, mini, tab));
 }

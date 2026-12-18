@@ -1,5 +1,6 @@
 name: Release
-# Pushing a tag vX.Y.Z builds the signed Android APK and the desktop packages (AppImage, deb, rpm, Windows installer)
+# Pushing a tag vX.Y.Z builds the signed Android APK, the desktop packages (AppImage, deb, rpm, Windows installer) and
+# the unsigned iPhone IPA (ios.yml)
 # and publishes them together in one GitHub release, marked "Latest" (the phone's updater reads the latest release,
 # the desktop's reads the newest one that has its own package: the AppImage on Linux, the installer on Windows). The
 # tag must match the version in both apps.
@@ -144,9 +145,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out/, if-no-files-found: error }
 
-  publish:
+  # The unsigned iPhone app (ios.yml). It does not hold the release back: if it fails, the release goes out without it.
+  ios:
     if: github.ref_type == 'tag'
-    needs: [version, android, desktop, windows]
+    needs: version
+    uses: ./.github/workflows/ios.yml
+
+  publish:
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.android.result == 'success' && needs.desktop.result == 'success' && needs.windows.result == 'success' }}
+    needs: [version, android, desktop, windows, ios]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
