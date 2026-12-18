@@ -3,6 +3,13 @@
   import { onMount } from "svelte";
   import SharedBlind from "$lib/components/SharedBlind.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
+  import TabBar from "$lib/components/TabBar.svelte";
+  import { listen } from "@tauri-apps/api/event";
+  import { invoke } from "@tauri-apps/api/core";
+  import { goto } from "$app/navigation";
+  import * as api from "$lib/api";
+  import { ios } from "$lib/platform";
+  import { extract } from "$lib/wrapped/share";
   import PlayerBar from "$lib/components/PlayerBar.svelte";
   import NowPlaying from "$lib/components/NowPlaying.svelte";
   import ContextMenu from "$lib/components/ContextMenu.svelte";
@@ -14,7 +21,26 @@
   import { navigating } from "$app/state";
 
   let { children } = $props();
-  onMount(() => { player.init(); });
+  /** Lien unison:// qui a ouvert l'appli (QR code scanné avec l'appareil photo, lien reçu dans Messages…). */
+  async function opened() {
+    const url = await invoke<string | null>("take_opened_link").catch(() => null);
+    if (!url) return;
+    if (url.startsWith("unison://join")) {
+      await goto("/together");
+      try { await api.togetherJoin(url); } catch (e) { player.toast(String(e)); }
+    } else if (url.startsWith("unison://wrapped")) {
+      const data = extract(url);
+      if (data) goto(`/wrapped/quiz?d=${data}`);
+    }
+  }
+
+  onMount(() => {
+    player.init();
+    document.documentElement.classList.toggle("ios", ios);
+    opened();
+    const off = listen("open-link", opened);
+    return () => { off.then((f) => f()); };
+  });
 
   function key(e: KeyboardEvent) {
     if (player.snap.blind) return;
@@ -30,6 +56,7 @@
 
 <div class="ambient"></div>
 <Sidebar />
+<TabBar />
 <main>
   {#key navigating.to?.url.pathname ?? ""}
     <div class="view">{@render children()}</div>
@@ -52,6 +79,10 @@
     background: radial-gradient(60vw 50vh at 85% -10%, color-mix(in srgb, var(--c1) 26%, transparent), transparent 70%),
                 radial-gradient(50vw 45vh at 10% 110%, color-mix(in srgb, var(--c2) 18%, transparent), transparent 70%); }
   main { position: relative; z-index: 1; margin-left: calc(var(--sidebar) + 4px); height: 100vh; overflow-y: auto; scroll-behavior: smooth; }
+  @media (max-width: 760px) {
+    main { margin-left: 0; height: 100dvh; -webkit-overflow-scrolling: touch; }
+    .fade { height: calc(var(--tabbar-h) + var(--player-h) + 30px); }
+  }
   .fade { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70%); }
   .view { animation: fade-up 0.45s var(--ease) both; }
 </style>

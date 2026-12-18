@@ -18,6 +18,10 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sidebar: 244px;
   --player-h: 92px;
+  /* Bords de l'écran que le système occupe (encoche, barre d'accueil de l'iPhone) ; 0 sur ordinateur. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tabbar-h: 0px;
   --accent: var(--c1);
   transition: --c1 1.4s ease, --c2 1.4s ease, --c3 1.4s ease;
   color-scheme: dark;
@@ -91,5 +95,32 @@ h3 { font-size: 15px; font-weight: 650; }
 
 @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .enter { animation: fade-up 0.5s var(--ease) both; }
+
+/* ---- Téléphone : onglets en bas, mini lecteur au-dessus, pages pleine largeur ---- */
+@media (max-width: 760px) {
+  :root { --sidebar: 0px; --player-h: 64px; --tabbar-h: calc(56px + var(--safe-bottom)); --radius: 16px; }
+  html, body { overscroll-behavior: none; }
+  body { -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  /* Sous 16 px, iOS zoome la page quand un champ prend le clavier. */
+  input, textarea, select { font-size: 16px !important; }
+  h1 { font-size: 28px; }
+  h2 { font-size: 19px; }
+  .page { padding: calc(var(--safe-top) + 14px) 16px calc(var(--tabbar-h) + var(--player-h) + 40px); }
+  .page-head { flex-wrap: wrap; align-items: flex-start; }
+  .section { margin-top: 26px; }
+  .icon-btn { width: 42px; height: 42px; }
+}
+/* Pas de survol au doigt : les états de survol ne doivent pas rester collés après un appui. */
+@media (hover: none) {
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary:hover { filter: none; }
+  .btn.ghost:hover { background: transparent; }
+  .chip:hover { color: var(--muted); background: var(--surface); }
+  .chip.active:hover { color: #0b0b10; background: var(--text); }
+  .icon-btn:hover { background: transparent; color: var(--muted); }
+  .icon-btn.on:hover { color: var(--c1); }
+  .btn:active { transform: scale(0.96); }
+  ::-webkit-scrollbar { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

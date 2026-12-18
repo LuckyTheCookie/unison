@@ -15,11 +15,16 @@ class MenuStore {
   async show(e: MouseEvent, track: Track, extra: { label: string; run: () => void; danger?: boolean }[] = []) {
     e.preventDefault();
     e.stopPropagation();
+    await this.at(e.clientX, e.clientY, track, extra);
+  }
+
+  /** Ouvre le menu d'un titre à cette position (sur téléphone, il monte du bas de l'écran). */
+  async at(x: number, y: number, track: Track, extra: { label: string; run: () => void; danger?: boolean }[] = []) {
     this.track = track;
     this.extra = extra;
     this.sub = false;
-    this.x = e.clientX;
-    this.y = e.clientY;
+    this.x = x;
+    this.y = y;
     this.open = true;
     this.playlists = await api.playlists();
   }

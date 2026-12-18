@@ -3,7 +3,7 @@ name: iOS
 # it with the user's own Apple account). The release workflow builds the same file for each version.
 on:
   push:
-    branches: [main, claude/relaxed-maxwell-vshcw4]
+    branches: [main]
     paths: ["pc/**", "protocol/**", ".github/workflows/ios.yml"]
   pull_request:
     paths: ["pc/**", "protocol/**", ".github/workflows/ios.yml"]

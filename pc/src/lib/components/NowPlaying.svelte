@@ -9,6 +9,24 @@
   import { player } from "../player.svelte";
 
   const t = $derived(player.current);
+  /** Sur téléphone, paroles ou file prennent la place de la pochette ; un nouvel appui sur l'onglet la ramène. */
+  let panelShown = $state(false);
+  function tab(p: "lyrics" | "queue") {
+    panelShown = !(panelShown && player.panel === p);
+    player.panel = p;
+  }
+  $effect(() => { if (!player.nowPlayingOpen) panelShown = false; });
+
+  // Glisser vers le bas (sur l'en-tête ou la pochette) referme le lecteur, comme dans les applis iPhone.
+  let dragY = $state(0);
+  let startY: number | null = null;
+  function down(e: PointerEvent) { if (e.pointerType !== "mouse") startY = e.clientY; }
+  function move(e: PointerEvent) { if (startY !== null) dragY = Math.max(0, e.clientY - startY); }
+  function up() {
+    if (startY === null) return;
+    if (dragY > 110) player.nowPlayingOpen = false;
+    startY = null; dragY = 0;
+  }
   const fav = $derived(t ? player.isFav(t.id) : false);
   $effect(() => {
     if (!player.nowPlayingOpen) return;
@@ -18,25 +36,26 @@
   });
 </script>
 
-<div class="np" class:open={player.nowPlayingOpen} aria-hidden={!player.nowPlayingOpen}>
+<svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
+<div class="np" class:open={player.nowPlayingOpen} class:panel={panelShown} class:dragging={dragY > 0} aria-hidden={!player.nowPlayingOpen} style={dragY ? `transform:translateY(${dragY}px)` : ""}>
   <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
   <div class="veil"></div>
 
-  <header>
+  <header onpointerdown={down}>
     <button class="icon-btn" onclick={() => (player.nowPlayingOpen = false)} aria-label="Réduire"><ChevronDown size={26} /></button>
     <div class="ctx">
       <span class="kicker">{player.shared ? "Écoute partagée" : "En lecture"}</span>
       {#if player.shared}<span class="who"><Users size={13} />{player.snap.members.length} auditeurs</span>{/if}
     </div>
     <div class="tabs">
-      <button class:active={player.panel === "lyrics"} onclick={() => (player.panel = "lyrics")}><Mic2 size={16} />Paroles</button>
-      <button class:active={player.panel === "queue"} onclick={() => (player.panel = "queue")}><ListMusic size={16} />File{#if player.snap.queue.length}<b>{player.snap.queue.length}</b>{/if}</button>
+      <button class:active={player.panel === "lyrics"} class:shown={panelShown && player.panel === "lyrics"} onclick={() => tab("lyrics")}><Mic2 size={16} /><span>Paroles</span></button>
+      <button class:active={player.panel === "queue"} class:shown={panelShown && player.panel === "queue"} onclick={() => tab("queue")}><ListMusic size={16} /><span>File</span>{#if player.snap.queue.length}<b>{player.snap.queue.length}</b>{/if}</button>
     </div>
   </header>
 
   <div class="body">
     <section class="left">
-      <div class="art" class:paused={!player.playing}>
+      <div class="art" class:paused={!player.playing} onpointerdown={down}>
         <div class="glow"></div>
         <Cover src={t?.cover} size="100%" radius={26} />
       </div>
@@ -93,8 +112,28 @@
     .body { padding: 14px 28px 20px; gap: 28px; }
     .ctl { padding-right: 42px; }
   }
-  @media (max-width: 800px) {
+  @media (max-width: 800px) and (min-width: 761px) {
     .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; }
     .right { height: 60vh; }
+  }
+  .np.dragging { transition: none; }
+  @media (max-width: 760px) {
+    header { padding: calc(var(--safe-top) + 6px) 12px 0; grid-template-columns: auto 1fr auto; gap: 8px; touch-action: none; }
+    .ctx { align-items: flex-start; }
+    .tabs button { padding: 8px 12px; }
+    .tabs button.active:not(.shown) { background: transparent; color: var(--muted); }
+    .tabs button.shown { background: rgba(255,255,255,0.16); color: var(--text); }
+    .tabs span { display: none; }
+    .body { display: flex; flex-direction: column; gap: 0; padding: 8px 22px calc(var(--safe-bottom) + 14px); align-items: stretch; }
+    .left { order: 2; max-width: none; gap: 14px; flex: 1; justify-content: flex-end; }
+    .art { width: min(100%, 100dvh - 400px); touch-action: none; margin-bottom: auto; margin-top: auto; }
+    .art.paused { transform: scale(0.88); }
+    h1 { font-size: 22px; } .artist { font-size: 15px; }
+    .ctl { padding-right: 0; justify-content: space-between; }
+    .sleep { position: static; }
+    .right { display: none; }
+    .np.panel .right { display: block; order: 1; flex: 1; min-height: 0; margin: 0 -10px 10px; }
+    .np.panel .left { flex: 0; }
+    .np.panel .art, .np.panel .info { display: none; }
   }
 </style>

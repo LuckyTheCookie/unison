@@ -59,4 +59,5 @@
   nav a.active::before { content: ""; position: absolute; left: -12px; top: 50%; width: 4px; height: 20px; transform: translateY(-50%); border-radius: 0 4px 4px 0; background: linear-gradient(180deg, var(--c1), var(--c2)); }
   .group { display: flex; align-items: center; gap: 8px; padding: 20px 14px 8px; font-size: 11px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
   .spacer { flex: 1; }
+  @media (max-width: 760px) { .side { display: none; } }
 </style>
