@@ -1,0 +1,1 @@
+Android évite une lecture inutile de la bibliothèque au démarrage. Le widget platine affiche des sillons, une étiquette et un bras plus détaillés.
