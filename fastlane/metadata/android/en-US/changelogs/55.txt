@@ -1,0 +1,1 @@
+Android skips an unnecessary library check at startup. The turntable widget has more detailed grooves, label and tonearm.
