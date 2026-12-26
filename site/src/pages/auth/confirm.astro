@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Rings from '../../components/Rings.astro';
+import '../../styles/auth.css';
 import { t, locales } from '../../i18n';
 import { latestRelease } from '../../data/release';
 
@@ -17,43 +18,44 @@ const release = await latestRelease();
 ---
 
 <Base locale="fr" title={fr.title} noindex>
-  <section class="shell flex min-h-[100svh] flex-col justify-center py-[calc(var(--header-h)+2rem)]">
-    <div class="max-w-2xl" data-auth data-strings={JSON.stringify(strings)} aria-live="polite">
-      <Rings class="h-12 w-auto" id="auth-rings" />
+  <section class="auth ink">
+    <div class="shell">
+      <div class="max-w-2xl" data-auth data-strings={JSON.stringify(strings)} aria-live="polite">
+        <div data-state="checking" class="mt-10">
+          <p class="lead" data-s="checking">{fr.checking}</p>
+        </div>
 
-      <div data-state="checking" class="mt-10">
-        <p class="lead" data-s="checking">{fr.checking}</p>
-      </div>
+        <div data-state="ok" class="mt-10" hidden>
+          <h1 class="title" data-s="okTitle">{fr.okTitle}</h1>
+          <p class="lead mt-5" data-ok-lead></p>
+          <p class="lead mt-2" data-ok-next></p>
+          <div class="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4" data-android hidden>
+            <a class="btn btn-primary" data-open data-s="open">{fr.open}</a>
+            <p class="text-sm">
+              <span data-s="noApp">{fr.noApp}</span>
+              <a class="link" href={release.apk} data-s="install">{fr.install}</a>
+            </p>
+          </div>
+        </div>
 
-      <div data-state="ok" class="mt-10" hidden>
-        <h1 class="title" data-s="okTitle">{fr.okTitle}</h1>
-        <p class="lead mt-5" data-ok-lead></p>
-        <p class="lead mt-2" data-ok-next></p>
-        <div class="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4" data-android hidden>
-          <a class="btn btn-primary" data-open data-s="open">{fr.open}</a>
-          <p class="text-sm text-faint">
-            <span data-s="noApp">{fr.noApp}</span>
-            <a class="link" href={release.apk} data-s="install">{fr.install}</a>
-          </p>
+        <div data-state="expired" class="mt-10" hidden>
+          <h1 class="title" data-s="expiredTitle">{fr.expiredTitle}</h1>
+          <p class="lead mt-5" data-s="expiredLead">{fr.expiredLead}</p>
+        </div>
+
+        <div data-state="error" class="mt-10" hidden>
+          <h1 class="title" data-s="errorTitle">{fr.errorTitle}</h1>
+          <p class="lead mt-5" data-error-lead></p>
+        </div>
+
+        <div data-state="empty" class="mt-10" hidden>
+          <h1 class="title" data-s="emptyTitle">{fr.emptyTitle}</h1>
+          <p class="lead mt-5" data-s="emptyLead">{fr.emptyLead}</p>
+          <a class="btn btn-ghost mt-10" href="/" data-s="home">{fr.home}</a>
         </div>
       </div>
-
-      <div data-state="expired" class="mt-10" hidden>
-        <h1 class="title" data-s="expiredTitle">{fr.expiredTitle}</h1>
-        <p class="lead mt-5" data-s="expiredLead">{fr.expiredLead}</p>
-      </div>
-
-      <div data-state="error" class="mt-10" hidden>
-        <h1 class="title" data-s="errorTitle">{fr.errorTitle}</h1>
-        <p class="lead mt-5" data-error-lead></p>
-      </div>
-
-      <div data-state="empty" class="mt-10" hidden>
-        <h1 class="title" data-s="emptyTitle">{fr.emptyTitle}</h1>
-        <p class="lead mt-5" data-s="emptyLead">{fr.emptyLead}</p>
-        <a class="btn btn-ghost mt-10" href="/" data-s="home">{fr.home}</a>
-      </div>
     </div>
+    <Rings class="auth-rings" id="auth-bg" mono />
   </section>
 </Base>
 

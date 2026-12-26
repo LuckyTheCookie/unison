@@ -1,177 +1,163 @@
 ---
 import { t, type Locale } from '../../i18n';
-import { findCover } from '../../data/wall';
-import { coverTint } from '../../data/tint';
-import Demo from '../Demo.astro';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const d = t(locale).features;
-
-// Each demo plays an album and glows in its colour, like the app tints the player from the artwork.
-const albums: Record<string, string> = {
-  offline: 'air--moon-safari',
-  files: 'radiohead--in-rainbows',
-  sources: 'the-weeknd--after-hours',
-  wrapped: 'billie-eilish--hit-me-hard-and-soft',
-  blind: 'mgmt--oracular-spectacular',
-  gapless: 'sza--sos',
-  import: 'coldplay--parachutes',
-};
-const items = await Promise.all(
-  d.items.map(async (item) => {
-    const cover = findCover(albums[item.k])!;
-    return { ...item, cover: cover.image, tint: await coverTint(cover.file) };
-  })
-);
+const months = [34, 58, 46, 78, 62, 40, 55, 84, 70, 92, 76, 100];
 ---
 
-<section id="fonctions" class="pt-16 pb-28 md:pt-12" data-features style={`--count:${items.length}`}>
+<section id="fonctions" class="band ink bg-lavender">
   <div class="shell">
-    <h2 class="title max-w-[16ch]">{d.title}</h2>
-  </div>
+    <h2 class="title">{d.title}</h2>
+    <div class="grid-cards" data-cards>
+      <article class="wide bg-rose">
+        <div class="art items-end" data-wrapped aria-hidden="true">
+          {months.map((h) => <i style={`height:${h}%`} />)}
+        </div>
+        <div>
+          <h3 class="subtitle">{d.wrapped.t}</h3>
+          <p>{d.wrapped.d}</p>
+        </div>
+      </article>
 
-  <!-- Read like lyrics: the feature in view lights up, its demo shows on the right. -->
-  <div class="track" data-features-track>
-    <div class="stage shell grid md:grid-cols-12 md:items-center md:gap-12">
-      <ol class="list md:col-span-5">
-        {
-          items.map((item, i) => (
-            <li class="item" data-feature={i} data-on={i === 0 ? 'true' : 'false'}>
-              <h3 class="name">{item.t}</h3>
-              <div class="more">
-                <div>
-                  <p class="desc">{item.d}</p>
-                  <div class="inline-demo">
-                    <Demo k={item.k} cover={item.cover} tint={item.tint} demo={d.demo} />
-                  </div>
-                </div>
-              </div>
-            </li>
-          ))
-        }
-      </ol>
+      <article class="wide bg-blue text-paper">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 300 120" stroke="var(--color-sky)" stroke-width="12" stroke-linecap="round" data-blind>
+            {
+              [
+                [10, 15],
+                [36, 35],
+                [62, 20],
+                [88, 50],
+                [114, 22],
+              ].map(([x, h]) => <path d={`M${x} ${60 - h}v${2 * h}`} />)
+            }
+            <text x="138" y="108" fill="#fff" stroke="none" font-weight="800" font-size="130" class="font-display">?</text>
+            <g opacity=".45">
+              <path d="M236 38v44"></path>
+              <path d="M262 18v84"></path>
+              <path d="M288 46v28"></path>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <h3 class="subtitle">{d.blind.t}</h3>
+          <p>{d.blind.d}</p>
+        </div>
+      </article>
 
-      <div class="screens md:col-span-7" aria-hidden="true">
-        {
-          items.map((item, i) => (
-            <div class="slot" data-slot={i} data-on={i === 0 ? 'true' : 'false'} style={`--tint:${item.tint}`}>
-              <Demo k={item.k} cover={item.cover} tint={item.tint} demo={d.demo} />
-            </div>
-          ))
-        }
-      </div>
+      <article class="bg-paper">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 300 120" fill="none" stroke-width="13" stroke-linecap="round" data-import>
+            <path pathLength="1" d="M8 18h70c45 0 45 42 95 42" stroke="var(--color-rose)"></path>
+            <path pathLength="1" d="M8 102h70c45 0 45-42 95-42" stroke="var(--color-sky)"></path>
+            <path pathLength="1" d="M8 60h165" stroke="var(--color-violet)"></path>
+            <g stroke="var(--color-night)"><circle cx="212" cy="60" r="28"></circle><circle cx="248" cy="60" r="28"></circle></g>
+          </svg>
+        </div>
+        <div>
+          <h3 class="subtitle">{d.import.t}</h3>
+          <p>{d.import.d}</p>
+        </div>
+      </article>
+
+      <article class="bg-night text-paper">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 300 120" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" data-account>
+            <rect x="10" y="8" width="58" height="104" rx="13" stroke="var(--color-rose)"></rect>
+            <path data-arrow="1" d="M92 44h42l-13-13" stroke="#fff"></path>
+            <path data-arrow="-1" d="M134 76H92l13 13" stroke="#fff"></path>
+            <path d="M168 18h104v66H168zM154 108h132" stroke="var(--color-sky)"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="subtitle">{d.account.t}</h3>
+          <p>{d.account.d}</p>
+        </div>
+      </article>
+
+      <article class="bg-sky">
+        <div class="art sources" data-sources aria-hidden="true">
+          <b class="bg-night text-paper">{d.sources.names[0]}</b>
+          <b class="bg-paper">{d.sources.names[1]}</b>
+          <b class="bg-rose">YouTube Music</b>
+        </div>
+        <div>
+          <h3 class="subtitle">{d.sources.t}</h3>
+          <p>{d.sources.d}</p>
+        </div>
+      </article>
     </div>
   </div>
 </section>
 
 <style>
-  /* Default (mobile, or motion turned off): a plain list, each feature with its demo. */
-  .track {
-    margin-top: 3.5rem;
-  }
-  .list {
+  .grid-cards {
     display: grid;
-    gap: 3.5rem;
+    gap: 1rem;
+    margin-top: clamp(2.2rem, 5vw, 4.4rem);
   }
-  .name {
-    font-size: clamp(1.9rem, 3.4vw, 3.1rem);
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 0.95;
+  article {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.2rem;
+    min-width: 0;
+    min-height: 21rem;
+    overflow: hidden;
+    border-radius: 32px;
+    padding: clamp(1.5rem, 2.6vw, 2.4rem);
   }
-  .desc {
-    margin-top: 1rem;
-    max-width: 32rem;
-    font-size: clamp(1.02rem, 1.3vw, 1.18rem);
-    line-height: 1.6;
-    color: var(--color-muted);
+  article p {
+    margin-top: 0.7rem;
+    max-width: 30rem;
   }
-  .inline-demo {
-    margin-top: 1.6rem;
+  .art {
+    display: flex;
+    gap: 0.6rem;
+    height: 7.5rem;
   }
-  .screens {
-    display: none;
+  .art svg {
+    height: 100%;
+    max-width: 100%;
+    overflow: visible;
   }
-
-  @media (min-width: 768px) {
-    /* With motion: the stage stays put while the page scrolls through one feature after the other. */
-    :global(html.js-motion) .track {
-      height: calc(100svh + var(--count) * 55svh);
-      margin-top: 0;
+  .art i {
+    flex: 1;
+    max-width: 26px;
+    border-radius: 9px;
+    background: var(--color-night);
+    transform-origin: 50% 100%;
+  }
+  .art i:last-child {
+    background: var(--color-paper);
+  }
+  .sources {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .sources b {
+    border-radius: 12px;
+    padding: 0.4rem 1rem;
+    font: 800 1.2rem/1.4 var(--font-display);
+  }
+  @media (min-width: 640px) {
+    .grid-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    :global(html.js-motion) .stage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      padding-top: var(--header-h);
-      align-content: center;
+  }
+  @media (min-width: 1000px) {
+    .grid-cards {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
-    :global(html.js-motion) .list {
-      gap: 0.2rem;
+    article {
+      grid-column: span 2;
     }
-    :global(html.js-motion) .name {
-      color: color-mix(in oklab, var(--color-paper) 24%, transparent);
-      transition: color 260ms var(--ease-out);
-    }
-    :global(html.js-motion) .item[data-on='true'] .name {
-      color: var(--color-paper);
-    }
-    :global(html.js-motion) .more {
-      display: grid;
-      grid-template-rows: 0fr;
-      opacity: 0;
-      transition:
-        grid-template-rows 280ms var(--ease-out),
-        opacity 200ms ease;
-    }
-    :global(html.js-motion) .more > div {
-      overflow: hidden;
-    }
-    :global(html.js-motion) .item[data-on='true'] .more {
-      grid-template-rows: 1fr;
-      opacity: 1;
-    }
-    :global(html.js-motion) .desc {
-      margin-block: 0.7rem 1.2rem;
-    }
-    :global(html.js-motion) .inline-demo {
-      display: none;
-    }
-    :global(html.js-motion) .screens {
-      display: grid;
-    }
-    .slot {
-      grid-area: 1 / 1;
-      position: relative;
-      display: grid;
-      place-items: center;
-      opacity: 0;
-      transform: translateY(16px) scale(0.98);
-      transition:
-        opacity 260ms ease,
-        transform 280ms var(--ease-out);
-    }
-    .slot[data-on='true'] {
-      opacity: 1;
-      transform: none;
-    }
-    /* A soft glow in the album's colour, behind the screen. */
-    .slot::before {
-      content: '';
-      position: absolute;
-      inset: 8% 12%;
-      border-radius: 50%;
-      background: var(--tint);
-      filter: blur(70px);
-      opacity: 0.55;
-      z-index: -1;
-    }
-    .slot :global(.screen) {
-      width: min(100%, 36rem);
-      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+    .wide {
+      grid-column: span 3;
     }
   }
 </style>

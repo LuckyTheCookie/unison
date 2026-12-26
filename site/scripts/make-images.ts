@@ -1,9 +1,11 @@
 /// <reference types="bun" />
-// Builds the favicon, touch icon and social preview from the logo and the covers.
-// Run with `bun scripts/make-images.ts` after changing the logo or the covers.
+// Builds the favicon, touch icon and social preview from the logo and the screenshots.
+// Run with `bun scripts/make-images.ts` after changing them (Google Chrome draws the preview).
 import sharp from 'sharp';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = join(import.meta.dir, '..');
 const icon = await readFile(join(root, 'public/images/icon.svg'));
@@ -23,26 +25,35 @@ header.writeUInt32LE(png32.length, 14);
 header.writeUInt32LE(22, 18);
 await writeFile(join(root, 'public/favicon.ico'), Buffer.concat([header, png32]));
 
-// Social preview: a strip of covers under a dark veil, with the logo and the promise.
-const coversDir = join(root, 'src/assets/covers');
-const files = (await readdir(coversDir)).filter((f) => f.endsWith('.jpg')).slice(0, 14);
-const size = 180;
-const tiles = await Promise.all(
-  files.map(async (f, i) => ({
-    input: await sharp(join(coversDir, f)).resize(size, size).toBuffer(),
-    left: (i % 7) * (size + 12) - 40,
-    top: Math.floor(i / 7) * (size + 12) + 250 + (i % 2) * 30,
-  }))
-);
-const text = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
-  <defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140b2a"/><stop offset=".45" stop-color="#140b2a" stop-opacity=".92"/><stop offset="1" stop-color="#140b2a" stop-opacity=".35"/></linearGradient></defs>
-  <rect width="1200" height="630" fill="url(#v)"/>
-  <text x="72" y="150" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="104" fill="#f7f2ff">Unison</text>
-  <text x="76" y="215" font-family="Bricolage Grotesque, sans-serif" font-weight="500" font-size="34" fill="#f7f2ffcc">La même musique, à la même seconde, sur tous les téléphones.</text>
-</svg>`);
-const logo = await sharp(icon, { density: 400 }).resize(120, 120).png().toBuffer();
-await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#140b2a' } })
-  .composite([...tiles, { input: text, left: 0, top: 0 }, { input: logo, left: 1200 - 72 - 120, top: 60 }])
-  .jpeg({ quality: 84 })
-  .toFile(join(root, 'public/images/og.jpg'));
+// Social preview, drawn by headless Chrome so it uses the site's own fonts.
+const file = (path: string) => pathToFileURL(join(root, path)).href;
+const phone = (name: string, style: string) => `<div class="phone" style="${style}"><img src="${file(`src/assets/screens/${name}.jpg`)}"></div>`;
+const ring = (cx: number, color: string) => `<circle cx="${cx}" cy="310" r="230" stroke="${color}"/>`;
+const html = `<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:M;src:url(${file('node_modules/@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2')});font-weight:100 900}
+@font-face{font-family:F;src:url(${file('node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2')});font-weight:300 700}
+body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:radial-gradient(90% 90% at 75% 45%,#45157a,#1a0b3d 70%);color:#fff}
+h1{position:absolute;left:70px;top:150px;margin:0;font:600 124px/1 F}p{position:absolute;left:76px;top:315px;margin:0;font:800 50px/1.15 M;letter-spacing:-.03em}
+p b{display:block;color:#ff6fb5}p i{display:block;font-style:normal;color:#7fd8ff}
+svg{position:absolute;left:500px;top:40px;width:760px}.phone{position:absolute;box-sizing:border-box;padding:9px;border-radius:36px;background:#0a0614;overflow:hidden}.phone img{display:block;width:100%;border-radius:28px}
+</style><h1>Unison</h1><p><b>Même musique.</b><i>Même seconde.</i></p>
+<svg viewBox="80 30 840 560" fill="none" stroke-width="66">${ring(360, '#ff6fb5')}${ring(640, '#7fd8ff')}</svg>
+${phone('home', 'width:220px;left:610px;top:190px')}${phone('lyrics', 'width:220px;left:930px;top:190px')}${phone('player', 'width:260px;left:750px;top:80px')}`;
+const work = await mkdtemp(join(tmpdir(), 'unison-og-'));
+await writeFile(join(work, 'og.html'), html);
+const shot = join(work, 'og.png');
+const chrome = Bun.spawnSync([
+  process.env.CHROME ?? 'google-chrome-stable',
+  '--headless=new',
+  '--hide-scrollbars',
+  '--allow-file-access-from-files',
+  `--user-data-dir=${join(work, 'profile')}`,
+  '--window-size=1200,630',
+  '--virtual-time-budget=3000',
+  `--screenshot=${shot}`,
+  pathToFileURL(join(work, 'og.html')).href,
+]);
+if (!chrome.success) throw new Error(chrome.stderr.toString());
+await sharp(shot).jpeg({ quality: 86 }).toFile(join(root, 'public/images/og.jpg'));
+await rm(work, { recursive: true, force: true });
 console.log('images written');

@@ -1,49 +1,134 @@
 ---
 import { t, type Locale } from '../../i18n';
-import HeroWall from '../HeroWall.astro';
-import { latestRelease } from '../../data/release';
+import { links } from '../../data/site';
+import Phone from '../Phone.astro';
+import Rings from '../Rings.astro';
+import blindtest from '../../assets/screens/blindtest.jpg';
+import home from '../../assets/screens/home.jpg';
+import player from '../../assets/screens/player.jpg';
+import lyrics from '../../assets/screens/lyrics.jpg';
+import wrapped from '../../assets/screens/wrapped.jpg';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
-const all = t(locale);
-const d = all.hero;
-const release = await latestRelease();
-const [first, second] = d.headline;
-const words = second.split(' ');
+const d = t(locale).hero;
+// Left to right; the middle one becomes the phone of the colour fields.
+const fan = [blindtest, home, player, lyrics, wrapped].map((src, k) => ({ src, i: k - 2 }));
 ---
 
-<section id="top" class="hero relative isolate flex min-h-[100svh] flex-col overflow-hidden pt-[var(--header-h)]" data-hero>
-  <HeroWall phonesLabel={d.wallPhones} />
-
-  <div class="shell flex flex-1 flex-col justify-end pt-20 pb-12 md:pb-16" data-hero-content>
-    <h1 class="mega text-[clamp(2.7rem,14.5vw,11.5rem)]">
-      <span class="block">{first}</span>
-      <span class="karaoke block" data-karaoke-hero>
-        {
-          words.map((w, i) => (
-            <>
-              <span class="w">{w}</span>
-              {i < words.length - 1 && ' '}
-            </>
-          ))
-        }
-      </span>
-    </h1>
-
-    <div class="mt-8 grid gap-8 md:mt-12 md:grid-cols-12 md:items-end">
-      <p class="lead md:col-span-6" data-reveal="up">{d.lead}</p>
-      <div class="flex flex-wrap items-center gap-3 md:col-span-6 md:justify-end" data-reveal="up">
-        <a href={release.apk} class="btn btn-primary">
-          <span>
-            {d.primary}
-            <small>{all.download.version(release.version)}</small>
-          </span>
-        </a>
-        <a href="#ordinateur" class="btn btn-ghost glass">{d.secondary}</a>
-      </div>
+<div class="panel hero" data-hero>
+  <div class="shell copy" data-hero-copy>
+    <h1>{d.headline.map((line) => <><span class="line">{line}</span>{' '}</>)}</h1>
+    <p class="lead">{d.lead}</p>
+    <div class="flex flex-wrap justify-center gap-3">
+      <a href="#telecharger" class="btn btn-primary" data-magnetic>{d.primary}</a>
+      <a href={links.repo} class="btn btn-ghost" data-magnetic>{d.secondary}</a>
     </div>
-    <p class="mt-8 text-sm text-faint" data-reveal="up">{d.note}</p>
+    <p class="note">{d.note}</p>
   </div>
-</section>
+
+  <div class="fan" data-fan>
+    <div class="rings" data-hero-rings><Rings class="w-full overflow-visible" id="hero-rings" thick={62} /></div>
+    {
+      fan.map(({ src, i }) => (
+        <div class:list={['card', { outer: Math.abs(i) === 2 }]} data-card={i} style={`--i:${i};--d:${Math.abs(i)}`}>
+          <div data-card-body>
+            <Phone src={src} alt={i === 0 ? d.screen : ''} eager />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    /* Keeps the cards' z-index inside: the colour fields open above them. */
+    isolation: isolate;
+    overflow: hidden;
+    padding-top: 7rem;
+    background: radial-gradient(70% 75% at 50% 92%, #6a22b8, #3a1273 45%, var(--color-night) 100%);
+  }
+  .copy {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    gap: 1.3rem;
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 11vw, 4.2rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+  .line {
+    display: block;
+    white-space: nowrap;
+  }
+  .copy .lead {
+    max-width: 44rem;
+  }
+  .note {
+    font-size: 0.95rem;
+    color: var(--color-muted);
+  }
+
+  .fan {
+    --w: min(58vw, 270px);
+    position: relative;
+    width: 100%;
+    height: calc(var(--w) * 1.75);
+    margin-top: 2.2rem;
+  }
+  /* Resting pose. On large screens motion.ts starts from the same numbers (see FAN there). */
+  .card {
+    position: absolute;
+    top: 0;
+    left: calc(50% - var(--w) / 2);
+    z-index: calc(3 - var(--d));
+    width: var(--w);
+    transform: translate(calc(var(--i) * 72%), calc(var(--d) * 6%)) rotate(calc(var(--i) * 5deg)) scale(calc(1 - var(--d) * 0.1));
+  }
+  .rings {
+    position: absolute;
+    top: 4%;
+    left: 50%;
+    z-index: 0;
+    width: min(170vw, 60rem);
+    translate: -50% 0;
+  }
+
+  @media (max-width: 599px) {
+    .outer {
+      display: none;
+    }
+  }
+  @media (min-width: 860px) {
+    .hero {
+      padding-top: clamp(5.6rem, 13svh, 8rem);
+    }
+    .copy {
+      gap: clamp(0.8rem, 2svh, 1.3rem);
+    }
+    h1 {
+      font-size: min(5.4vw, 5.2rem, 11svh);
+    }
+    .line {
+      display: inline;
+    }
+    .fan {
+      --w: min(36svh, 24vw, 345px);
+      height: calc(var(--w) * 1.6);
+      margin-top: clamp(1.5rem, 4svh, 2.8rem);
+    }
+    .rings {
+      width: min(80vw, 72rem);
+    }
+  }
+</style>
