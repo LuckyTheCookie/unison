@@ -1,0 +1,39 @@
+/* One flat colour per outcome, read from the state the page's script shows. */
+.auth {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  min-height: 100svh;
+  padding-block: calc(var(--header-h) + 2rem) 14rem;
+  background: var(--color-sky);
+}
+.auth:has([data-state='form']:not([hidden]), [data-state='done']:not([hidden])) {
+  background: var(--color-violet);
+}
+.auth:has([data-state='expired']:not([hidden]), [data-state='error']:not([hidden])) {
+  background: var(--color-rose);
+}
+.auth:has([data-state='empty']:not([hidden])) {
+  background: var(--color-lavender);
+}
+.auth > .shell {
+  position: relative;
+  z-index: 1;
+}
+.auth-rings {
+  position: absolute;
+  right: -12vw;
+  bottom: -14vw;
+  width: min(62vw, 900px);
+}
+@media (max-width: 859px) {
+  .auth {
+    align-items: start;
+  }
+  .auth-rings {
+    right: -30vw;
+    bottom: -24vw;
+    width: 115vw;
+  }
+}

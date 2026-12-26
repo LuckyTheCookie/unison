@@ -12,9 +12,9 @@ bun run dev
 bun run check && bun run build
 ```
 
-Album covers in the hero are downloaded once with `bun run covers` (iTunes Search API) and committed; the social
-preview and icons are rebuilt with `bun scripts/make-images.ts`.
+The phone and desktop screenshots live in `src/assets/screens/`; the social preview and icons are rebuilt with
+`bun scripts/make-images.ts` (needs Google Chrome).
 
 See [CLAUDE.md](CLAUDE.md) for conventions, the design system and how to deploy.
 
-Album artwork belongs to its respective rights holders and is shown for illustration only.
+Album artwork in the screenshots belongs to its respective rights holders and is shown for illustration only.

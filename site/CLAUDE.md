@@ -1,11 +1,11 @@
 # Unison website
 
-Marketing site for **Unison** (Android music player with shared listening, plus a desktop app) and the
+Marketing site for **Unison** (music player for Android, Linux, Windows and iPhone, with shared listening) and the
 landing page for Supabase account emails. Served at **https://unison.lthb.fr**.
 
 ## Stack
 
-- Astro 7 (static output), Tailwind CSS 4 (`@tailwindcss/vite`), GSAP 3 (ScrollTrigger, SplitText), Lenis.
+- Astro 7 (static output), Tailwind CSS 4 (`@tailwindcss/vite`), GSAP 3 (ScrollTrigger), Lenis.
 - Package manager: **bun**. Never mix in npm/pnpm lockfiles.
 - i18n: French is the default locale at `/`, English lives at `/en/`. Every user-facing string goes through
   `src/i18n/{fr,en}.ts`; never hard-code copy in components.
@@ -18,16 +18,17 @@ bun run dev       # http://localhost:4321
 bun run check     # astro check (types), must pass before any PR
 bun run build     # static build in dist/
 bun run preview
-bun run covers    # re-downloads album covers into src/assets/covers (rarely needed)
+bun scripts/make-images.ts   # icons and social preview (needs Google Chrome)
 ```
 
 ## Layout
 
 ```
 src/
-  components/        Nav, Loader, Atmosphere, HeroWall, Rings (logo), Phone (CSS mockup)
-  components/sections/  one file per page section
-  data/              covers.json (generated), wall.ts, release.ts (latest APK, fetched at build time)
+  components/        Nav, Rings (logo), Phone (screenshot in a drawn phone), Privacy
+  components/sections/  one file per page section; Stage.astro pins Hero.astro and the colour fields
+  assets/screens/    real app screenshots: phone (1080x2400, English), desktop-*.jpg
+  data/              site.ts (links), release.ts (every file of the latest release, fetched at build time)
   i18n/              fr.ts, en.ts, index.ts
   layouts/Base.astro head, SEO, JSON-LD, motion bootstrap
   pages/             index.astro, en/index.astro, confidentialite.astro, en/privacy.astro,
@@ -35,6 +36,7 @@ src/
   data/privacy.ts    privacy policy text (GDPR), both languages; bump `updated` on any change
   scripts/motion.ts  all GSAP/Lenis code
   styles/global.css  design tokens
+  styles/auth.css    colour of the auth pages, one per outcome
 public/.well-known/assetlinks.json   Android App Links (package fr.lulu.unison)
 .htaccess            deployed next to dist/ on o2switch
 ```
@@ -45,7 +47,7 @@ public/.well-known/assetlinks.json   Android App Links (package fr.lulu.unison)
 - Never push to `main`: create a branch and open a PR (`gh pr create`). `main` is the deployed state.
 - Secrets: the Supabase **publishable** key may appear in client code (it is meant to be public). Never commit a
   `service_role`/secret key, an access token, a keystore or a password.
-- Images: covers and screenshots live in `src/assets/` and go through `astro:assets` (`<Image>`), never raw `<img>`
+- Images: screenshots live in `src/assets/` and go through `astro:assets` (`<Image>`), never raw `<img>`
   pointing at a remote URL. The site makes no third-party request at runtime except the Supabase Auth call on
   `/auth/confirm`.
 - Accessibility floor: keyboard focus visible, `prefers-reduced-motion` respected (the `js-motion` class on `<html>`
@@ -55,32 +57,39 @@ public/.well-known/assetlinks.json   Android App Links (package fr.lulu.unison)
 
 ## Design system
 
-Grounded in the app icon (two interlocking rings, pink→violet and cyan→white, on a deep violet night).
+Taken from the store posters: flat colour fields, the two interlocking rings of the icon drawn huge, real screenshots.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--color-night` | `#140B2A` | page background (a real violet, not tinted black) |
-| `--color-plum` | `#22143F` | raised surfaces |
-| `--color-rose` | `#FF6FB5` | left ring, karaoke fill start |
-| `--color-sky` | `#7FD8FF` | right ring, karaoke fill end |
-| `--color-lilac` | `#C9A5FF` | the app's accent: links, focus, small highlights |
-| `--color-paper` | `#F7F2FF` | text |
+| `--color-night` | `#1A0B3D` | page background, text on light fields (`.ink`), dark buttons |
+| `--color-deep` | `#12072B` | nav, lyrics, footer |
+| `--color-rose` | `#FF6FB5` | left ring, player, desktop and Together fields |
+| `--color-sky` | `#7FD8FF` | right ring, home field, downloads, confirmed account |
+| `--color-violet` | `#B36BFF` | library field, new password |
+| `--color-lavender` | `#E9DCFF` | feature cards |
+| `--color-paper` | `#FFFFFF` | text on dark fields |
 
-- Type: **Bricolage Grotesque Variable** only (weight, width and optical size axes). No monospace labels, no
-  ALL-CAPS eyebrows, no `→` glued to buttons.
-- Headlines (`.mega`, `.title`) are wide and heavy: weight 800, width 100%, tight tracking. The hero and the closing
-  call are two short lines, the second one sung (karaoke fill).
-- The memorable thing is the hero: a tilted 3D wall of album covers, and a headline that lights up word by word like
-  the app's synced lyrics. Everything else stays quiet: left-aligned editorial sections, no card grids, no fade-up on
-  every block.
-- Features read like lyrics: on desktop the list stays put while you scroll, the feature in view lights up and its demo
-  shows on the right. Each demo glows in the colour of the album it shows, computed at build time from the cover
-  (`src/data/tint.ts`), like the app tints the player from the artwork. Pick the album, never hand-pick the colour.
-- The rose→sky gradient is reserved for "in sync" moments (karaoke fill, the rings, sync progress). Never as a
-  background wash.
-- Motion: one orchestrated page-load sequence; everything after that is user-driven (scroll scrub, press feedback).
-  UI transitions stay under 300 ms with `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`; buttons scale to 0.97 on
-  `:active`; hover effects are gated behind `(hover: hover) and (pointer: fine)`.
+- Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only.
+- Text on rose, sky, violet and lavender is always night, never white.
+- The memorable thing is the stage. The hero deals five phones in front of the giant rings; on large screens the
+  fan rises and opens into a row, the side phones leave, and the middle one glides to the spot shared by the three
+  colour fields, which then open as circles from it while its screen changes. The phones of the fields must keep the
+  same size and place as each other and the same width as the hero's. Leave rests in the timeline: nothing should
+  open right after the first scroll.
+- The resting pose of the fan is written twice: `.card` in `Hero.astro` (no JS) and `FAN` in `motion.ts`. The
+  `DESKTOP` query in `motion.ts` and the media queries in `Stage.astro` and `Lyrics.astro` must also stay identical.
+- The lyrics section is the app's player with its lyrics open: cover and controls on the left, left-aligned lyrics on
+  the right, white karaoke with a glow. On large screens the scroll plays the song and the light changes with each
+  line. Lines are buttons that jump to their moment, enabled by `initLyrics`; the glow colours must stay dark enough
+  for white text. The song, its lyrics and its cover (`assets/cover.jpg`) are made for the site: never use real lyrics.
+- The desktop section shows the real app (`desktop-home.jpg`, `desktop-player.jpg`, 1440x900 at 2x scaled to 2400 px),
+  captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
+- Listening together is one feature among others: it comes late on the page.
+- Below 860 px, with reduced motion or without JavaScript, nothing is pinned and everything is visible.
+- Motion: one page-load sequence (rings and phones); everything after that follows the scroll or the pointer.
+  UI transitions stay under 300 ms with `--ease-out`; buttons scale to 0.97 on `:active`; hover effects are gated
+  behind `(hover: hover) and (pointer: fine)`.
+- F-Droid is not mentioned until the app is accepted there.
 
 ## Project skills (`.claude/skills/`)
 

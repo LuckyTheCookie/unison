@@ -1,77 +1,95 @@
 ---
 import { t, type Locale } from '../../i18n';
-import Phone from '../Phone.astro';
-import { findCover } from '../../data/wall';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const d = t(locale).together;
-
-// The phones play a real track from the wall.
-const found = findCover('daft-punk--random-access-memories');
-const cover = found?.image;
-const track = found?.file.startsWith('daft-punk') ? { title: 'Instant Crush', artist: 'Daft Punk' } : { title: found?.album ?? '', artist: found?.artist ?? '' };
-// Unsynced starting points: the second phone runs ahead, the third lags behind.
-const offsets = [0, 0.09, -0.07];
+const colors = ['rose', 'violet', 'sky'];
+// How far each playhead starts from the shared position, in % of the track.
+const offsets = [0, 17, -22];
+const bars = Array.from({ length: 56 }, (_, i) => Math.round(24 + 70 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.19))));
 ---
 
-<section id="ensemble" class="relative py-24 md:py-0">
-  <div class="together-stage md:flex md:min-h-[100svh] md:items-center" data-together>
-    <div class="shell grid gap-14 md:grid-cols-12 md:items-center">
-      <div class="md:col-span-5">
-        <h2 class="title">{d.title}</h2>
-        <p class="lead mt-6">{d.lead}</p>
-        <ol class="mt-10 grid gap-6">
-          {
-            d.steps.map((s, i) => (
-              <li class="grid grid-cols-[2.25rem_1fr] gap-x-3">
-                <span class="grid size-9 place-items-center rounded-full border border-line-strong text-sm font-semibold text-lilac" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <div>
-                  <p class="font-semibold">{s.t}</p>
-                  <p class="mt-1 text-muted">{s.d}</p>
-                </div>
-              </li>
-            ))
-          }
-        </ol>
-      </div>
-
-      <div class="md:col-span-7">
-        <div class="mx-auto grid max-w-[40rem] grid-cols-3 items-end gap-3 sm:gap-5" aria-hidden="true">
-          {
-            cover &&
-              d.phones.map((owner, i) => (
-                <div class:list={['phone-slot', { 'translate-y-8': i !== 1 }]}>
-                  <Phone owner={owner} cover={cover} title={track.title} artist={track.artist} label={d.nowPlaying} offset={offsets[i]} />
-                </div>
-              ))
-          }
-        </div>
-        <p class="mt-16 text-center text-muted" aria-hidden="true">
-          {d.gap} <strong class="ml-2 inline-block w-[3ch] text-right text-2xl font-bold text-paper tabular-nums" data-gap>412</strong> ms
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <div class="shell mt-16 grid gap-10 border-t border-line pt-12 md:mt-24 md:grid-cols-12">
-    <div class="md:col-span-6">
-      <h3 class="text-xl font-semibold">{d.how}</h3>
-      <p class="mt-3 text-muted">{d.howText}</p>
-    </div>
-    <dl class="grid gap-6 sm:grid-cols-2 md:col-span-5 md:col-start-8">
+<section id="ensemble" class="band ink bg-rose">
+  <div class="shell">
+    <h2 class="title">{d.title}</h2>
+    <div class="board" data-board aria-hidden="true">
       {
-        d.modes.map((m) => (
-          <div>
-            <dt class="font-semibold">{m.t}</dt>
-            <dd class="mt-1 text-muted">{m.d}</dd>
+        d.devices.map((name, i) => (
+          <div class="device">
+            <strong>{name}</strong>
+            <div class="wave" style={`--c:var(--color-${colors[i]})`}>
+              {bars.map((h) => (
+                <i style={`height:${h}%`} />
+              ))}
+              <span class="ahead" data-playhead data-offset={offsets[i]} />
+            </div>
           </div>
         ))
       }
-    </dl>
+      <p class="gap">{d.gap} <span data-gap>8</span> ms</p>
+    </div>
+    <ul class="mt-12 grid gap-8 md:grid-cols-3">
+      {
+        d.points.map((p) => (
+          <li>
+            <h3 class="subtitle">{p.t}</h3>
+            <p class="mt-2">{p.d}</p>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </section>
+
+<style>
+  .board {
+    margin-top: clamp(2.2rem, 5vw, 4rem);
+    border-radius: 36px;
+    padding: clamp(1.3rem, 3.4vw, 3.5rem);
+    background: var(--color-night);
+    color: var(--color-paper);
+  }
+  .device {
+    display: grid;
+    gap: 0.5rem 2rem;
+    align-items: center;
+    padding-block: 0.9rem;
+  }
+  .device strong {
+    font: 700 1.05rem/1.3 var(--font-display);
+  }
+  .wave {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: clamp(2px, 0.3vw, 4px);
+    height: clamp(3.2rem, 7vw, 6rem);
+    overflow: hidden;
+  }
+  .wave i {
+    flex: 1;
+    border-radius: 9px;
+    background: var(--c);
+  }
+  /* Dims what has not been played yet; its left edge is the playhead. */
+  .ahead {
+    position: absolute;
+    inset: 0;
+    border-left: 4px solid var(--color-paper);
+    background: color-mix(in srgb, var(--color-night) 74%, transparent);
+    transform: translateX(62%);
+  }
+  .gap {
+    margin-top: 1.1rem;
+    font: 800 clamp(1.3rem, 2.4vw, 2rem) / 1.2 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 760px) {
+    .device {
+      grid-template-columns: 9.5rem 1fr;
+    }
+  }
+</style>

@@ -1,37 +1,291 @@
 ---
+import { Image } from 'astro:assets';
 import { t, type Locale } from '../../i18n';
+import cover from '../../assets/cover.jpg';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const d = t(locale).lyrics;
+const words = (line: string) => line.split(' ');
 ---
 
-<section id="paroles" class="relative py-28 md:py-0">
-  <div class="lyrics-stage md:flex md:min-h-[100svh] md:items-center" data-lyrics>
-    <div class="shell grid gap-12 md:grid-cols-12 md:items-center">
-      <div class="md:col-span-5">
-        <h2 class="title">{d.title}</h2>
-        <p class="lead mt-6">{d.lead}</p>
+<!-- The app's player with its lyrics open, playing a song written for the site. On large screens the scroll plays
+     it (initLyrics in motion.ts); a click on a line jumps to it, as in the app. Elsewhere it is a plain list. -->
+<section id="paroles" class="lyrics" data-lyrics>
+  <div class="hold">
+    <div class="glow" aria-hidden="true">
+      <i class="a" data-glow></i>
+      <i class="b" data-glow></i>
+      <i class="c" data-glow></i>
+    </div>
+    <div class="shell player">
+      <div class="head">
+        <Image src={cover} alt="" widths={[160, 480, 900]} sizes="(min-width: 860px) 46vh, 64px" class="cover" />
+        <div class="titles">
+          <p class="song">{d.song}</p>
+          <p class="artist">Unison</p>
+        </div>
+        <svg class="heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.6 4.1 12.9a5.1 5.1 0 0 1 7.2-7.2l.7.7.7-.7a5.1 5.1 0 0 1 7.2 7.2z"></path></svg>
       </div>
-      <figure class="md:col-span-7 md:col-start-6 md:pl-6">
-        <blockquote class="karaoke text-[clamp(2.2rem,5.2vw,4.6rem)] leading-[1.02] font-extrabold tracking-[-0.035em]" data-karaoke-scrub>
+
+      <div class="view" data-view>
+        <div class="lines karaoke" data-lines>
+          <h2 class="line" data-line>{words(d.title).map((w) => <><span class="w">{w}</span>{' '}</>)}</h2>
           {
             d.lines.map((line) => (
-              <p>
-                {line.split(' ').map((w, i, arr) => (
-                  <>
-                    <span class="w">{w}</span>
-                    {i < arr.length - 1 && ' '}
-                  </>
-                ))}
+              <p class="line" data-line>
+                <button type="button" disabled>
+                  {words(line).map((w) => (
+                    <>
+                      <span class="w">{w}</span>{' '}
+                    </>
+                  ))}
+                </button>
               </p>
             ))
           }
-        </blockquote>
-        <figcaption class="mt-6 text-sm text-faint">{d.caption}</figcaption>
-      </figure>
+        </div>
+      </div>
+
+      <div class="controls" aria-hidden="true">
+        <div class="bar"><i data-progress></i></div>
+        <div class="times"><span data-elapsed>0:00</span><span data-left>−3:38</span></div>
+        <div class="keys">
+          <svg class="small" viewBox="0 0 24 24"><path d="M3 7h3.2c1.5 0 2.8.7 3.6 1.9l4.4 6.2c.8 1.2 2.1 1.9 3.6 1.9H21M3 17h3.2c1.5 0 2.8-.7 3.6-1.9M14.200 8.900C15 7.700 16.300 7 17.800 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"></path></svg>
+          <svg class="skip" viewBox="0 0 24 24"><path d="M5 5v14M19.500 6v12L9.500 12z"></path></svg>
+          <svg class="pause" viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="1.200"></rect><rect x="14" y="3" width="5" height="18" rx="1.200"></rect></svg>
+          <svg class="skip" viewBox="0 0 24 24"><path d="M19 5v14M4.500 6v12l10-6z"></path></svg>
+          <svg class="small" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17.500 3.500 20 6l-2.500 2.500M20 13v2a3 3 0 0 1-3 3H4M6.500 20.500 4 18l2.500-2.500"></path></svg>
+        </div>
+      </div>
     </div>
   </div>
 </section>
+
+<style>
+  .lyrics {
+    background: var(--color-deep);
+  }
+  .hold {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding-block: 5rem 4rem;
+  }
+
+  /* The light of the cover, dark enough everywhere for white text. */
+  .glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .glow i {
+    position: absolute;
+    width: 95vmax;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--c), transparent);
+  }
+  .a {
+    --c: #a81c74;
+    top: -35vmax;
+    left: -30vmax;
+  }
+  .b {
+    --c: #2440c0;
+    right: -35vmax;
+    bottom: -40vmax;
+  }
+  .c {
+    --c: #6a22c8;
+    top: -10vmax;
+    left: 25vmax;
+    opacity: 0.6;
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1rem;
+  }
+  .cover {
+    width: 4rem;
+    height: auto;
+    border-radius: 0.9rem;
+  }
+  .song {
+    font: 700 1.2rem/1.2 var(--font-display);
+  }
+  .artist {
+    color: rgb(255 255 255 / 0.75);
+  }
+  .heart {
+    width: 3rem;
+    padding: 0.75rem;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    color: #d3b0ff;
+  }
+
+  .lines {
+    position: relative;
+    display: grid;
+    gap: 1.5rem;
+    padding-block: 2.5rem;
+  }
+  .line {
+    margin: 0;
+    font: 700 clamp(1.9rem, 8.4vw, 3.4rem) / 1.2 var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    transform-origin: 0 50%;
+  }
+  .line button {
+    all: unset;
+    cursor: pointer;
+  }
+  .line button:disabled {
+    cursor: auto;
+  }
+  .line button:focus-visible {
+    outline: 3px solid var(--color-sky);
+    outline-offset: 0.15em;
+    border-radius: 0.15em;
+  }
+  /* The gradient is clipped to the word's box: leave room for the edges of the glyphs. */
+  .w {
+    display: inline-block;
+    margin: -0.12em -0.06em;
+    padding: 0.12em 0.06em;
+  }
+  .line:global(.sung) .w {
+    filter: drop-shadow(0 0 0.22em rgb(255 255 255 / var(--glow, 0)));
+  }
+
+  .bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.24);
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: #fff;
+    transform: scaleX(0.4);
+    transform-origin: 0 50%;
+  }
+  .times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.6rem;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 0.8);
+  }
+  .keys {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.2rem;
+  }
+  .keys svg {
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .small {
+    width: 1.6rem;
+    opacity: 0.75;
+    stroke-width: 1.8;
+  }
+  .keys .small {
+    fill: none;
+  }
+  .skip {
+    width: 2.7rem;
+    stroke-width: 2.4;
+  }
+  .pause {
+    width: 3.6rem;
+  }
+  /* Nothing plays without motion. */
+  :global(html:not(.js-motion)) .controls {
+    display: none;
+  }
+
+  @media (min-width: 860px) {
+    .player {
+      display: grid;
+      grid-template: 'head view' auto 'controls view' auto / minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: clamp(3rem, 7vw, 8rem);
+    }
+    .head {
+      grid-area: head;
+      grid-template-columns: 1fr auto;
+      align-self: end;
+      gap: clamp(1rem, 2.6vh, 1.8rem) 1rem;
+    }
+    .cover {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: min(100%, 46vh);
+      border-radius: 1.6rem;
+      box-shadow: 0 2.5rem 5rem -1.5rem rgb(0 0 0 / 0.65);
+    }
+    .song {
+      font-size: clamp(1.5rem, 2.1vw, 2.1rem);
+    }
+    .view {
+      grid-area: view;
+      align-self: center;
+    }
+    .controls {
+      grid-area: controls;
+      align-self: start;
+      margin-top: clamp(1rem, 2.6vh, 1.8rem);
+    }
+    .keys {
+      margin-top: clamp(0.4rem, 1.4vh, 1.2rem);
+    }
+    .line {
+      font-size: min(3.7vw, 7.6vh, 4.2rem);
+    }
+  }
+
+  /* Keep in step with DESKTOP in motion.ts. */
+  @media (min-width: 860px) and (min-height: 560px) {
+    :global(html.js-motion) .lyrics {
+      height: 480vh;
+    }
+    :global(html.js-motion) .hold {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding-block: 4.5rem 0;
+    }
+    :global(html.js-motion) .player {
+      height: 100%;
+      align-content: center;
+    }
+    :global(html.js-motion) .view {
+      position: relative;
+      align-self: center;
+      height: calc(100vh - 4.5rem);
+      overflow: hidden;
+      /* Room for the glow and the focus ring, which the clipping would cut. */
+      margin-left: -1.5rem;
+      padding-left: 1.5rem;
+      mask-image: linear-gradient(transparent 4%, #000 24%, #000 74%, transparent 96%);
+    }
+    :global(html.js-motion) .lines {
+      gap: clamp(1.2rem, 3.6vh, 2.4rem);
+      padding-block: 0;
+    }
+  }
+</style>

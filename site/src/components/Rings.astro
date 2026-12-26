@@ -1,23 +1,34 @@
 ---
 // The app icon's two interlocking rings: two listeners, in unison.
+// The groups are separate so motion.ts can slide each ring; the third one redraws the
+// crossing where the left ring passes over the right one.
 interface Props {
   class?: string;
   id?: string;
+  /** Night and white instead of the brand gradients, for light colour fields. */
+  mono?: boolean;
+  thick?: number;
 }
-const { class: className = 'size-8', id = 'rings' } = Astro.props;
+const { class: className = 'size-8', id = 'rings', mono = false, thick = 82 } = Astro.props;
+const left = mono ? 'var(--color-night)' : `url(#${id}-a)`;
+const right = mono ? '#fff' : `url(#${id}-b)`;
 ---
 
-<svg viewBox="30 38 48 32" class={className} aria-hidden="true" focusable="false">
+<svg viewBox="80 30 840 560" class={className} fill="none" stroke-width={thick} aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id={`${id}-a`} x1="31" y1="39" x2="61" y2="69" gradientUnits="userSpaceOnUse">
+    <linearGradient id={`${id}-a`} x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#ff6fb5"></stop>
-      <stop offset="1" stop-color="#b36bff"></stop>
+      <stop offset="1" stop-color="#d96bff"></stop>
     </linearGradient>
-    <linearGradient id={`${id}-b`} x1="47" y1="39" x2="77" y2="69" gradientUnits="userSpaceOnUse">
+    <linearGradient id={`${id}-b`} x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#7fd8ff"></stop>
-      <stop offset="1" stop-color="#ffffff"></stop>
+      <stop offset="1" stop-color="#e3f7ff"></stop>
     </linearGradient>
+    <clipPath id={`${id}-c`}><rect x="400" y="0" width="200" height="300"></rect></clipPath>
   </defs>
-  <circle cx="46" cy="54" r="13.5" fill="none" stroke={`url(#${id}-a)`} stroke-width="4.5"></circle>
-  <circle cx="62" cy="54" r="13.5" fill="none" stroke={`url(#${id}-b)`} stroke-width="4.5"></circle>
+  <g data-ring="left"><circle cx="360" cy="310" r="230" stroke={left}></circle></g>
+  <g data-ring="right"><circle cx="640" cy="310" r="230" stroke={right}></circle></g>
+  <g data-ring="left">
+    <g clip-path={`url(#${id}-c)`}><circle cx="360" cy="310" r="230" stroke={left}></circle></g>
+  </g>
 </svg>

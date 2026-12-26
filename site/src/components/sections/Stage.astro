@@ -1,0 +1,160 @@
+---
+import { t, type Locale } from '../../i18n';
+import Phone from '../Phone.astro';
+import Hero from './Hero.astro';
+import home from '../../assets/screens/home.jpg';
+import player from '../../assets/screens/player.jpg';
+import library from '../../assets/screens/library.jpg';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const p = t(locale).panels;
+const panels = [
+  { ...p.home, src: home, tone: 'sky', chips: [] as string[] },
+  { ...p.player, src: player, tone: 'rose' },
+  { ...p.library, src: library, tone: 'violet' },
+];
+---
+
+<!-- The hero and three colour fields. On large screens they are stacked: the hero's middle phone glides to the
+     spot shared by the fields, then each colour opens as a circle from it and its screen changes in place. -->
+<section id="top" class="stage" data-stage>
+  <div class="hold" data-hold>
+    <Hero locale={locale} />
+
+    {
+      panels.map((panel) => (
+        <div class={`panel ink ${panel.tone}`} data-panel>
+          <div class="shell row">
+            <div data-panel-copy>
+              <h2 class="title">{panel.title}</h2>
+              <p class="lead mt-6">{panel.lead}</p>
+              {panel.chips.length > 0 && (
+                <ul class="chips">
+                  {panel.chips.map((c) => (
+                    <li>{c}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div class="spot" data-spot>
+              <span class="halo" data-halo />
+              <div class="mid">
+                <Phone src={panel.src} alt={panel.screen} />
+              </div>
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .panel {
+    position: relative;
+    overflow: hidden;
+    padding-block: 5rem 4rem;
+  }
+  .sky {
+    background: var(--color-sky);
+  }
+  .rose {
+    background: var(--color-rose);
+  }
+  .violet {
+    background: var(--color-violet);
+  }
+  .row {
+    display: grid;
+    gap: 3rem;
+  }
+  .spot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+  }
+  .mid {
+    width: min(66vw, 290px);
+  }
+  .halo {
+    position: absolute;
+    z-index: -1;
+    width: min(105vw, 480px);
+    aspect-ratio: 1;
+    border: clamp(34px, 4.4vw, 70px) solid var(--color-paper);
+    border-radius: 50%;
+  }
+  .rose .halo {
+    background: var(--color-night);
+    border-color: var(--color-night);
+  }
+  .violet .halo {
+    border-color: var(--color-night);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.8rem;
+  }
+  .chips li {
+    border-radius: 12px;
+    padding: 0.55rem 1.1rem;
+    background: var(--color-night);
+    color: var(--color-paper);
+    font: 700 1rem/1.4 var(--font-display);
+  }
+  .violet .chips li:nth-child(3n + 1) {
+    background: var(--color-rose);
+    color: var(--color-night);
+  }
+  .violet .chips li:nth-child(3n + 2) {
+    background: var(--color-paper);
+    color: var(--color-night);
+  }
+
+  @media (min-width: 860px) {
+    .row {
+      grid-template-columns: 5fr 6fr;
+      align-items: center;
+      min-height: min(100svh, 60rem);
+    }
+    .panel {
+      padding-block: 4rem 0;
+    }
+    .mid {
+      width: min(36svh, 24vw, 345px);
+    }
+    .halo {
+      width: min(42vw, 80svh, 640px);
+    }
+  }
+
+  /* Keep in step with DESKTOP in motion.ts. */
+  @media (min-width: 860px) and (min-height: 560px) {
+    :global(html.js-motion) .stage {
+      height: 760vh;
+    }
+    :global(html.js-motion) .hold {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+    :global(html.js-motion) .hold :global(.panel) {
+      position: absolute;
+      inset: 0;
+    }
+    :global(html.js-motion) .panel[data-panel] {
+      clip-path: circle(0 at 72% 50%);
+    }
+    :global(html.js-motion) .row {
+      height: 100%;
+      min-height: 0;
+    }
+  }
+</style>
