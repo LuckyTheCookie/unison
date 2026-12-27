@@ -157,7 +157,7 @@ data class JoinInfo(
                 }.toMap()
             }.getOrNull() ?: return Parsed.Invalid
             val s = params["s"] ?: return Parsed.Invalid
-            val k = params["k"] ?: return Parsed.Invalid
+            val k = params["k"]?.takeIf { it.isNotEmpty() } ?: return Parsed.Invalid
             if ((params["v"]?.toIntOrNull() ?: 1) != PROTOCOL) return Parsed.Outdated
             val t = if (params["t"] == "nearby") TransportKind.NEARBY else TransportKind.LAN
             val h = params["h"]

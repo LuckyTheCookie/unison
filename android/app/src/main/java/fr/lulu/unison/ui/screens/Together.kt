@@ -137,12 +137,18 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                     Text((busy as? Busy.Joining)?.let { stringResource(R.string.connecting_to, it.hostName) } ?: stringResource(R.string.opening_the_session), style = Type.Title, color = Ink.Primary)
                 }
 
+                busy is Busy.Asking -> WaitingForHost((busy as Busy.Asking).person, onScan = onScan, onCancel = vm::cancelAsk)
+
                 info == null -> {
                     Text(
                         stringResource(R.string.the_same_music_at_the_same_moment),
                         style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     )
                     Spacer(Modifier.height(10.dp))
+                    if (!BuildConfig.FOSS) {
+                        NearbyPanel(vm)
+                        Spacer(Modifier.height(22.dp))
+                    }
                     Text(stringResource(R.string.invite), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                     ChoiceCard(R.drawable.ic_wifi_line, stringResource(R.string.on_the_same_wi_fi), stringResource(R.string.the_simplest_way_when_everyone_is_on)) { onShare(TransportKind.LAN) }
                     if (!BuildConfig.FOSS) {

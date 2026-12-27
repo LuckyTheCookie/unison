@@ -19,6 +19,9 @@ interface HostTransport {
     /** Démarre l'écoute et renvoie les paramètres à mettre dans le QR code (hôte, port). */
     suspend fun start(): Pair<String?, Int?>
     suspend fun stop()
+
+    /** L'hôte monte en voiture, ou en descend : ceux qui cherchent autour de lui le voient. */
+    fun announceCar(inCar: Boolean) {}
 }
 
 /** Côté invité : rejoint un hôte à partir du QR code. */

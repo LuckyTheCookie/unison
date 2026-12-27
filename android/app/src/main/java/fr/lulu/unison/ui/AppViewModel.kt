@@ -59,6 +59,9 @@ import fr.lulu.unison.library.SavedRow
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.lyrics.Lyrics
 import fr.lulu.unison.model.BlindConfig
+import fr.lulu.unison.net.NearbyPerson
+import fr.lulu.unison.net.nearbyPeople
+import fr.lulu.unison.session.JoinRequest
 import fr.lulu.unison.playback.Launch
 import fr.lulu.unison.playback.ListLauncher
 import fr.lulu.unison.model.BlindGame
@@ -85,9 +88,11 @@ import fr.lulu.unison.youtube.YtItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -150,7 +155,16 @@ sealed interface Busy {
     data object Idle : Busy
     data object Opening : Busy
     data class Joining(val hostName: String) : Busy
+    /** Demande envoyée à quelqu'un à proximité, en attente de sa réponse. */
+    data class Asking(val person: NearbyPerson) : Busy
     data class Failed(val message: String) : Busy
+}
+
+/** Recherche des personnes à proximité. */
+sealed interface NearbyUi {
+    data object Off : NearbyUi
+    data class Searching(val people: List<NearbyPerson> = emptyList()) : NearbyUi
+    data class Failed(val message: String) : NearbyUi
 }
 
 /** Un Wrapped de la liste : sa période, son nombre d'écoutes, s'il est prêt (période finie) et s'il a déjà été ouvert. */
@@ -1294,6 +1308,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .fold({ toast(tr(R.string.youre_listening_with, info.hostName)); Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_join_the_session)) })
         }
     }
+
+    // --- Personnes à proximité ---
+
+    private val _nearby = MutableStateFlow<NearbyUi>(NearbyUi.Off)
+    val nearby: StateFlow<NearbyUi> = _nearby.asStateFlow()
+    private var nearbyJob: Job? = null
+
+    /** Cherche les files ouvertes autour de soi ; seulement pendant que la page est affichée, la radio Bluetooth coûte. */
+    fun searchNearby(on: Boolean) {
+        val before = nearbyJob
+        before?.cancel()
+        if (!on) { _nearby.value = NearbyUi.Off; return }
+        _nearby.value = NearbyUi.Searching()
+        nearbyJob = viewModelScope.launch {
+            before?.join()
+            nearbyPeople(getApplication())
+                .catch { _nearby.value = NearbyUi.Failed(it.message ?: tr(R.string.couldnt_start_no_wi_fi_mode_is)) }
+                .collect { _nearby.value = NearbyUi.Searching(it) }
+        }
+    }
+
+    private var asking: Job? = null
+
+    /** Demande à entrer chez [person] ; elle répond sur son téléphone. */
+    fun askToJoin(person: NearbyPerson) {
+        if (_busy.value != Busy.Idle) return
+        _busy.value = Busy.Asking(person)
+        asking = viewModelScope.launch {
+            // Nearby n'accepte qu'une recherche à la fois : celle de la page s'arrête d'abord.
+            nearbyJob?.cancelAndJoin()
+            val result = catching { sessions.ask(person) }
+            _busy.value = result.fold({ toast(tr(R.string.youre_listening_with, person.name)); Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_join_the_session)) })
+        }
+    }
+
+    fun cancelAsk() {
+        asking?.cancel()
+        if (_busy.value is Busy.Asking) _busy.value = Busy.Idle
+    }
+
+    /** Ceux qui demandent à entrer dans notre file. */
+    val joinRequests: StateFlow<List<JoinRequest>> = sessions.local.requests.list
+    fun answerRequest(id: String, accept: Boolean, always: Boolean) = sessions.local.requests.answer(id, accept, always)
+
+    val trustedGuests: StateFlow<Int> = graph.prefs.trustedGuests.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    fun forgetTrustedGuests() = viewModelScope.launch { graph.prefs.forgetTrustedGuests() }
 
     fun keepQueue() = viewModelScope.launch {
         toast(if (sessions.keepQueue()) tr(R.string.queue_moved_to_this_device) else tr(R.string.transfer_unavailable))

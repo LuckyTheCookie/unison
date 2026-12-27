@@ -12,12 +12,14 @@ import fr.lulu.unison.model.SessionSnapshot
 import fr.lulu.unison.model.TransportKind
 import fr.lulu.unison.net.LanClient
 import fr.lulu.unison.net.LanHost
+import fr.lulu.unison.net.NearbyPerson
 import fr.lulu.unison.net.nearbyClient
 import fr.lulu.unison.net.nearbyHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,7 @@ class SessionManager(
         me = Member("local", tr(R.string.me), 0, isHost = true),
         initial = restore(),
         playerPosition = { playerPosition() },
+        trusted = prefs,
     )
 
     private val _guest = MutableStateFlow<ClientSession?>(null)
@@ -150,7 +153,7 @@ class SessionManager(
         val p = prefs.current()
         val sessionId = randomToken(8)
         val transport = when (kind) {
-            TransportKind.NEARBY -> nearbyHost(context, p.name, sessionId)
+            TransportKind.NEARBY -> nearbyHost(context, p.name, sessionId, inCar)
             else -> LanHost()
         }
         val (host, port) = transport.start()
@@ -159,6 +162,15 @@ class SessionManager(
         // En développement seulement : permet de rejoindre depuis un émulateur sans scanner le QR code.
         if (fr.lulu.unison.BuildConfig.DEBUG) Log.d(TAG, "join=${info.toUri()}")
         info
+    }
+
+    @Volatile
+    private var inCar = false
+
+    /** Ce téléphone est relié à une voiture, ou son mode voiture est ouvert. */
+    fun setInCar(on: Boolean) {
+        inCar = on
+        local.setInCar(on)
     }
 
     suspend fun stopSharing() = gate.withLock { local.unshare() }
@@ -172,6 +184,28 @@ class SessionManager(
         val p = prefs.current()
         val transport = if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient()
         val session = ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color))
+        _guest.value = session
+        _active.value = session
+    }
+
+    /**
+     * Demande à entrer chez une personne à proximité, sans son QR code. Rien ne change ici tant qu'elle n'a pas
+     * accepté : ni la musique, ni la file.
+     */
+    suspend fun ask(person: NearbyPerson) = gate.withLock {
+        val p = prefs.current()
+        val info = JoinInfo(person.sessionId, "", person.name, TransportKind.NEARBY)
+        val transport = nearbyClient(context)
+        val session = try {
+            ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color), JoinRequests.keyFor(prefs.guestSecret, person.name))
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { runCatching { transport.shutdown() } }
+            throw e
+        }
+        stopControl()
+        leaveGuest()
+        local.unshare()
+        local.send(Cmd.Pause)
         _guest.value = session
         _active.value = session
     }

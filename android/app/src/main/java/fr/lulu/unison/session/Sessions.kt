@@ -21,7 +21,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +70,7 @@ class HostSession(
     private val logic: SessionLogic = SessionLogic(),
     /** Position réelle du lecteur local (uid du titre, position), pour repartir d'une ancre juste. */
     private val playerPosition: () -> Pair<String, Long>? = { null },
+    trusted: TrustedGuests = TrustedGuests.None,
 ) : SessionHandle {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val state = MutableStateFlow(initial.solo(me))
@@ -72,6 +78,8 @@ class HostSession(
     private val _joinInfo = MutableStateFlow<JoinInfo?>(null)
     private var transport: HostTransport? = null
     private var accepting: Job? = null
+    /** Les personnes à proximité qui demandent à entrer. */
+    val requests = JoinRequests(trusted)
 
     @Volatile
     override var me: Member = me
@@ -151,6 +159,7 @@ class HostSession(
     /** En voiture, pas de blind test : la partie en cours s'arrête, et aucune ne démarre, d'où que vienne la demande. */
     fun setInCar(on: Boolean) {
         inCar = on
+        transport?.announceCar(on)
         if (on && state.value.blind != null) send(Cmd.BlindEnd)
     }
 
@@ -231,7 +240,9 @@ class HostSession(
         val hello = try {
             withTimeout(10_000) { conn.incoming.receive() } as? Msg.Hello
         } catch (_: Throwable) { null }
-        if (hello == null || hello.secret != info.secret) {
+        // Une demande n'a de sens qu'à proximité : sur un réseau, n'importe quel appareil pourrait en envoyer.
+        val asks = hello != null && hello.ask && hello.secret != info.secret && info.transport == TransportKind.NEARBY
+        if (hello == null || (hello.secret != info.secret && !asks)) {
             runCatching { conn.send(Msg.Rejected(WireText.BAD_CODE)); conn.close() }; return
         }
         if (hello.v != JoinInfo.PROTOCOL) {
@@ -241,6 +252,9 @@ class HostSession(
         if (hello.deviceId == me.id) {
             runCatching { conn.send(Msg.Rejected(WireText.SAME_ID)); conn.close() }; return
         }
+        if (asks && !admitted(conn, hello)) {
+            runCatching { conn.send(Msg.Rejected(WireText.DECLINED)); conn.close() }; return
+        }
         val member = Member(hello.deviceId, hello.name.take(24).ifBlank { tr(R.string.guest) }, hello.color)
         // Tant qu'on était seul, l'ancre suivait le lecteur de loin : on la remet d'aplomb avant de la partager.
         playerPosition()?.let { (uid, pos) -> reanchor(uid, pos) }
@@ -249,7 +263,7 @@ class HostSession(
             s.copy(members = others + member, version = s.version + 1)
         }
         // Le Welcome part avant toute diffusion d'état vers ce lien.
-        conn.send(Msg.Welcome(member.id, state.value.forGuests(member.id)))
+        conn.send(Msg.Welcome(member.id, state.value.forGuests(member.id), if (asks) info.secret else ""))
         peers.put(member.id, conn)?.let { old -> scope.launch { old.close() } }
         conn.send(Msg.State(state.value.forGuests(member.id))) // rattrape un éventuel changement entre-temps
         try {
@@ -265,6 +279,18 @@ class HostSession(
             }
             runCatching { conn.close() }
         }
+    }
+
+    /** Demande l'accord de l'hôte ; faux aussi si la personne renonce ou s'éloigne en attendant. */
+    private suspend fun admitted(conn: Connection, hello: Msg.Hello): Boolean = coroutineScope {
+        val name = hello.name.trim().take(24).ifBlank { tr(R.string.guest) }
+        val answer = async { requests.admit(JoinRequest(hello.deviceId, name, hello.color), hello.key) }
+        val gone = launch {
+            // Rien n'est attendu de l'autre côté avant la réponse, sauf un départ.
+            while (true) if (conn.incoming.receiveCatching().getOrNull().let { it == null || it == Msg.Bye }) break
+            answer.cancel()
+        }
+        try { answer.await() } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); false } finally { gone.cancel() }
     }
 
     suspend fun close() {
@@ -296,6 +322,7 @@ class RemoteSession(
 /** Invité : reflète l'état de l'hôte et lui envoie ses demandes. */
 class ClientSession private constructor(
     override val me: Member,
+    /** Avec le secret : reçu dans l'accueil quand on est entré sur demande. */
     private val info: JoinInfo,
     private val transport: ClientTransport,
     welcome: Msg.Welcome,
@@ -379,15 +406,22 @@ class ClientSession private constructor(
     }
 
     companion object {
-        private suspend fun handshake(t: ClientTransport, info: JoinInfo, me: Member): Pair<Connection, Msg.Welcome> {
+        private suspend fun handshake(t: ClientTransport, info: JoinInfo, me: Member, key: String = ""): Pair<Connection, Msg.Welcome> {
+            val ask = info.secret.isEmpty()
             val c = t.connect(info, me.name)
-            c.send(Msg.Hello(me.id, me.name, me.color, info.secret, JoinInfo.PROTOCOL))
+            c.send(Msg.Hello(me.id, me.name, me.color, info.secret, JoinInfo.PROTOCOL, ask, if (ask) key else ""))
             val reply = try {
-                withTimeout(10_000) {
+                // Sur demande, l'hôte doit d'abord sortir son téléphone et répondre.
+                withTimeout(if (ask) JoinRequests.WAIT_MS + 10_000 else 10_000) {
                     var m = c.incoming.receive()
                     while (m !is Msg.Welcome && m !is Msg.Rejected) m = c.incoming.receive()
                     m
                 }
+            } catch (e: CancellationException) {
+                if (e is TimeoutCancellationException) { c.close(); throw TransportException(tr(R.string.isnt_responding, info.hostName), e) }
+                // On renonce : l'hôte retire la demande de son écran.
+                withContext(NonCancellable) { runCatching { c.send(Msg.Bye) }; c.close() }
+                throw e
             } catch (e: Throwable) {
                 c.close(); throw TransportException(tr(R.string.isnt_responding, info.hostName), e)
             }
@@ -398,9 +432,9 @@ class ClientSession private constructor(
             }
         }
 
-        suspend fun join(transport: ClientTransport, info: JoinInfo, me: Member): ClientSession {
-            val (c, w) = handshake(transport, info, me)
-            return ClientSession(me.copy(id = w.memberId), info, transport, w, c)
+        suspend fun join(transport: ClientTransport, info: JoinInfo, me: Member, key: String = ""): ClientSession {
+            val (c, w) = handshake(transport, info, me, key)
+            return ClientSession(me.copy(id = w.memberId), if (info.secret.isEmpty()) info.copy(secret = w.secret) else info, transport, w, c)
         }
     }
 }
