@@ -15,6 +15,7 @@ import fr.lulu.unison.net.LanHost
 import fr.lulu.unison.net.nearbyClient
 import fr.lulu.unison.net.nearbyHost
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -117,6 +118,9 @@ class SessionManager(
 
     val isHost: Boolean get() = _active.value.isHost
 
+    /** Vrai tant qu'une invitation est ouverte ici ou qu'on est chez quelqu'un. Faux dès le début du départ. */
+    val together: Boolean get() = _guest.value != null || local.joinInfo.value != null
+
     fun setListenHere(value: Boolean) {
         _listenHere.value = value
         local.localPlayback = value
@@ -181,6 +185,9 @@ class SessionManager(
         leaveGuest()
         local.unshare()
     }
+
+    /** [leave] pour qui peut disparaître en route : le service s'arrête dès le début du départ, qui doit aller au bout. */
+    fun quit(): Job = scope.launch { leave() }
 
     suspend fun keepQueue() = gate.withLock {
         val guest = _guest.value ?: return@withLock false
