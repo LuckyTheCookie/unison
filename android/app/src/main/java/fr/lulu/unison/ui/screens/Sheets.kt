@@ -137,9 +137,6 @@ fun TrackMenu(
             if (inPlayer && removeLabel != null && onRemove != null) {
                 SheetAction(R.drawable.ic_delete_line, removeLabel, tint = Ink.Danger) { onRemove(); onDismiss() }
             }
-            // Pas chez un passager : la musique, et les gros boutons, sont ceux du téléphone de la voiture.
-            val riding by vm.riding.collectAsStateWithLifecycle()
-            if (inPlayer && removeLabel == null && !riding) SheetAction(R.drawable.ic_car_fill, stringResource(R.string.car_mode)) { onDismiss(); vm.setCarMode(true) }
             if (inPlayer) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
             if (onSleepTimer != null) SheetAction(R.drawable.ic_time_line, stringResource(R.string.sleep_timer), detail = sleepLabel) { onDismiss(); onSleepTimer() }
             SheetAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() }
@@ -171,6 +168,9 @@ fun TrackMenu(
                     SheetAction(R.drawable.ic_close_line, stringResource(R.string.cancel_download), detail = stringResource(R.string.percent, (download.progress * 100).toInt())) { vm.removeDownload(track.id); onDismiss() }
             }
             SheetAction(R.drawable.ic_radio_line, stringResource(R.string.start_this_tracks_radio)) { vm.startRadio(track); onDismiss() }
+            // Pas chez un passager : la musique, et les gros boutons, sont ceux du téléphone de la voiture.
+            val riding by vm.riding.collectAsStateWithLifecycle()
+            if (inPlayer && removeLabel == null && !riding) SheetAction(R.drawable.ic_car_fill, stringResource(R.string.car_mode)) { onDismiss(); vm.setCarMode(true) }
             SheetAction(R.drawable.ic_share_line, stringResource(R.string.share)) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     // Un titre d'une source importée ou un fichier n'a pas de lien public : on partage son nom seulement.
