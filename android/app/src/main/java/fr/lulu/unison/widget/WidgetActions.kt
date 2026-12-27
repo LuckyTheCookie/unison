@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Travail court d'un receveur : le processus est gardé en vie jusqu'à la fin de [work]. */
-private fun BroadcastReceiver.background(context: Context, work: suspend AppGraph.() -> Unit) {
+internal fun BroadcastReceiver.background(context: Context, work: suspend AppGraph.() -> Unit) {
     val graph = (context.applicationContext as UnisonApp).graph
     val pending = goAsync()
     graph.scope.launch {
