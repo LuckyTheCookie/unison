@@ -296,7 +296,7 @@ class AppGraph(private val app: Application) {
         override suspend fun recent() = library.history.first()
         override suspend fun downloads() = library.allDownloads().filter { it.state == DownloadState.DONE }.map { it.track.toTrack() }
         override suspend fun smart() = smartPlaylists.load()
-        override suspend fun mix() = mixes.library(discoveries = true)
+        override suspend fun mix() = mixes.library(discoveries = true, orListened = true)
         override suspend fun homeMixes() = mixes.homeMixes()
         override suspend fun entries() = library.entries() + localMusic.tracks.value.map { LibraryEntry(it, LibrarySource.LocalFile) }
         override fun playable(track: Track) = playableHere(track)

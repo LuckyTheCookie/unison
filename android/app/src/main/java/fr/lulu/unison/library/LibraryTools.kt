@@ -114,18 +114,18 @@ object LibrarySearch {
  * « Mix » : un mélange de ce que l'utilisateur a choisi de garder — favoris, playlists, albums et playlists
  * enregistrés, téléchargements. L'historique n'en fait pas partie : un titre écouté une fois n'est pas un titre
  * qu'on aime. Les titres présents à plusieurs endroits reviennent plus souvent, et deux titres du même artiste
- * ne se suivent pas quand on peut l'éviter.
+ * ne se suivent pas quand on peut l'éviter. Avec `listened`, le mix se fait au contraire des seuls titres écoutés.
  */
 object LibraryMix {
     const val SIZE = 120
 
-    fun build(entries: List<LibraryEntry>, random: Random = Random.Default, size: Int = SIZE, onlyIds: Set<String>? = null): List<Track> {
-        val hits = LibrarySearch.group(entries.filter { it.source !is LibrarySource.History })
+    fun build(entries: List<LibraryEntry>, random: Random = Random.Default, size: Int = SIZE, onlyIds: Set<String>? = null, listened: Boolean = false): List<Track> {
+        val hits = LibrarySearch.group(entries.filter { it.source is LibrarySource.History == listened })
             .filter { onlyIds == null || it.track.id in onlyIds }
         if (hits.isEmpty()) return emptyList()
         // Tirage pondéré sans remise (Efraimidis–Spirakis) : clé = u^(1/poids), on garde les plus grandes.
         val picked = hits
-            .map { hit -> hit to ln(random.nextDouble().coerceAtLeast(1e-12)) / weight(hit) }
+            .map { hit -> hit to ln(random.nextDouble().coerceAtLeast(1e-12)) / if (listened) 1.0 else weight(hit) }
             .sortedByDescending { it.second }
             .take(size)
             .map { it.first.track }

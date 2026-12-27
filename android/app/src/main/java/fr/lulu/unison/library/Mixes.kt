@@ -69,13 +69,15 @@ class Mixes(
 
     /**
      * « Ton mix » : toute la bibliothèque, mélangée, avec des [discoveries] si demandé. Hors ligne, seulement ce qui est
-     * sur le téléphone.
+     * sur le téléphone. [orListened] : si rien n'est gardé, les titres déjà écoutés en font un.
      */
-    suspend fun library(discoveries: Boolean): List<Track> {
+    suspend fun library(discoveries: Boolean, orListened: Boolean = false): List<Track> {
         val offline = !online.value
         val entries = runCatching { lib.entries() }.getOrDefault(emptyList()) + extraEntries(fetch = !offline)
         val ready = if (offline) entries.map { it.track }.filter(offlineReady).mapTo(HashSet()) { it.id } else null
-        val mix = withContext(Dispatchers.Default) { LibraryMix.build(entries, onlyIds = ready) }
+        val mix = withContext(Dispatchers.Default) {
+            LibraryMix.build(entries, onlyIds = ready).ifEmpty { if (orListened) LibraryMix.build(entries, onlyIds = ready, listened = true) else emptyList() }
+        }
         if (mix.isEmpty()) return mix
         val new = if (discoveries && !offline) _recommendations.value.discover.map { it.track }.filterNot(::isHidden) else emptyList()
         return Recommend.withDiscoveries(mix, new)
