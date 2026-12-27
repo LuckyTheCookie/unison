@@ -1321,7 +1321,7 @@
     <!-- auto/ : Android Auto et mode voiture -->
     <string name="car_tab_offline">Hors ligne</string>
     <string name="car_for_you">Pour toi</string>
-    <string name="car_shuffle">Aléatoire</string>
+    <string name="car_shuffle">Lecture aléatoire</string>
     <string name="no_blind_test_in_the_car">Pas de blind test en voiture</string>
     <string name="car_offline_not_downloaded">Pas de réseau, et ce n’est pas téléchargé.</string>
     <string name="car_no_network">Pas de réseau. Réessaie dans un instant.</string>

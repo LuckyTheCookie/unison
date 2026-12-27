@@ -59,14 +59,19 @@ class CarLibraryTest {
         val library = CarLibrary(Memory(favorites = all, lists = mapOf(7L to all)))
         val rows = library.children(CarLibrary.FAVORITES)!!
         assertEquals(CarLibrary.MAX_ROWS, rows.size)
-        val launch = library.launch(rows[4].id)!!
+        // Les favoris commencent par la lecture aléatoire, qui prend toute la liste.
+        assertEquals(listOf("Lecture aléatoire", "Titre t1"), rows.take(2).map { it.title })
+        assertEquals(rows[0], library.item(rows[0].id))
+        val mixed = library.launch(rows[0].id)!!
+        assertTrue(mixed.whole && mixed.shuffle && mixed.tracks.size == 250)
+        val launch = library.launch(rows[5].id)!!
         assertEquals(4, launch.index)
         assertEquals(250, launch.tracks.size)
         assertEquals("fav", launch.from?.key)
 
         val playlist = library.children(CarLibrary.PLAYLIST + 7)!!
         assertEquals(CarLibrary.MAX_ROWS, playlist.size)
-        assertEquals(listOf("Tout lire", "Aléatoire", "Titre t1"), playlist.take(3).map { it.title })
+        assertEquals(listOf("Tout lire", "Lecture aléatoire", "Titre t1"), playlist.take(3).map { it.title })
         val whole = library.launch(playlist[0].id)!!
         assertTrue(whole.whole && !whole.shuffle && whole.tracks.size == 250)
         assertEquals("p:7", whole.from?.key)
@@ -110,7 +115,7 @@ class CarLibraryTest {
         val odd = track("src:https://a.b/c::d/1")
         val source = Memory(favorites = listOf(track("a"), odd, track("b"), odd))
         val library = CarLibrary(source)
-        val rows = library.children(CarLibrary.FAVORITES)!!
+        val rows = library.children(CarLibrary.FAVORITES)!!.drop(1)
         assertEquals(3, library.launch(rows[3].id)!!.index)
         source.favorites = listOf(track("new"), track("a"), odd, track("b"))
         assertEquals(2, library.launch(rows[1].id)!!.index)
@@ -130,7 +135,7 @@ class CarLibraryTest {
         val library = CarLibrary(source)
         assertEquals(2, library.children(CarLibrary.PLAYLISTS)!!.size)
         source.online = false
-        assertEquals(listOf("Titre b"), library.children(CarLibrary.FAVORITES)!!.map { it.title })
+        assertEquals(listOf("Lecture aléatoire", "Titre b"), library.children(CarLibrary.FAVORITES)!!.map { it.title })
         assertEquals(listOf("Liste 1" to "1 titre"), library.children(CarLibrary.PLAYLISTS)!!.map { it.title to it.subtitle })
         assertEquals(listOf("mix", "smart:night", "track/recent/0/b"), library.children(CarLibrary.HOME)!!.map { it.id })
         assertEquals(listOf(b), library.launch("smart:night")!!.tracks)

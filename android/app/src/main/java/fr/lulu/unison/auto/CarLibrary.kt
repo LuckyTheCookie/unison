@@ -72,15 +72,15 @@ class CarLibrary(private val source: CarSource) {
         ROOT -> tabs()
         HOME -> home()
         PLAYLISTS -> playlists()
-        FAVORITES, OFFLINE -> tracks(id)
-        else -> if (id.startsWith(PLAYLIST)) tracks(id, actions = true) else null
+        FAVORITES, OFFLINE -> tracks(id, shuffle = true)
+        else -> if (id.startsWith(PLAYLIST)) tracks(id, all = true, shuffle = true) else null
     }
 
     /** La ligne [id] seule. */
     suspend fun item(id: String): CarRow? {
         if (id == ROOT) return CarRow(ROOT, tr(R.string.app_name), opens = true)
         tabs().firstOrNull { it.id == id }?.let { return it }
-        val parent = if (id.startsWith(TRACK)) TrackId.parse(id)?.list else null
+        val parent = if (id.startsWith(TRACK)) TrackId.parse(id)?.list else id.removePrefix(SHUFFLE).removePrefix(ALL).takeIf { it != id }
         return listOfNotNull(parent, PLAYLISTS, HOME).firstNotNullOfOrNull { p -> children(p)?.firstOrNull { it.id == id } }
     }
 
@@ -158,11 +158,11 @@ class CarLibrary(private val source: CarSource) {
         if (n == 0) null else CarRow(PLAYLIST + p.pid, p.name, trackCountLabel(n), p.cover.orEmpty(), opens = true)
     }
 
-    private suspend fun tracks(list: String, actions: Boolean = false, max: Int = MAX_ROWS, group: String = ""): List<CarRow>? {
+    private suspend fun tracks(list: String, all: Boolean = false, shuffle: Boolean = false, max: Int = MAX_ROWS, group: String = ""): List<CarRow>? {
         val tracks = load(list)?.tracks ?: return null
-        val top = if (!actions || tracks.isEmpty()) emptyList() else listOf(
-            CarRow(ALL + list, tr(R.string.play_all), icon = R.drawable.ic_play_fill),
-            CarRow(SHUFFLE + list, tr(R.string.car_shuffle), icon = R.drawable.ic_shuffle_line),
+        val top = if (tracks.isEmpty()) emptyList() else listOfNotNull(
+            if (all) CarRow(ALL + list, tr(R.string.play_all), icon = R.drawable.ic_play_fill) else null,
+            if (shuffle) CarRow(SHUFFLE + list, tr(R.string.car_shuffle), icon = R.drawable.ic_shuffle_line) else null,
         )
         return top + tracks.take(max - top.size).mapIndexed { i, t ->
             CarRow(TrackId(list, i, t.id).toString(), t.title, t.artist, t.cover, group = group)

@@ -21,7 +21,6 @@ import fr.lulu.unison.source.QualityLabel
 import fr.lulu.unison.source.QualityTier
 import fr.lulu.unison.source.SourceIds
 import fr.lulu.unison.source.StreamInfo
-import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -192,7 +191,7 @@ class PlaybackController(
     val exo: ExoPlayer by lazy { buildPlayer() }
 
     /** Ce que voient la notification, le casque et l'écran verrouillé : leurs boutons agissent sur la session. */
-    val sessionPlayer: Player by lazy { SessionPlayer(exo) }
+    val sessionPlayer: Player by lazy { SessionPlayer(exo, sessions.snapshot, invite, scope, ::mediaItem, sessions::send) }
 
     /** Pendant qu'on pilote un autre appareil, ce qu'il joue : le lecteur d'ici est vide. */
     private val remotePlayer: Player by lazy { RemoteControlPlayer(sessions.snapshot, scope, sessions::send) }
@@ -1022,58 +1021,6 @@ class PlaybackController(
             if (blind || (revivedUid != item.uid && ++failures < 3)) scope.launch { delay(1_200); sessions.local.trackFailed(item.uid) }
             else { failures = 0; sessions.send(Cmd.Pause) }
         }
-    }
-
-    /** Traduit les commandes média du système en demandes à la session, pour que tout le monde reste d'accord. */
-    private inner class SessionPlayer(player: Player) : ForwardingPlayer(player) {
-        /** L'invitation affichée sur l'écran de la voiture, à la place du titre en cours. */
-        private var card: MediaMetadata? = null
-        private val watchers = java.util.concurrent.CopyOnWriteArraySet<Player.Listener>()
-
-        init { scope.launch { invite.collect { card = it; val now = mediaMetadata; watchers.forEach { w -> w.onMediaMetadataChanged(now) } } } }
-
-        override fun getMediaMetadata(): MediaMetadata = card ?: super.getMediaMetadata()
-        override fun addListener(listener: Player.Listener) { watchers += listener; super.addListener(listener) }
-        override fun removeListener(listener: Player.Listener) { watchers -= listener; super.removeListener(listener) }
-
-        private val extra = intArrayOf(
-            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
-            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-        )
-
-        override fun getAvailableCommands(): Player.Commands =
-            super.getAvailableCommands().buildUpon().addAll(*extra).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).build()
-
-        override fun isCommandAvailable(command: Int): Boolean =
-            command in extra || (command != Player.COMMAND_CHANGE_MEDIA_ITEMS && super.isCommandAvailable(command))
-
-        // Ce qui joue se décide dans la session, jamais dans le lecteur : une liste demandée par la voiture passe par
-        // [ListLauncher], et la recopier ici mettrait le lecteur et la file en désaccord.
-        override fun setMediaItem(mediaItem: MediaItem) = Unit
-        override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) = Unit
-        override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) = Unit
-        override fun setMediaItems(mediaItems: List<MediaItem>) = Unit
-        override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) = Unit
-        override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) = Unit
-        /** Sans titre chargé, préparer le lecteur le ferait passer pour arrivé au bout de la file. */
-        override fun prepare() { if (mediaItemCount > 0) super.prepare() }
-
-        override fun hasNextMediaItem() = true
-        override fun hasPreviousMediaItem() = true
-
-        override fun play() { sessions.send(Cmd.Resume) }
-        override fun pause() { sessions.send(Cmd.Pause) }
-        override fun stop() { sessions.send(Cmd.Pause) }
-        override fun setPlayWhenReady(playWhenReady: Boolean) { sessions.send(if (playWhenReady) Cmd.Resume else Cmd.Pause) }
-        override fun seekTo(positionMs: Long) { sessions.send(Cmd.Seek(positionMs)) }
-        override fun seekTo(mediaItemIndex: Int, positionMs: Long) { sessions.send(Cmd.Seek(positionMs.coerceAtLeast(0))) }
-        override fun seekToDefaultPosition() { sessions.send(Cmd.Seek(0)) }
-        override fun seekBack() { sessions.send(Cmd.Seek((currentPosition - 10_000).coerceAtLeast(0))) }
-        override fun seekForward() { sessions.send(Cmd.Seek(currentPosition + 10_000)) }
-        override fun seekToNext() { sessions.send(Cmd.Skip) }
-        override fun seekToNextMediaItem() { sessions.send(Cmd.Skip) }
-        override fun seekToPrevious() { sessions.send(Cmd.Previous) }
-        override fun seekToPreviousMediaItem() { sessions.send(Cmd.Previous) }
     }
 
     private companion object {
