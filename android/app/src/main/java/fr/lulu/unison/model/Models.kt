@@ -60,7 +60,12 @@ data class PlayAnchor(
 enum class TransportKind { LOCAL, LAN, NEARBY }
 
 @Serializable
-enum class RepeatMode { OFF, ALL, ONE }
+enum class RepeatMode {
+    OFF, ALL, ONE;
+
+    /** Ce que donne un appui de plus sur le bouton « Répéter ». */
+    fun next(): RepeatMode = entries[(ordinal + 1) % entries.size]
+}
 
 /**
  * État complet du lecteur : `history` = titres déjà joués, `anchor.item` = titre en cours,

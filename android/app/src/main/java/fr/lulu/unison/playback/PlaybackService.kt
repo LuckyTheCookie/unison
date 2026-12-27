@@ -14,6 +14,7 @@ import fr.lulu.unison.UnisonApp
 import fr.lulu.unison.auto.CarCallback
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.tr
+import fr.lulu.unison.model.RepeatMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,28 +54,47 @@ class PlaybackService : MediaLibraryService() {
         showHeart()
     }
 
-    /** À côté des boutons de lecture : le cœur, plein quand le titre en cours est un favori, et « Inviter » en voiture. */
+    /** À côté des boutons de lecture : le cœur, plein quand le titre en cours est un favori. En voiture, aussi aléatoire, répéter et « Inviter ». */
     private fun showHeart() {
         val graph = (application as UnisonApp).graph
         scope.launch {
             combine(graph.sessions.snapshot, graph.library.favoriteIds, Texts.locale, graph.car.connected, graph.sessions.riding) { s, favorites, locale, car, riding ->
                 // Rien pendant un blind test : le cœur dirait si le titre mystère est un favori.
                 val track = s.anchor.item?.track?.id?.takeIf { s.blind == null }
-                Buttons(track, track in favorites, invite = car && !riding && track != null, locale)
+                Buttons(track, track in favorites, car = car && !riding, s.shuffle, s.repeat, locale)
             }.distinctUntilChanged().collect { b ->
-                session?.setMediaButtonPreferences(if (b.track == null) emptyList() else listOfNotNull(heart(b.favorite), if (b.invite) invite() else null))
+                session?.setMediaButtonPreferences(if (b.track == null) emptyList() else if (b.car) listOf(heart(b.favorite), shuffle(b.shuffle), repeat(b.repeat), invite()) else listOf(heart(b.favorite)))
             }
         }
     }
 
-    private data class Buttons(val track: String?, val favorite: Boolean, val invite: Boolean, val locale: Any)
+    private data class Buttons(val track: String?, val favorite: Boolean, val car: Boolean, val shuffle: Boolean, val repeat: RepeatMode, val locale: Any)
 
     /** Seulement avec Android Auto : montre le QR code sur l'écran de la voiture. */
     private fun invite() = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
         .setCustomIconResId(R.drawable.ic_user_add_line)
         .setDisplayName(tr(R.string.invite))
         .setSessionCommand(CarCallback.INVITE)
+        .setSlots(CommandButton.SLOT_OVERFLOW)
+        .build()
+
+    private fun shuffle(on: Boolean) = CommandButton.Builder(if (on) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+        .setDisplayName(tr(if (on) R.string.turn_off_shuffle else R.string.turn_on_shuffle))
+        .setSessionCommand(CarCallback.SHUFFLE)
         .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+        .build()
+
+    /** Le libellé dit l'état : l'icône seule distingue mal « la file » de « rien ». */
+    private fun repeat(mode: RepeatMode) = CommandButton.Builder(
+        when (mode) {
+            RepeatMode.OFF -> CommandButton.ICON_REPEAT_OFF
+            RepeatMode.ALL -> CommandButton.ICON_REPEAT_ALL
+            RepeatMode.ONE -> CommandButton.ICON_REPEAT_ONE
+        },
+    )
+        .setDisplayName(tr(when (mode) { RepeatMode.OFF -> R.string.repeat_off; RepeatMode.ALL -> R.string.repeat_queue; RepeatMode.ONE -> R.string.repeat_this_track }))
+        .setSessionCommand(CarCallback.REPEAT)
+        .setSlots(CommandButton.SLOT_OVERFLOW)
         .build()
 
     private fun heart(on: Boolean) = CommandButton.Builder(if (on) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
