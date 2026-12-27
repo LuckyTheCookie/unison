@@ -27,6 +27,8 @@
     <!-- microG RE, pour savoir s'il est installé (connexion du compte YouTube). -->
     <queries>
         <package android:name="app.revanced.android.gms" />
+        <!-- Mode voiture : la reconnaissance vocale du téléphone, s'il en a une. -->
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
     </queries>
 
     <application

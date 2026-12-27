@@ -137,6 +137,9 @@ fun TrackMenu(
             if (inPlayer && removeLabel != null && onRemove != null) {
                 SheetAction(R.drawable.ic_delete_line, removeLabel, tint = Ink.Danger) { onRemove(); onDismiss() }
             }
+            // Pas chez un passager : la musique, et les gros boutons, sont ceux du téléphone de la voiture.
+            val riding by vm.riding.collectAsStateWithLifecycle()
+            if (inPlayer && removeLabel == null && !riding) SheetAction(R.drawable.ic_car_fill, stringResource(R.string.car_mode)) { onDismiss(); vm.setCarMode(true) }
             if (inPlayer) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
             if (onSleepTimer != null) SheetAction(R.drawable.ic_time_line, stringResource(R.string.sleep_timer), detail = sleepLabel) { onDismiss(); onSleepTimer() }
             SheetAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() }

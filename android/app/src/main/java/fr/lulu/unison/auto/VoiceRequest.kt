@@ -120,6 +120,26 @@ class VoiceRequest(
     }
 
     companion object {
+        /**
+         * Ce qui est demandé dans une phrase dite au micro : « Mets Nora Velt sur Unison » donne « Nora Velt ». L'Assistant
+         * fait déjà ce tri ; la reconnaissance vocale du téléphone rend la phrase entière.
+         */
+        fun asked(said: String): String {
+            val words = said.trim().trimEnd('.', '!', '?').split(Regex("\\s+")).filter { it.isNotEmpty() }
+            fun plain(w: String) = LibrarySearch.normalize(w)
+            var from = 0
+            if (words.isNotEmpty() && plain(words[0]) in VERBS) {
+                from = 1
+                // « Mets-moi » s'écrit parfois en deux mots ; seul, « Moi… » commence un vrai titre.
+                if (words.size > 1 && plain(words[1]) == "moi") from = 2
+            } else if (words.size > 1 && plain(words[0]) == "listen" && plain(words[1]) == "to") from = 2
+            val end = if (words.size - from >= 2 && plain(words.last()) == "unison" && plain(words[words.size - 2]) in setOf("sur", "on", "in", "dans")) words.size - 2 else words.size
+            val rest = words.subList(from, end).joinToString(" ")
+            return if (plain(rest) in ANYTHING) "" else rest
+        }
+
+        private val VERBS = setOf("mets", "met", "mets moi", "mettre", "joue", "joue moi", "jouer", "lance", "lance moi", "lancer", "ecoute", "ecouter", "play")
+        private val ANYTHING = setOf("", "de la musique", "la musique", "musique", "some music", "music")
         private const val MAX_FOUND = 40
         /** Place laissée aux titres de la bibliothèque avant ceux du catalogue. */
         private const val MAX_MINE = 10

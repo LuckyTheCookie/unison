@@ -1394,4 +1394,14 @@
         <item quantity="one">%1$s track added</item>
         <item quantity="other">%1$s tracks added</item>
     </plurals>
+
+    <!-- Mode voiture -->
+    <string name="car_mode">Car mode</string>
+    <string name="car_shortcuts">Shortcuts</string>
+    <string name="back_to_player">Back to player</string>
+    <string name="car_start">Play</string>
+    <string name="car_ask">Ask out loud</string>
+    <string name="car_say_what">A track, an artist or a playlist</string>
+    <string name="car_get_in">Get in the car</string>
+    <string name="is_aboard">%1$s is aboard</string>
 </resources>

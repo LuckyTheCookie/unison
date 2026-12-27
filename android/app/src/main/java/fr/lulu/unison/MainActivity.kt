@@ -160,6 +160,7 @@ import fr.lulu.unison.ui.screens.SmartPlaylistScreen
 import fr.lulu.unison.ui.screens.SettingsPage
 import fr.lulu.unison.ui.screens.SettingsPageScreen
 import fr.lulu.unison.ui.screens.BlindTestScreen
+import fr.lulu.unison.ui.screens.CarModeScreen
 import fr.lulu.unison.ui.screens.JoinRequestDialog
 import fr.lulu.unison.ui.screens.TogetherScreen
 import fr.lulu.unison.net.nearbyPermissions
@@ -225,6 +226,12 @@ class MainActivity : ComponentActivity() {
         read(intent)
     }
 
+    override fun onDestroy() {
+        // App fermée pour de bon : on n'est plus en mode voiture, même si la musique continue.
+        if (isFinishing) (application as UnisonApp).graph.car.setCarMode(false)
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         vm.onResume()
@@ -272,6 +279,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     val current by vm.currentItem.collectAsStateWithLifecycle()
     val blind by vm.blind.collectAsStateWithLifecycle()
     val inCar by vm.inCar.collectAsStateWithLifecycle()
+    val carMode by vm.carMode.collectAsStateWithLifecycle()
     val joinRequests by vm.joinRequests.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val update by vm.updateState.collectAsStateWithLifecycle()
@@ -508,12 +516,18 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                     }
                 }
             }
+            if (carMode) {
+                CarModeScreen(vm, onShare = { kind -> withTransportPermissions(kind) { vm.share(kind) } })
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 48.dp)) {
+                    Toast(message, settings.reduceMotion, onDismiss = vm::dismissMessage)
+                }
+            }
             joinRequests.firstOrNull()?.let { r -> JoinRequestDialog(r, inCar) { accept, always -> vm.answerRequest(r.id, accept, always) } }
             // Une partie de blind test prend tout l'écran, pour tout le monde dans la session.
             // En voiture, on quitte seulement son écran : la partie des autres continue.
             if (!inCar) blind?.let { BlindTestScreen(it, vm) }
 
-            if (update.isActionable() && gate == OnboardingGate.Closed) {
+            if (!carMode && update.isActionable() && gate == OnboardingGate.Closed) {
                 UpdateCard(
                     update,
                     onDownload = vm.updates::download,

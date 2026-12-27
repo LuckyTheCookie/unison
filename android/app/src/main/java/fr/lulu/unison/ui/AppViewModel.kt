@@ -59,6 +59,7 @@ import fr.lulu.unison.library.SavedRow
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.lyrics.Lyrics
 import fr.lulu.unison.model.BlindConfig
+import fr.lulu.unison.auto.VoiceRequest
 import fr.lulu.unison.net.NearbyPerson
 import fr.lulu.unison.net.nearbyPeople
 import fr.lulu.unison.session.JoinRequest
@@ -1365,6 +1366,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val trustedGuests: StateFlow<Int> = graph.prefs.trustedGuests.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     fun forgetTrustedGuests() = viewModelScope.launch { graph.prefs.forgetTrustedGuests() }
+
+    // --- Mode voiture ---
+
+    val carMode: StateFlow<Boolean> = graph.car.carMode
+    fun setCarMode(on: Boolean) = graph.car.setCarMode(on)
+    suspend fun carShortcuts() = graph.carLibrary.shortcuts()
+
+    fun playShortcut(id: String) = viewModelScope.launch {
+        val what = graph.carLibrary.launch(id) ?: return@launch toast(tr(R.string.car_cant_play))
+        startingCollection?.cancel()
+        graph.launcher.launch(what, here = true)
+    }
+
+    /**
+     * Ce qu'a compris la reconnaissance vocale ; null si on a renoncé. Elle a pu arrêter la musique pour écouter : si
+     * rien ne part et que la musique jouait, elle reprend.
+     */
+    fun playSpoken(said: String?, wasPlaying: Boolean) = viewModelScope.launch {
+        val sorry = if (said == null) null else graph.playSaid(VoiceRequest.asked(said))
+        sorry?.let(::toast)
+        if (wasPlaying && (said == null || sorry != null) && !snapshot.value.anchor.playing) send(Cmd.Resume)
+    }
 
     fun keepQueue() = viewModelScope.launch {
         toast(if (sessions.keepQueue()) tr(R.string.queue_moved_to_this_device) else tr(R.string.transfer_unavailable))
