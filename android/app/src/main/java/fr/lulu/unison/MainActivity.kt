@@ -162,7 +162,7 @@ import fr.lulu.unison.ui.screens.SettingsPageScreen
 import fr.lulu.unison.ui.screens.BlindTestScreen
 import fr.lulu.unison.ui.screens.JoinRequestDialog
 import fr.lulu.unison.ui.screens.TogetherScreen
-import fr.lulu.unison.ui.screens.nearbyPermissions
+import fr.lulu.unison.net.nearbyPermissions
 import fr.lulu.unison.ui.screens.TrackMenu
 import fr.lulu.unison.ui.screens.UpdateCard
 import fr.lulu.unison.ui.screens.WrappedListScreen
@@ -492,6 +492,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                         onShare = { kind -> withTransportPermissions(kind) { vm.share(kind) } },
                         onScan = { scanning = true },
                         onClose = { togetherOpen = false },
+                        onAdd = { togetherOpen = false; playerOpen = false; navController.openTab(Tab.Search) },
                     )
                 }
             }
@@ -532,6 +533,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
 private fun MiniPlayer(vm: AppViewModel, track: Track, onOpen: () -> Unit) {
     val player by vm.player.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
+    val riding by vm.riding.collectAsStateWithLifecycle()
     val covers by vm.playerCovers.collectAsStateWithLifecycle()
     val position = rememberPositionState(vm, 250)
     val duration = rememberDuration(vm)
@@ -563,7 +565,8 @@ private fun MiniPlayer(vm: AppViewModel, track: Track, onOpen: () -> Unit) {
                     }
                 }
             }
-            PlayPauseButton(playing, buffering = player.buffering && playing, onClick = vm::togglePlay, modifier = Modifier.size(44.dp), iconSize = 26.dp)
+            // Passager d'une voiture : la pause est au téléphone de la voiture.
+            if (!riding) PlayPauseButton(playing, buffering = player.buffering && playing, onClick = vm::togglePlay, modifier = Modifier.size(44.dp), iconSize = 26.dp)
             IconBtn(R.drawable.ic_next_fill, tr(R.string.next_track_button), { vm.send(Cmd.Skip) }, iconSize = 24.dp)
         }
         if (duration > 0) {

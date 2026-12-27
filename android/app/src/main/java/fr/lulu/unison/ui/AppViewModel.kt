@@ -62,6 +62,7 @@ import fr.lulu.unison.model.BlindConfig
 import fr.lulu.unison.net.NearbyPerson
 import fr.lulu.unison.net.nearbyPeople
 import fr.lulu.unison.session.JoinRequest
+import fr.lulu.unison.session.passengerCmd
 import fr.lulu.unison.playback.Launch
 import fr.lulu.unison.playback.ListLauncher
 import fr.lulu.unison.model.BlindGame
@@ -421,7 +422,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun positionMs(): Long = graph.playback.positionMs()
     fun durationMs(): Long = graph.playback.durationMs()
-    fun send(cmd: Cmd) = sessions.send(cmd)
+    /** Passager d'une voiture : ajouter, passer et retirer ses titres, rien d'autre (voir passengerCmd). */
+    val riding: StateFlow<Boolean> = sessions.riding
+
+    fun send(cmd: Cmd) {
+        if (riding.value && passengerCmd(snapshot.value, cmd, myId) == null) toast(tr(R.string.only_the_cars_phone))
+        else sessions.send(cmd)
+    }
+
+    fun removeMember(id: String) = sessions.local.remove(id)
 
     val undoQueue = MutableStateFlow<(() -> Boolean)?>(null)
     fun removePending(cmd: Cmd) {
@@ -500,7 +509,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun playAll(tracks: List<Track>, shuffle: Boolean = false, from: PlayContext? = null) {
         if (tracks.isEmpty()) return
         startingCollection?.cancel()
-        graph.launcher.launch(Launch(tracks, 0, from, whole = true, shuffle = shuffle))
+        val how = graph.launcher.launch(Launch(tracks, 0, from, whole = true, shuffle = shuffle))
+        if (how == ListLauncher.Outcome.QUEUED) toast(trn(R.plurals.n_tracks_added_to_queue, tracks.size))
     }
 
     fun toggleShuffle() {
@@ -509,7 +519,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toast(if (on) tr(R.string.shuffle_on) else tr(R.string.shuffle_off))
     }
 
-    fun playNext(track: Track) { send(Cmd.AddTrack(track, playNext = true)); toast(tr(R.string.will_play_next)) }
+    fun playNext(track: Track) { if (riding.value) return addToQueue(track); send(Cmd.AddTrack(track, playNext = true)); toast(tr(R.string.will_play_next)) }
     fun addToQueue(track: Track) { send(Cmd.AddTrack(track)); toast(tr(R.string.added_to_queue)) }
     fun addAllToQueue(tracks: List<Track>) {
         if (tracks.isEmpty()) return
@@ -517,6 +527,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun playAllNext(tracks: List<Track>) {
+        if (riding.value) return addAllToQueue(tracks)
         if (tracks.isEmpty()) return
         send(Cmd.AddTracks(tracks, playNext = true))
         toast(if (tracks.size == 1) tr(R.string.will_play_next) else trn(R.plurals.n_tracks_will_play_next, tracks.size))

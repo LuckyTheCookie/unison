@@ -78,6 +78,7 @@ class HostSession(
     private val _joinInfo = MutableStateFlow<JoinInfo?>(null)
     private var transport: HostTransport? = null
     private var accepting: Job? = null
+    private val removed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Les personnes à proximité qui demandent à entrer. */
     val requests = JoinRequests(trusted)
 
@@ -161,6 +162,8 @@ class HostSession(
         inCar = on
         transport?.announceCar(on)
         if (on && state.value.blind != null) send(Cmd.BlindEnd)
+        // Les invités l'apprennent tout de suite, même si la voiture se branche après leur arrivée.
+        if (transport != null) mutate { if (it.car == on) it else it.copy(car = on, version = it.version + 1) }
     }
 
     private fun command(cmd: Cmd, by: String) {
@@ -218,9 +221,17 @@ class HostSession(
     suspend fun share(transport: HostTransport, info: JoinInfo) {
         unshare()
         this.transport = transport
-        mutate { it.copy(sessionId = info.sessionId, hostName = info.hostName, transport = info.transport, version = it.version + 1) }
+        mutate { it.copy(sessionId = info.sessionId, hostName = info.hostName, transport = info.transport, car = inCar, version = it.version + 1) }
         _joinInfo.value = info
+        removed.clear()
         accepting = scope.launch { for (conn in transport.connections) launch { handle(conn, info) } }
+    }
+
+    /** Fait sortir [id]. Le QR code lui rouvre la porte ; à proximité, il faudra redemander, même à un téléphone de confiance. */
+    fun remove(id: String) {
+        val peer = peers[id] ?: return
+        removed += id
+        scope.launch { runCatching { peer.send(Msg.Rejected(WireText.REMOVED)) }; runCatching { peer.close() } }
     }
 
     suspend fun unshare() {
@@ -284,7 +295,7 @@ class HostSession(
     /** Demande l'accord de l'hôte ; faux aussi si la personne renonce ou s'éloigne en attendant. */
     private suspend fun admitted(conn: Connection, hello: Msg.Hello): Boolean = coroutineScope {
         val name = hello.name.trim().take(24).ifBlank { tr(R.string.guest) }
-        val answer = async { requests.admit(JoinRequest(hello.deviceId, name, hello.color), hello.key) }
+        val answer = async { requests.admit(JoinRequest(hello.deviceId, name, hello.color), if (hello.deviceId in removed) "" else hello.key) }
         val gone = launch {
             // Rien n'est attendu de l'autre côté avant la réponse, sauf un départ.
             while (true) if (conn.incoming.receiveCatching().getOrNull().let { it == null || it == Msg.Bye }) break
@@ -299,7 +310,7 @@ class HostSession(
     }
 
     private fun SessionSnapshot.solo(me: Member) =
-        copy(sessionId = "", hostName = me.name, transport = TransportKind.LOCAL, members = listOf(me.copy(isHost = true)))
+        copy(sessionId = "", hostName = me.name, transport = TransportKind.LOCAL, car = false, members = listOf(me.copy(isHost = true)))
 
     private companion object {
         const val OVERDUE_WITH_PLAYER_MS = 4_000L

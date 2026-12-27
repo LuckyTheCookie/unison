@@ -1,6 +1,5 @@
 package fr.lulu.unison.ui.screens
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -58,6 +57,7 @@ import fr.lulu.unison.R
 import fr.lulu.unison.data.AvatarColors
 import fr.lulu.unison.i18n.trn
 import fr.lulu.unison.net.NearbyPerson
+import fr.lulu.unison.net.nearbyPermissions
 import fr.lulu.unison.session.JoinRequest
 import fr.lulu.unison.ui.AppViewModel
 import fr.lulu.unison.ui.NearbyUi
@@ -69,14 +69,6 @@ import fr.lulu.unison.ui.components.pressable
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
-
-/** Ce que Nearby demande pour chercher autour de soi ou se connecter sans Wi-Fi. */
-val nearbyPermissions = arrayOf(
-    Manifest.permission.BLUETOOTH_SCAN,
-    Manifest.permission.BLUETOOTH_ADVERTISE,
-    Manifest.permission.BLUETOOTH_CONNECT,
-    Manifest.permission.NEARBY_WIFI_DEVICES,
-)
 
 private fun Context.nearbyAllowed() =
     nearbyPermissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }

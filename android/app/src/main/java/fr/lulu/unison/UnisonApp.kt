@@ -23,6 +23,7 @@ import fr.lulu.unison.importer.DeezerLists
 import fr.lulu.unison.importer.Importer
 import fr.lulu.unison.auto.CarLibrary
 import fr.lulu.unison.auto.CarSource
+import fr.lulu.unison.auto.CarInvite
 import fr.lulu.unison.auto.CarState
 import fr.lulu.unison.auto.VoiceAnswer
 import fr.lulu.unison.auto.VoiceRequest
@@ -245,7 +246,8 @@ class AppGraph(private val app: Application) {
     private val mediaDb = StandaloneDatabaseProvider(app)
     val connectivity = Connectivity(app)
     val downloads = Downloads(app, mediaHttp, resolver, library, lyrics, prefs, mediaDb, scope)
-    val playback = PlaybackController(app, sessions, resolver, prefs, mediaHttp, mediaDb, downloads, connectivity, localMusic, streamGuard)
+    val carInvite = CarInvite(app, sessions, scope)
+    val playback = PlaybackController(app, sessions, resolver, prefs, mediaHttp, mediaDb, downloads, connectivity, localMusic, streamGuard, carInvite.card)
     /** Lance une liste, avec la même règle depuis l'app, les widgets et la voiture. */
     val launcher = ListLauncher(sessions, nowPlaying, scope) { remote.release(); sessions.stopControl() }
     val car = CarState(app, scope)

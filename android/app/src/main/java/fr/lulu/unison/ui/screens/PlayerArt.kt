@@ -104,6 +104,8 @@ internal fun PlayerArt(
     latest: () -> ArtSlides?,
     playing: Boolean,
     previousRestarts: () -> Boolean,
+    /** Faux chez un passager : ni retour ni saut dans le titre, seulement « suivant ». */
+    canGoBack: Boolean,
     full: ArtPlace,
     card: ArtPlace,
     shrink: State<Float>,
@@ -139,6 +141,7 @@ internal fun PlayerArt(
     val restarts by rememberUpdatedState(previousRestarts)
     val next by rememberUpdatedState(onNext)
     val back by rememberUpdatedState(onPrevious)
+    val backs by rememberUpdatedState(canGoBack)
     val seekBy by rememberUpdatedState(onSeekBy)
     val menu by rememberUpdatedState(onMenu)
 
@@ -178,7 +181,7 @@ internal fun PlayerArt(
             val to = Swipe.direction(dragged, velocity, width)
             val slide = row.at(at + to)
             when {
-                to == 0 || (to > 0 && slide == null) -> glideTo(0f, velocity)
+                to == 0 || (to > 0 && slide == null) || (to < 0 && !backs) -> glideTo(0f, velocity)
                 // « Précédent » qui relance le titre : même pochette, on la remet simplement en place.
                 to < 0 && (at == 0 && restarts() || slide == null) -> {
                     restart = true
@@ -217,11 +220,11 @@ internal fun PlayerArt(
                 Modifier.fillMaxWidth().height(with(density) { place.art.bottom.toDp() })
                     .semantics {
                         contentDescription = tr(R.string.cover)
-                        customActions = listOf(
+                        customActions = listOfNotNull(
                             CustomAccessibilityAction(tr(R.string.next_track)) { next(); true },
-                            CustomAccessibilityAction(tr(R.string.previous_track)) { back(); true },
-                            CustomAccessibilityAction(tr(R.string.skip_forward_10_seconds)) { seekBy(JUMP_MS); true },
-                            CustomAccessibilityAction(tr(R.string.skip_back_10_seconds)) { seekBy(-JUMP_MS); true },
+                            CustomAccessibilityAction(tr(R.string.previous_track)) { back(); true }.takeIf { canGoBack },
+                            CustomAccessibilityAction(tr(R.string.skip_forward_10_seconds)) { seekBy(JUMP_MS); true }.takeIf { canGoBack },
+                            CustomAccessibilityAction(tr(R.string.skip_back_10_seconds)) { seekBy(-JUMP_MS); true }.takeIf { canGoBack },
                             CustomAccessibilityAction(tr(R.string.open_queue)) { onQueue(); true },
                             CustomAccessibilityAction(tr(R.string.more_options)) { menu(); true },
                         )
@@ -229,6 +232,7 @@ internal fun PlayerArt(
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onDoubleTap = { o ->
+                                if (!backs) return@detectTapGestures
                                 val sign = if (o.x < size.width / 2) -1 else 1
                                 seekBy(sign * JUMP_MS)
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -263,10 +267,10 @@ internal fun PlayerArt(
                             if (startAt == 0L) startAt = change.previousUptimeMillis
                             // Sans titre suivant, la pochette résiste et revient.
                             val canNext = now().let { it.at(it.shift(target) + 1) } != null
-                            val step = dx * if (dragged + dx < 0 && !canNext) 0.3f else 1f
+                            val step = dx * if (dragged + dx < 0 && !canNext || dragged + dx > 0 && !backs) 0.3f else 1f
                             dragged += step
                             offset += step
-                            val over = Swipe.direction(dragged, 0f, width).let { it < 0 || it > 0 && canNext }
+                            val over = Swipe.direction(dragged, 0f, width).let { it < 0 && backs || it > 0 && canNext }
                             if (over && !crossed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                             crossed = over
                         }

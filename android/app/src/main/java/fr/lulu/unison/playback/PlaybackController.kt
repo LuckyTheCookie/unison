@@ -114,6 +114,8 @@ class PlaybackController(
     private val connectivity: Connectivity,
     private val localMusic: LocalMusic,
     private val guard: StreamGuard,
+    /** L'invitation à montrer à la place du titre en cours (voir CarInvite). */
+    private val invite: StateFlow<MediaMetadata?>,
 ) {
     data class State(
         val loadedUid: String? = null,
@@ -1024,6 +1026,16 @@ class PlaybackController(
 
     /** Traduit les commandes média du système en demandes à la session, pour que tout le monde reste d'accord. */
     private inner class SessionPlayer(player: Player) : ForwardingPlayer(player) {
+        /** L'invitation affichée sur l'écran de la voiture, à la place du titre en cours. */
+        private var card: MediaMetadata? = null
+        private val watchers = java.util.concurrent.CopyOnWriteArraySet<Player.Listener>()
+
+        init { scope.launch { invite.collect { card = it; val now = mediaMetadata; watchers.forEach { w -> w.onMediaMetadataChanged(now) } } } }
+
+        override fun getMediaMetadata(): MediaMetadata = card ?: super.getMediaMetadata()
+        override fun addListener(listener: Player.Listener) { watchers += listener; super.addListener(listener) }
+        override fun removeListener(listener: Player.Listener) { watchers -= listener; super.removeListener(listener) }
+
         private val extra = intArrayOf(
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,

@@ -1364,4 +1364,34 @@
         <item quantity="one">%1$s phone comes in directly</item>
         <item quantity="other">%1$s phones come in directly</item>
     </plurals>
+
+    <!-- Dans la voiture de quelqu’un -->
+    <string name="youre_in_someones_car">You’re in %1$s’s car</string>
+    <string name="riding_with">With %1$s</string>
+    <string name="add_a_track">Add a track</string>
+    <string name="add_my_first_favorites">Add my first %1$s favorites</string>
+    <string name="skip_to_next">Skip to next</string>
+    <string name="with_headphones_for_example">With headphones, for example</string>
+    <string name="leave_the_car">Leave the car</string>
+    <string name="leave_someones_car">Leave %1$s’s car?</string>
+    <string name="leave_the_car_detail">Your tracks stay in the queue. You get your music and your phone’s sound back.</string>
+    <string name="only_the_cars_phone">Only the car’s phone can do that</string>
+    <string name="added_by_you">Added by you</string>
+    <string name="added_by">Added by %1$s</string>
+    <string name="wire_removed">You’re no longer in this session</string>
+    <string name="remove_person">Remove %1$s</string>
+    <string name="remove_person_question">Remove %1$s?</string>
+    <string name="remove_person_detail">Their tracks stay in the queue. They can come back with the QR code.</string>
+    <string name="car_invite_title">Scan with Unison</string>
+    <string name="car_invite_detail">Join %1$s’s car</string>
+    <string name="car_invite_needs_phone">While parked, open “Listen together” on your phone and turn on “See who’s nearby”</string>
+    <string name="car_invite_not_yours">This queue belongs to someone else</string>
+    <plurals name="n_passengers">
+        <item quantity="one">%1$s passenger</item>
+        <item quantity="other">%1$s passengers</item>
+    </plurals>
+    <plurals name="n_tracks_added">
+        <item quantity="one">%1$s track added</item>
+        <item quantity="other">%1$s tracks added</item>
+    </plurals>
 </resources>

@@ -36,7 +36,7 @@ class ListLauncher(
         }
         val s = sessions.snapshot.value
         if (s.blind != null) return Outcome.REFUSED
-        val cmd = command(s, what) ?: return Outcome.REFUSED
+        val cmd = command(s, what, sessions.riding.value) ?: return Outcome.REFUSED
         if (cmd is Cmd.PlayTracks) {
             val chosen = what.tracks.getOrNull(what.index)?.id?.takeIf { !what.whole }
             scope.launch { nowPlaying.set(what.from, what.tracks.map { it.id }, chosen) }
@@ -50,8 +50,10 @@ class ListLauncher(
          * Seul, un titre touché part tout de suite, avec la suite de sa liste. À plusieurs, il s'ajoute à la file commune
          * plutôt que de couper ce que tout le monde écoute ; une liste entière la remplace, c'est une action explicite.
          */
-        fun command(s: SessionSnapshot, what: Launch): Cmd? {
+        fun command(s: SessionSnapshot, what: Launch, passenger: Boolean = false): Cmd? {
             if (what.tracks.isEmpty()) return null
+            // Dans la voiture de quelqu'un, rien ne remplace la file : même une liste entière s'y ajoute.
+            if (passenger) return if (what.whole) Cmd.AddTracks(if (what.shuffle) what.tracks.shuffled() else what.tracks) else what.tracks.getOrNull(what.index)?.let { Cmd.AddTrack(it) }
             if (what.whole) return Cmd.PlayTracks(what.tracks, 0, shuffle = what.shuffle)
             val track = what.tracks.getOrNull(what.index) ?: return null
             return if (s.shared && s.anchor.item != null) Cmd.AddTrack(track) else Cmd.PlayTracks(what.tracks, what.index)
