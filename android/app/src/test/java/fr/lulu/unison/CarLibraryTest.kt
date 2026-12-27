@@ -1,9 +1,9 @@
 package fr.lulu.unison
 
-import fr.lulu.unison.auto.CarCallback.Companion.page
 import fr.lulu.unison.auto.CarLibrary
 import fr.lulu.unison.auto.CarSource
 import fr.lulu.unison.auto.CoverProvider
+import fr.lulu.unison.auto.page
 import fr.lulu.unison.library.PlaylistSummary
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.model.Member
@@ -39,6 +39,7 @@ class CarLibraryTest {
         override suspend fun recent() = recent
         override suspend fun downloads() = downloaded
         override suspend fun smart() = smart
+        override suspend fun entries() = emptyList<fr.lulu.unison.library.LibraryEntry>()
         override fun playable(track: Track) = online || downloaded.any { it.id == track.id }
     }
 

@@ -1323,4 +1323,10 @@
     <string name="car_for_you">Pour toi</string>
     <string name="car_shuffle">Aléatoire</string>
     <string name="no_blind_test_in_the_car">Pas de blind test en voiture</string>
+    <string name="car_offline_not_downloaded">Pas de réseau, et ce n’est pas téléchargé.</string>
+    <string name="car_no_network">Pas de réseau. Réessaie dans un instant.</string>
+    <string name="car_nothing_found">Rien trouvé pour « %1$s »</string>
+    <string name="car_nothing_yet">Rien à lire pour l’instant. Ajoute quelques favoris.</string>
+    <string name="car_nothing_downloaded">Pas de réseau, et rien n’est téléchargé.</string>
+    <string name="car_cant_play">Impossible de lire ça pour l’instant.</string>
 </resources>

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -11,12 +12,15 @@ import fr.lulu.unison.MainActivity
 import fr.lulu.unison.R
 import fr.lulu.unison.UnisonApp
 import fr.lulu.unison.auto.CarCallback
+import fr.lulu.unison.i18n.Texts
+import fr.lulu.unison.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.launch
@@ -46,7 +50,28 @@ class PlaybackService : MediaLibraryService() {
         // Pilote-t-on un autre appareil ? La notification montre alors ce qu'il joue, écran verrouillé compris.
         scope.launch { graph.playback.systemPlayer.collect { session?.player = it } }
         refreshCarLists()
+        showHeart()
     }
+
+    /** Le cœur à côté des boutons de lecture, plein quand le titre en cours est un favori. */
+    private fun showHeart() {
+        val graph = (application as UnisonApp).graph
+        scope.launch {
+            combine(graph.sessions.snapshot, graph.library.favoriteIds, Texts.locale) { s, favorites, locale ->
+                // Rien pendant un blind test : le cœur dirait si le titre mystère est un favori.
+                val track = s.anchor.item?.track?.id?.takeIf { s.blind == null }
+                Triple(track, track in favorites, locale)
+            }.distinctUntilChanged().collect { (track, favorite, _) ->
+                session?.setMediaButtonPreferences(if (track == null) emptyList() else listOf(heart(favorite)))
+            }
+        }
+    }
+
+    private fun heart(on: Boolean) = CommandButton.Builder(if (on) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+        .setDisplayName(tr(if (on) R.string.remove_from_favorites else R.string.add_to_favorites))
+        .setSessionCommand(CarCallback.FAVORITE)
+        .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+        .build()
 
     /** Un favori, une playlist ou un téléchargement de plus, le réseau perdu ou retrouvé : la voiture relit ses listes. */
     @kotlin.OptIn(FlowPreview::class)

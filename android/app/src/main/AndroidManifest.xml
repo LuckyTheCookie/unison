@@ -151,6 +151,15 @@
             android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
 
+        <!-- « Lecture » demandée app fermée : casque, voiture, vignette du système. -->
+        <receiver
+            android:name=".playback.ResumeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

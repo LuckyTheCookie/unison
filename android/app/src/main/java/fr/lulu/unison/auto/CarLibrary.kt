@@ -3,6 +3,7 @@ package fr.lulu.unison.auto
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.i18n.trackCountLabel
+import fr.lulu.unison.library.LibraryEntry
 import fr.lulu.unison.library.PlayContext
 import fr.lulu.unison.library.PlaylistSummary
 import fr.lulu.unison.library.SmartPlaylist
@@ -19,6 +20,8 @@ interface CarSource {
     suspend fun smart(): Map<SmartPlaylist, List<Track>>
     /** Le titre peut se lire maintenant : réseau présent, titre téléchargé ou fichier du téléphone. */
     fun playable(track: Track): Boolean
+    /** Tout ce que contient la bibliothèque, pour y chercher. */
+    suspend fun entries(): List<LibraryEntry>
 }
 
 /** Une ligne ou une carte de l'écran de la voiture. */
@@ -40,6 +43,13 @@ data class CarRow(
  * liste : la voiture ne renvoie que lui.
  */
 class CarLibrary(private val source: CarSource) {
+    /** Résultats de la dernière recherche faite depuis la voiture. */
+    @Volatile
+    private var found: List<Track> = emptyList()
+
+    fun showResults(tracks: List<Track>) { found = tracks }
+
+    suspend fun results(): List<CarRow> = tracks(SEARCH).orEmpty()
 
     /** Les onglets : Android Auto n'en montre que quatre. */
     fun tabs(): List<CarRow> = listOf(
@@ -76,7 +86,12 @@ class CarLibrary(private val source: CarSource) {
             val list = load(t.list) ?: return null
             // La liste a pu changer depuis l'affichage : la place ne sert qu'à départager un titre présent deux fois.
             val i = if (list.tracks.getOrNull(t.index)?.id == t.track) t.index else list.tracks.indexOfFirst { it.id == t.track }
-            return if (i < 0) null else Launch(list.tracks, i, list.from)
+            return when {
+                i < 0 -> null
+                // Les autres résultats d'une recherche ne sont pas une suite : la radio automatique s'en charge.
+                t.list == SEARCH -> Launch(listOf(list.tracks[i]))
+                else -> Launch(list.tracks, i, list.from)
+            }
         }
         val shuffle = id.startsWith(SHUFFLE)
         val list = load(id.removePrefix(SHUFFLE).removePrefix(ALL)) ?: return null
@@ -89,6 +104,7 @@ class CarLibrary(private val source: CarSource) {
         list == FAVORITES -> Loaded(source.favorites(), PlayContext.Favorites)
         list == OFFLINE -> Loaded(source.downloads(), PlayContext.Downloads)
         list == RECENT -> Loaded(source.recent(), null)
+        list == SEARCH -> Loaded(found, null)
         list.startsWith(SMART) -> SmartPlaylist.of(list.removePrefix(SMART))?.let { kind ->
             source.smart()[kind]?.let { Loaded(it, PlayContext.smart(kind, it.firstOrNull()?.cover)) }
         }
@@ -142,6 +158,7 @@ class CarLibrary(private val source: CarSource) {
         const val PLAYLISTS = "playlists"
         const val OFFLINE = "offline"
         const val RECENT = "recent"
+        const val SEARCH = "search"
         const val SMART = "smart:"
         const val PLAYLIST = "playlist:"
         const val ALL = "all:"
@@ -151,4 +168,11 @@ class CarLibrary(private val source: CarSource) {
         const val MAX_ROWS = 100
         const val MAX_RECENT = 12
     }
+}
+
+/** Une page de la liste ; Android Auto demande tout d'un coup, avec une taille énorme. */
+internal fun <T> List<T>.page(page: Int, size: Int): List<T> {
+    if (size <= 0 || page < 0) return this
+    val from = page.toLong() * size
+    return if (from >= this.size) emptyList() else subList(from.toInt(), minOf(from + size, this.size.toLong()).toInt())
 }
