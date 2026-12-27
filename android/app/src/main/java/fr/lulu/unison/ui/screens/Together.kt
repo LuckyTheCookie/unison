@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -121,6 +122,7 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
     val listenHere by vm.listenHere.collectAsStateWithLifecycle()
     val driftMs by vm.driftMs.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val inCar by vm.inCar.collectAsStateWithLifecycle()
     var pickingBlind by remember { mutableStateOf(false) }
     var blindTracks by remember { mutableStateOf<List<fr.lulu.unison.model.Track>?>(null) }
 
@@ -247,7 +249,8 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                         Spacer(Modifier.height(14.dp))
                         ChoiceCard(
                             R.drawable.ic_sparkles_fill, stringResource(R.string.start_a_blind_test),
-                            stringResource(R.string.choose_a_playlist_everyone_answers_from),
+                            stringResource(if (inCar) R.string.no_blind_test_in_the_car else R.string.choose_a_playlist_everyone_answers_from),
+                            enabled = !inCar,
                         ) { pickingBlind = true }
                     }
 
@@ -269,9 +272,9 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
 }
 
 @Composable
-private fun ChoiceCard(icon: Int, title: String, detail: String, onClick: () -> Unit) {
+private fun ChoiceCard(icon: Int, title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Fill).pressable(scale = 0.985f, onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).clip(Radius.Panel).background(Ink.Fill).pressable(enabled, scale = 0.985f, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).clip(Radius.Item).background(Ink.FillHover), contentAlignment = Alignment.Center) { Glyph(icon, size = 22.dp) }

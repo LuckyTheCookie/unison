@@ -153,6 +153,9 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
 
+    // Savoir si Android Auto est branché (CarConnection).
+    implementation(libs.androidx.car.app)
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

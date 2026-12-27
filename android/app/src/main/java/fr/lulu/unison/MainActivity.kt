@@ -276,6 +276,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     val navController = rememberNavController()
     val current by vm.currentItem.collectAsStateWithLifecycle()
     val blind by vm.blind.collectAsStateWithLifecycle()
+    val inCar by vm.inCar.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val update by vm.updateState.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -511,7 +512,8 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                 }
             }
             // Une partie de blind test prend tout l'écran, pour tout le monde dans la session.
-            blind?.let { BlindTestScreen(it, vm) }
+            // En voiture, on quitte seulement son écran : la partie des autres continue.
+            if (!inCar) blind?.let { BlindTestScreen(it, vm) }
 
             if (update.isActionable() && gate == OnboardingGate.Closed) {
                 UpdateCard(

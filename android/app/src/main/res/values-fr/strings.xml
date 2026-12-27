@@ -1317,4 +1317,10 @@
     <string name="survival_info">Trois vies. Une erreur ou un délai dépassé coûte une vie. Les manches raccourcissent.</string>
     <string name="which_album">Quel album ?</string>
     <string name="spectator_out">Éliminé · spectateur</string>
+
+    <!-- auto/ : Android Auto et mode voiture -->
+    <string name="car_tab_offline">Hors ligne</string>
+    <string name="car_for_you">Pour toi</string>
+    <string name="car_shuffle">Aléatoire</string>
+    <string name="no_blind_test_in_the_car">Pas de blind test en voiture</string>
 </resources>

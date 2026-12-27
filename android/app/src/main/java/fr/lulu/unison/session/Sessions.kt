@@ -145,7 +145,17 @@ class HostSession(
 
     override fun send(cmd: Cmd) = command(cmd, me.id)
 
+    @Volatile
+    private var inCar = false
+
+    /** En voiture, pas de blind test : la partie en cours s'arrête, et aucune ne démarre, d'où que vienne la demande. */
+    fun setInCar(on: Boolean) {
+        inCar = on
+        if (on && state.value.blind != null) send(Cmd.BlindEnd)
+    }
+
     private fun command(cmd: Cmd, by: String) {
+        if (cmd is Cmd.BlindStart && inCar) return
         // Le son a pu s'arrêter avant l'ancre (appel, erreur) : la pause garde l'endroit entendu.
         if (cmd == Cmd.Pause) playerPosition()?.let { (uid, pos) -> reanchor(uid, pos) }
         mutate { if (cmd == Cmd.Skip && holdSkip(it)) it else logic.apply(it, cmd, by) }

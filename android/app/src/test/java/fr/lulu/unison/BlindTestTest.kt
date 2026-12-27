@@ -285,4 +285,19 @@ class BlindTestTest {
         assertTrue(bars.size in 20..40)
         assertTrue(bars.all { it in 0.4f..0.6f })
     }
+
+    @Test fun noGameInTheCar() {
+        val session = fr.lulu.unison.session.HostSession(host)
+        session.send(Cmd.BlindStart(tracks, config))
+        assertNotNull(session.snapshot.value.blind)
+        // La voiture se branche : la partie s'arrête, et aucune autre ne démarre.
+        session.setInCar(true)
+        assertNull(session.snapshot.value.blind)
+        session.send(Cmd.BlindStart(tracks, config))
+        assertNull(session.snapshot.value.blind)
+        session.setInCar(false)
+        session.send(Cmd.BlindStart(tracks, config))
+        assertNotNull(session.snapshot.value.blind)
+        kotlinx.coroutines.runBlocking { session.close() }
+    }
 }
