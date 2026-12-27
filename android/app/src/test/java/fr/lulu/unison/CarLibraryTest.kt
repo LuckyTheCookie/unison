@@ -39,6 +39,10 @@ class CarLibraryTest {
         override suspend fun recent() = recent
         override suspend fun downloads() = downloaded
         override suspend fun smart() = smart
+        var mixed: List<Track> = emptyList()
+        var homeMixes: List<fr.lulu.unison.library.HomeMix> = emptyList()
+        override suspend fun mix() = mixed
+        override suspend fun homeMixes() = homeMixes
         override suspend fun entries() = emptyList<fr.lulu.unison.library.LibraryEntry>()
         override fun playable(track: Track) = online || downloaded.any { it.id == track.id }
     }
@@ -71,15 +75,34 @@ class CarLibraryTest {
 
     @Test fun sixShortcutsThatAllPlay() = runBlocking {
         val lists = (1L..8L).associateWith { listOf(track("p$it")) }
-        val library = CarLibrary(Memory(listOf(track("f")), lists, downloaded = listOf(track("d")), smart = mapOf(SmartPlaylist.entries[0] to listOf(track("s")))))
+        val library = CarLibrary(Memory(listOf(track("f")), lists, downloaded = listOf(track("d")), smart = mapOf(SmartPlaylist.entries[0] to listOf(track("s")))).apply { mixed = listOf(track("m")) })
         val rows = library.shortcuts()
-        assertEquals(listOf("Favoris", "Liste 1", "Liste 2", "Liste 3", "Liste 4", "Hors ligne"), rows.map { it.title })
+        assertEquals(listOf("Ton mix", "Favoris", "Liste 1", "Liste 2", "Liste 3", "Hors ligne"), rows.map { it.title })
         assertTrue(rows.all { library.launch(it.id)?.whole == true })
         // Peu de playlists : les sélections toutes faites complètent.
         val few = CarLibrary(Memory(listOf(track("f")), smart = mapOf(SmartPlaylist.entries[0] to listOf(track("s")))))
-        assertEquals(2, few.shortcuts().size)
-        assertEquals("s", few.launch(few.shortcuts()[1].id)!!.tracks.single().id)
+        assertEquals(3, few.shortcuts().size)
+        assertEquals("s", few.launch(few.shortcuts()[2].id)!!.tracks.single().id)
         assertTrue(CarLibrary(Memory()).shortcuts().isEmpty())
+    }
+
+    /** Les mixes de l'accueil se lancent depuis la voiture, sans ouvrir l'app. */
+    @Test fun mixesComeFirstOnTheHomeTab() = runBlocking {
+        val source = Memory(favorites = listOf(track("f")), downloaded = listOf(track("d"))).apply {
+            mixed = listOf(track("m1"), track("m2"))
+            homeMixes = listOf(fr.lulu.unison.library.HomeMix("near:x", "Proche de X", "X, Y", listOf(track("n"), track("d"))), fr.lulu.unison.library.HomeMix("near:z", "Proche de Z", "Z", listOf(track("z"))))
+        }
+        val library = CarLibrary(source)
+        val rows = library.children(CarLibrary.HOME)!!
+        assertEquals(listOf("Ton mix", "Proche de X", "Proche de Z"), rows.take(3).map { it.title })
+        val mix = library.launch(rows[0].id)!!
+        assertTrue(mix.whole && mix.tracks.size == 2)
+        assertEquals("Proche de X", library.launch(rows[1].id)!!.from?.title)
+        assertEquals(rows[1], library.item(rows[1].id))
+        // Sans réseau, il ne reste que ce qui peut se lire.
+        source.online = false
+        assertEquals(listOf("Proche de X"), library.children(CarLibrary.HOME)!!.map { it.title })
+        assertEquals(listOf("d"), library.launch(rows[1].id)!!.tracks.map { it.id })
     }
 
     @Test fun aRowStaysRightWhenTheListChanges() = runBlocking {
@@ -109,7 +132,7 @@ class CarLibraryTest {
         source.online = false
         assertEquals(listOf("Titre b"), library.children(CarLibrary.FAVORITES)!!.map { it.title })
         assertEquals(listOf("Liste 1" to "1 titre"), library.children(CarLibrary.PLAYLISTS)!!.map { it.title to it.subtitle })
-        assertEquals(listOf("smart:night", "track/recent/0/b"), library.children(CarLibrary.HOME)!!.map { it.id })
+        assertEquals(listOf("mix", "smart:night", "track/recent/0/b"), library.children(CarLibrary.HOME)!!.map { it.id })
         assertEquals(listOf(b), library.launch("smart:night")!!.tracks)
         assertNull(library.launch("smart:month"))
     }

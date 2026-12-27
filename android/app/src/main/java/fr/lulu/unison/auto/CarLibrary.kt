@@ -3,6 +3,7 @@ package fr.lulu.unison.auto
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.i18n.trackCountLabel
+import fr.lulu.unison.library.HomeMix
 import fr.lulu.unison.library.LibraryEntry
 import fr.lulu.unison.library.PlayContext
 import fr.lulu.unison.library.PlaylistSummary
@@ -18,6 +19,10 @@ interface CarSource {
     suspend fun recent(): List<Track>
     suspend fun downloads(): List<Track>
     suspend fun smart(): Map<SmartPlaylist, List<Track>>
+    /** « Ton mix », composé à la demande : un autre à chaque fois. */
+    suspend fun mix(): List<Track> = emptyList()
+    /** Les mixes de l'accueil du téléphone. */
+    suspend fun homeMixes(): List<HomeMix> = emptyList()
     /** Le titre peut se lire maintenant : réseau présent, titre téléchargé ou fichier du téléphone. */
     fun playable(track: Track): Boolean
     /** Tout ce que contient la bibliothèque, pour y chercher. */
@@ -88,9 +93,10 @@ class CarLibrary(private val source: CarSource) {
             load(list)?.tracks?.firstOrNull()?.let { CarRow(ALL + list, title, cover = it.cover) }
         val lists = playlists().map { it.copy(id = ALL + it.id, opens = false) }
         val fixed = listOfNotNull(whole(FAVORITES, tr(R.string.favorites)), whole(OFFLINE, tr(R.string.car_tab_offline)))
-        val smart = home().filter { it.id.startsWith(SMART) }.map { it.copy(id = ALL + it.id) }
-        val first = lists.take(SHORTCUTS - fixed.size)
-        return (fixed.take(1) + first + fixed.drop(1) + smart).take(SHORTCUTS)
+        val mix = mixRow()
+        val smart = home().filter { it.id.startsWith(SMART) || it.id.startsWith(HOME_MIX) }.map { it.copy(id = ALL + it.id) }
+        val first = lists.take(SHORTCUTS - fixed.size - if (mix == null) 0 else 1)
+        return (listOfNotNull(mix) + fixed.take(1) + first + fixed.drop(1) + smart).take(SHORTCUTS)
     }
 
     /** Ce que lance la ligne [id] : la liste entière, même si seuls les premiers titres étaient affichés. */
@@ -119,6 +125,8 @@ class CarLibrary(private val source: CarSource) {
         list == OFFLINE -> Loaded(source.downloads(), PlayContext.Downloads)
         list == RECENT -> Loaded(source.recent(), null)
         list == SEARCH -> Loaded(found, null)
+        list == MIX -> Loaded(source.mix(), PlayContext.mark("mix", tr(R.string.your_mix)))
+        list.startsWith(HOME_MIX) -> source.homeMixes().firstOrNull { it.key == list.removePrefix(HOME_MIX) }?.let { Loaded(it.tracks, PlayContext.mark(it.key, it.title)) }
         list.startsWith(SMART) -> SmartPlaylist.of(list.removePrefix(SMART))?.let { kind ->
             source.smart()[kind]?.let { Loaded(it, PlayContext.smart(kind, it.firstOrNull()?.cover)) }
         }
@@ -128,13 +136,21 @@ class CarLibrary(private val source: CarSource) {
         else -> null
     }?.let { l -> Loaded(l.tracks.filter(source::playable), l.from) }
 
+    /** La ligne « Ton mix » ; absente tant qu'il n'y a rien à mélanger. Sa pochette est celle du dernier favori. */
+    private suspend fun mixRow(): CarRow? {
+        val cover = source.favorites().firstOrNull(source::playable) ?: source.entries().firstOrNull { source.playable(it.track) }?.track ?: return null
+        return CarRow(MIX, tr(R.string.your_mix), tr(R.string.your_tracks_shuffled), cover.cover, group = tr(R.string.car_for_you))
+    }
+
     private suspend fun home(): List<CarRow> {
+        val mixes = source.homeMixes().filter { m -> m.tracks.any(source::playable) }.take(MAX_MIXES)
+            .map { CarRow(HOME_MIX + it.key, it.title, it.subtitle, it.covers.firstOrNull().orEmpty(), group = tr(R.string.car_for_you)) }
         val forYou = source.smart().mapNotNull { (kind, all) ->
             val tracks = all.filter(source::playable)
             if (tracks.isEmpty()) null
             else CarRow(SMART + kind.id, tr(kind.title), trackCountLabel(tracks.size), tracks.first().cover, group = tr(R.string.car_for_you))
         }
-        return forYou + tracks(RECENT, max = MAX_RECENT, group = tr(R.string.listen_again)).orEmpty()
+        return listOfNotNull(mixRow()) + mixes + forYou + tracks(RECENT, max = MAX_RECENT, group = tr(R.string.listen_again)).orEmpty()
     }
 
     private suspend fun playlists(): List<CarRow> = source.playlists().take(MAX_ROWS).mapNotNull { p ->
@@ -174,6 +190,8 @@ class CarLibrary(private val source: CarSource) {
         const val RECENT = "recent"
         const val SEARCH = "search"
         const val SMART = "smart:"
+        const val MIX = "mix"
+        const val HOME_MIX = "mix:"
         const val PLAYLIST = "playlist:"
         const val ALL = "all:"
         const val SHUFFLE = "shuffle:"
@@ -181,6 +199,7 @@ class CarLibrary(private val source: CarSource) {
         /** Au-delà, une liste n'est pas lisible en conduisant ; toute la liste est quand même lancée. */
         const val MAX_ROWS = 100
         const val MAX_RECENT = 12
+        const val MAX_MIXES = 6
         const val SHORTCUTS = 6
     }
 }

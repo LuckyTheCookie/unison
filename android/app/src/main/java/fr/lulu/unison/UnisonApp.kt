@@ -73,6 +73,7 @@ import fr.lulu.unison.wrapped.WrappedLog
 import fr.lulu.unison.youtube.HomeCache
 import fr.lulu.unison.library.ArtistFeedCache
 import fr.lulu.unison.library.ExploreCache
+import fr.lulu.unison.library.Mixes
 import fr.lulu.unison.library.RecommendCache
 import fr.lulu.unison.library.ShownLog
 import fr.lulu.unison.library.SmartPlaylistStore
@@ -280,6 +281,12 @@ class AppGraph(private val app: Application) {
     /** Playlists composées toutes seules d'après les écoutes. */
     val smartPlaylists = SmartPlaylistStore(library, wrapped, hiddenRecommendations, hiddenArtists)
 
+    val mixes = Mixes(
+        library, catalog, subscriptions, wrapped, recommendCache, exploreCache, shownLog, hiddenRecommendations, hiddenArtists,
+        connectivity.online, localTracks = { localMusic.tracks.value },
+        offlineReady = { downloads.isComplete(it.id) || localMusic.uri(it.id) != null }, scope,
+    )
+
     /** Ce qu'Android Auto affiche. */
     private val carSource = object : CarSource {
         override suspend fun favorites() = library.favorites.first()
@@ -288,6 +295,8 @@ class AppGraph(private val app: Application) {
         override suspend fun recent() = library.history.first()
         override suspend fun downloads() = library.allDownloads().filter { it.state == DownloadState.DONE }.map { it.track.toTrack() }
         override suspend fun smart() = smartPlaylists.load()
+        override suspend fun mix() = mixes.library(discoveries = true)
+        override suspend fun homeMixes() = mixes.homeMixes()
         override suspend fun entries() = library.entries() + localMusic.tracks.value.map { LibraryEntry(it, LibrarySource.LocalFile) }
         override fun playable(track: Track) = playableHere(track)
     }
@@ -350,6 +359,8 @@ class AppGraph(private val app: Application) {
                 sessions.setInCar(it)
                 // Android Auto sans fil se branche peu après le Bluetooth : la proposition n'a plus lieu d'être.
                 if (it) CarBluetooth.dismiss(app)
+                // L'accueil du téléphone n'a peut-être pas été ouvert depuis des jours : ses mixes se refont pour la voiture.
+                if (it) mixes.refresh()
             }
         }
         // Compte : les autres appareils voient ce qui joue ici et peuvent le piloter. À plusieurs ou en blind test, le

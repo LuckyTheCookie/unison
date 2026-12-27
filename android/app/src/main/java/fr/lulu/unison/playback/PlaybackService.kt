@@ -88,7 +88,7 @@ class PlaybackService : MediaLibraryService() {
     private fun refreshCarLists() {
         val graph = (application as UnisonApp).graph
         scope.launch {
-            combine(graph.library.favoriteIds, graph.library.playlists, graph.library.downloadedIds, graph.connectivity.online) { _, _, _, _ -> }
+            combine(graph.library.favoriteIds, graph.library.playlists, graph.library.downloadedIds, graph.connectivity.online, graph.mixes.recommendations) { _, _, _, _, _ -> }
                 .drop(1).debounce(LISTS_SETTLE_MS)
                 .collect {
                     val s = session ?: return@collect
