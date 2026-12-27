@@ -3,6 +3,9 @@ package fr.lulu.unison.ui
 import coil3.request.SuccessResult
 import coil3.request.ImageRequest
 import coil3.SingletonImageLoader
+import fr.lulu.unison.session.SimulatedCar
+import fr.lulu.unison.net.ClientTransport
+import fr.lulu.unison.auto.CarLibrary
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.tr
@@ -1169,12 +1172,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun join(info: JoinInfo) {
+    /** Menu développeur : monter dans une voiture qui n'existe pas, pour voir ce que voit un passager. */
+    fun simulateRide() = viewModelScope.launch {
+        if (joinInfo.value?.sessionId?.startsWith("simulated-") == true) return@launch
+        val tracks = graph.carLibrary.launch(CarLibrary.MIX)?.tracks.orEmpty().take(SimulatedCar.TRACKS)
+        val car = SimulatedCar(tracks)
+        join(car.info, car)
+    }
+
+    fun join(info: JoinInfo, over: ClientTransport? = null) {
         if (_busy.value is Busy.Joining) return
         if (joinInfo.value?.sessionId == info.sessionId) return
         _busy.value = Busy.Joining(info.hostName)
         viewModelScope.launch {
-            _busy.value = runCatching { sessions.join(info) }
+            _busy.value = runCatching { sessions.join(info, over) }
                 .fold({ toast(tr(R.string.youre_listening_with, info.hostName)); Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_join_the_session)) })
         }
     }

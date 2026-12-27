@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lulu.unison.R
+import fr.lulu.unison.i18n.trn
 import fr.lulu.unison.model.QueueItem
 import fr.lulu.unison.model.SessionSnapshot
 import fr.lulu.unison.session.Cmd
@@ -85,7 +86,7 @@ fun InTheCar(vm: AppViewModel, hostName: String, onAdd: () -> Unit) {
     val picks = remember(favorites) { favorites.filterNot { it.id.startsWith("local:") }.take(FAVORITES) }
     if (picks.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
-        GlassButton(stringResource(R.string.add_my_first_favorites, picks.size), { vm.addAllToQueue(picks) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_heart_fill)
+        GlassButton(trn(R.plurals.add_my_first_favorites, picks.size), { vm.addAllToQueue(picks) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_heart_fill)
     }
     if (snap.queue.isNotEmpty()) {
         Text(stringResource(R.string.up_next), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))

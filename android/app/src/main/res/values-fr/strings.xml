@@ -1147,7 +1147,10 @@
     <string name="connected">Connecté</string>
     <string name="unison_blend">Unison Blend</string>
     <string name="each_of_you_adds_tracks_to_the">Ajoutez chacun des titres à la file. Le mix alterne vos choix, jusqu’à 10 par personne.</string>
-    <string name="add_my_first_favorites_to_the_shared">Ajouter mes %1$s premiers favoris à la file commune</string>
+    <plurals name="add_my_first_favorites_to_the_shared">
+        <item quantity="one">Ajouter mon favori à la file commune</item>
+        <item quantity="other">Ajouter mes %1$s premiers favoris à la file commune</item>
+    </plurals>
     <string name="of_the_artists_were_picked_by_several">%1$s %% des artistes choisis par plusieurs personnes</string>
     <string name="save_the_mix">Enregistrer le mix (%1$s)</string>
     <string name="listen_on_this_phone">Écouter sur ce téléphone</string>
@@ -1368,7 +1371,10 @@
     <string name="youre_in_someones_car">Tu es dans la voiture de %1$s</string>
     <string name="riding_with">Avec %1$s</string>
     <string name="add_a_track">Ajouter un titre</string>
-    <string name="add_my_first_favorites">Ajouter mes %1$s premiers favoris</string>
+    <plurals name="add_my_first_favorites">
+        <item quantity="one">Ajouter mon favori</item>
+        <item quantity="other">Ajouter mes %1$s premiers favoris</item>
+    </plurals>
     <string name="skip_to_next">Passer au suivant</string>
     <string name="with_headphones_for_example">Avec des écouteurs, par exemple</string>
     <string name="leave_the_car">Quitter la voiture</string>
@@ -1428,4 +1434,8 @@
     <string name="unknown_sources_4">Débranche le téléphone, puis rebranche-le.</string>
     <string name="open_android_auto_settings">Ouvrir les réglages d’Android Auto</string>
     <string name="no_android_auto">Android Auto n’est pas installé sur ce téléphone</string>
+
+    <!-- Menu développeur : voiture simulée -->
+    <string name="simulate_a_ride">Monter dans la voiture de %1$s</string>
+    <string name="simulate_a_ride_detail">Simule la connexion et l’écran du passager, sans deuxième téléphone. %1$s et %2$s n’existent pas.</string>
 </resources>
