@@ -14,6 +14,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import fr.lulu.unison.R
+import fr.lulu.unison.auto.CoverProvider
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.source.DecodedFormat
 import fr.lulu.unison.source.QualityLabel
@@ -69,7 +70,6 @@ import fr.lulu.unison.source.TrackUri
 import fr.lulu.unison.source.Transport
 import fr.lulu.unison.source.toRequest
 import fr.lulu.unison.youtube.ChunkedDataSource
-import fr.lulu.unison.youtube.YtParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -433,7 +433,7 @@ class PlaybackController(
                     .setTitle(if (hidden) tr(R.string.blind_test) else t.title)
                     .setArtist(if (hidden) tr(R.string.whats_this_track) else t.artist)
                     .setAlbumTitle(if (hidden) null else t.album.ifBlank { null })
-                    .setArtworkUri(if (hidden) null else t.cover.takeIf { it.isNotBlank() }?.let { Uri.parse(YtParser.resize(it, 544)) })
+                    .setArtworkUri(if (hidden) null else t.cover.takeIf { it.isNotBlank() }?.let(CoverProvider::uriFor))
                     .build(),
             )
             .build()

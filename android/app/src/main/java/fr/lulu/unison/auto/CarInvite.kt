@@ -54,19 +54,26 @@ class CarInvite(private val context: Context, private val sessions: SessionManag
         val png = withContext(Dispatchers.Default) {
             ByteArrayOutputStream().also { qrBitmap(info.toUri(), QR_PX, margin = 4).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         }
+        val uri = withContext(Dispatchers.IO) { CoverProvider.uriForInvite(context, png) }
         _card.value = MediaMetadata.Builder()
             .setTitle(tr(R.string.car_invite_title))
             .setArtist(tr(R.string.car_invite_detail, info.hostName))
             .setArtworkData(png, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .setArtworkUri(uri)
             .build()
         hiding?.cancel()
-        hiding = scope.launch { delay(SHOWN_MS); _card.value = null }
+        hiding = scope.launch { delay(SHOWN_MS); clear() }
         return null
     }
 
     fun hide() {
         hiding?.cancel()
+        clear()
+    }
+
+    private fun clear() {
         _card.value = null
+        CoverProvider.forgetInvite(context)
     }
 
     private companion object {

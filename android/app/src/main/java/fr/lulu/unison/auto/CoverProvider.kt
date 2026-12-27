@@ -15,6 +15,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.UUID
 
 /**
  * Les pochettes, pour Android Auto : il ne sait pas charger une adresse web, seulement un fichier donné par l'app.
@@ -28,6 +29,7 @@ class CoverProvider : ContentProvider() {
         val key = uri.lastPathSegment.orEmpty()
         if (mode != "r" || !KEY.matches(key)) throw FileNotFoundException()
         val context = context ?: throw FileNotFoundException()
+        if (key == inviteKey) return ParcelFileDescriptor.open(inviteFile(context), ParcelFileDescriptor.MODE_READ_ONLY)
         val file = File(dir(context), "$key.jpg")
         if (file.isFile) file.setLastModified(System.currentTimeMillis()) else {
             val url = known[key] ?: throw FileNotFoundException()
@@ -56,7 +58,7 @@ class CoverProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
 
     companion object {
-        private const val SIZE_PX = 320
+        private const val SIZE_PX = 544
         private const val TIMEOUT_MS = 8_000L
         private const val MAX_FILES = 400
         private const val MAX_KNOWN = 2_000
@@ -73,12 +75,30 @@ class CoverProvider : ContentProvider() {
         internal fun keyOf(url: String): String =
             MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
 
+        @Volatile private var inviteKey: String? = null
+        private fun inviteFile(context: Context) = File(context.cacheDir, "car-invite.png")
+
+        /** L'adresse du QR code d'invitation, qui n'existe que le temps de l'afficher ([forgetInvite]). */
+        fun uriForInvite(context: Context, png: ByteArray): Uri {
+            inviteFile(context).writeBytes(png)
+            val key = UUID.randomUUID().toString().replace("-", "")
+            inviteKey = key
+            return address(key)
+        }
+
+        fun forgetInvite(context: Context) {
+            inviteKey = null
+            inviteFile(context).delete()
+        }
+
+        private fun address(key: String): Uri = Uri.Builder().scheme("content").authority("${BuildConfig.APPLICATION_ID}.covers").appendPath(key).build()
+
         /** L'adresse à donner à la voiture pour la pochette [url] ; null s'il n'y en a pas. */
         fun uriFor(url: String): Uri? {
             if (url.isBlank()) return null
             val key = keyOf(url)
             known[key] = url
-            return Uri.Builder().scheme("content").authority("${BuildConfig.APPLICATION_ID}.covers").appendPath(key).build()
+            return address(key)
         }
     }
 }

@@ -154,7 +154,8 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
         }
     }
 
-    private fun iconUri(icon: Int): Uri = "android.resource://${BuildConfig.APPLICATION_ID}/$icon".toUri()
+    /** Par son nom, pas par son numéro : le lecteur des voitures ne sait lire que cette forme. */
+    private fun iconUri(icon: Int): Uri = "android.resource://${BuildConfig.APPLICATION_ID}/drawable/${graph.resources.getResourceEntryName(icon)}".toUri()
 
     companion object {
         /** Le cœur : favori, ou plus. */

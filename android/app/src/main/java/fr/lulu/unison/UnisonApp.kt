@@ -109,6 +109,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class AppGraph(private val app: Application) {
+    val resources: android.content.res.Resources get() = app.resources
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
