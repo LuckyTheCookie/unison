@@ -347,6 +347,8 @@ class PlaybackController(
                 startJob?.cancel(); startJob = null
                 select(item)
                 exo.seekTo(step.index, startPosition(a))
+                // Le titre d'avant était illisible : l'erreur a arrêté le lecteur, qui resterait sinon figé sur celui-ci.
+                if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
                 true
             }
             Gapless.Step.Load -> { load(item, a); true }
