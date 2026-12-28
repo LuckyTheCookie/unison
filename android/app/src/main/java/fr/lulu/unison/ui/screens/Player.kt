@@ -1,5 +1,12 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.theme.expressive
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -140,7 +147,7 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
     var controlsHeight by remember { mutableIntStateOf(0) }
 
     // Le glisser vers le bas (qui abaisse le lecteur en suivant le doigt) est géré par PlayerSheet.
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink.Canvas)) {
         // Tant que le lecteur bouge (glisser, retour), le fond se fige : chaque image du geste reste fluide.
         KawarpBackground(
             rememberBackdropCover(covers, track), Modifier.fillMaxSize(), dim = if (art) 0.22f else 0.42f,
@@ -149,12 +156,13 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
         val density = LocalDensity.current
         val statusBar = WindowInsets.statusBars.getTop(density)
         val navBar = WindowInsets.navigationBars.getBottom(density)
-        val (full, card) = remember(density, constraints, statusBar, navBar, titleHeight, controlsHeight, settings.fullCover) {
-            fun place(sharp: Boolean) = with(density) { artPlace(constraints.maxWidth, constraints.maxHeight - navBar - controlsHeight - titleHeight, statusBar, sharp, settings.fullCover) }
+        val (full, card) = remember(density, constraints, statusBar, navBar, titleHeight, controlsHeight, settings.fullCover, expressive) {
+            fun place(sharp: Boolean) = with(density) { artPlace(constraints.maxWidth, constraints.maxHeight - navBar - controlsHeight - titleHeight, statusBar, sharp, settings.fullCover && !expressive) }
             place(true) to place(false)
         }
         val slides = remember(snap, covers) { ArtSlides.of(snap, covers) }
         if (controlsHeight > 0 && titleHeight > 0 && slides != null) {
+            if (expressive) PlayerDecor(track, snap.anchor.playing, settings.animatedBackground && !gesturing, card) { 1f - shrink.value.coerceIn(0f, 1f) }
             PlayerArt(
                 slides = slides,
                 latest = { ArtSlides.of(vm.snapshot.value, vm.playerCovers.value) },
@@ -226,19 +234,19 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
                 val air = ((this@BoxWithConstraints.maxHeight - 780.dp) / 8).coerceIn(0.dp, 14.dp)
                 SeekBar(vm, Modifier.padding(horizontal = SIDE).padding(top = 10.dp + air / 2))
                 Transport(vm, snap, Modifier.padding(top = 6.dp + air, bottom = 10.dp + air))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(if (expressive) ButtonGroupDefaults.ConnectedSpaceBetween else 4.dp)) {
                     val tab = Modifier.weight(1f)
                     fun toggle(p: PlayerPage) = onPage(if (page == p) PlayerPage.Art else p)
-                    PlayerTab(if (page == PlayerPage.Lyrics) R.drawable.ic_lyrics_fill else R.drawable.ic_lyrics_line, stringResource(R.string.lyrics), page == PlayerPage.Lyrics, tab) { toggle(PlayerPage.Lyrics) }
+                    PlayerTab(if (page == PlayerPage.Lyrics) R.drawable.ic_lyrics_fill else R.drawable.ic_lyrics_line, stringResource(R.string.lyrics), page == PlayerPage.Lyrics, tab, index = 0) { toggle(PlayerPage.Lyrics) }
                     PlayerTab(
                         if (snap.shared) R.drawable.ic_group_fill else R.drawable.ic_group_line, if (snap.shared) stringResource(R.string.group_of, snap.members.size) else stringResource(R.string.tab_together),
-                        false, tab, tint = Ink.Accent.takeIf { snap.shared }, onClick = nav.together,
+                        snap.shared && expressive, tab, tint = Ink.Accent.takeIf { snap.shared }, index = 1, onClick = nav.together,
                     )
                     PlayerTab(
                         if (remoteTarget != null) R.drawable.ic_headphone_fill else R.drawable.ic_headphone_line, stringResource(R.string.device),
-                        false, tab, tint = Ink.Accent.takeIf { remoteTarget != null },
+                        remoteTarget != null && expressive, tab, tint = Ink.Accent.takeIf { remoteTarget != null }, index = 2,
                     ) { devicesOpen = true }
-                    PlayerTab(R.drawable.ic_queue_line, stringResource(R.string.queue), page == PlayerPage.Queue, tab) { toggle(PlayerPage.Queue) }
+                    PlayerTab(R.drawable.ic_queue_line, stringResource(R.string.queue), page == PlayerPage.Queue, tab, index = 3) { toggle(PlayerPage.Queue) }
                 }
             }
         }
@@ -262,7 +270,8 @@ private fun Density.artPlace(width: Int, controlsTop: Int, statusBar: Int, sharp
     if (full != null) return ArtPlace(true, Rect(0f, 0f, width.toFloat(), full.dp.toPx()), thumb)
     // En carte : un carré centré entre l'origine et le titre.
     val from = statusBar + (HANDLE + 40.dp).toPx()
-    val side = minOf(width - (SIDE * 2).toPx(), top - from - 16.dp.toPx()).coerceAtLeast(0f)
+    // Les formes de l'habillage Material 3 ont des creux : la pochette peut aller plus près des bords.
+    val side = minOf(width - (if (expressive) SIDE else SIDE * 2).toPx(), top - from - 16.dp.toPx()).coerceAtLeast(0f)
     return ArtPlace(false, Rect(Offset((width - side) / 2, from + (top - from - side) / 2), Size(side, side)), thumb)
 }
 
@@ -291,10 +300,10 @@ private fun Origin(vm: AppViewModel, sleepLabel: String?, onTimer: () -> Unit, o
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
         if (origin.label.isNotEmpty()) Row(
-            (if (open != null) Modifier.clip(Radius.Pill).semantics { role = Role.Button }.pressable(onClick = open) else Modifier).padding(horizontal = 12.dp, vertical = 6.dp),
+            (if (expressive) Modifier.originPill(Ink.FillStrong) else Modifier).then(if (open != null) Modifier.clip(Radius.Pill).semantics { role = Role.Button }.pressable(onClick = open) else Modifier).padding(horizontal = if (expressive) 16.dp else 12.dp, vertical = if (expressive) 8.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(origin.label, style = Type.Label.copy(shadow = OriginShadow), color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(origin.label, style = if (expressive) Type.Label else Type.Label.copy(shadow = OriginShadow), color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (open != null) Glyph(R.drawable.ic_right_line, tint = Ink.Primary, size = 16.dp)
         }
         if (sleepLabel != null) Text(
@@ -303,6 +312,23 @@ private fun Origin(vm: AppViewModel, sleepLabel: String?, onTimer: () -> Unit, o
         )
         devices.firstOrNull { it.id == target }?.let { Text(stringResource(R.string.on_device, it.name), style = Type.Caption, color = Ink.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).clip(Radius.Pill).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 4.dp)) }
     }
+}
+
+/** Material 3 : à chaque nouveau titre, les lettres passent de maigres à très grasses, par paliers de la police. */
+@Composable
+private fun swellingWeight(key: String, style: TextStyle): FontWeight {
+    val full = style.fontWeight?.weight ?: 400
+    val reduce = LocalReduceMotion.current
+    val weight = remember { Animatable(full.toFloat()) }
+    val last = remember { arrayOf(key) }
+    LaunchedEffect(key) {
+        if (last[0] == key || reduce) return@LaunchedEffect
+        last[0] = key
+        weight.snapTo(200f)
+        weight.animateTo(full.toFloat(), spring(dampingRatio = 1f, stiffness = 60f))
+    }
+    val step by remember { derivedStateOf { (weight.value / 100f).roundToInt().coerceIn(2, 9) * 100 } }
+    return FontWeight(minOf(step, full))
 }
 
 /** Titre et artiste, cœur et menu. Toucher l'artiste ouvre sa page. */
@@ -317,7 +343,7 @@ private fun TitleRow(track: Track, vm: AppViewModel, title: TextStyle, artist: T
         Column(Modifier.weight(1f)) {
             // Un titre trop long défile ; avec « Réduire les animations », il est coupé.
             Text(
-                track.title, style = title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                track.title, style = if (expressive) title.copy(fontWeight = swellingWeight(track.id, title)) else title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (LocalReduceMotion.current) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = 3_000, initialDelayMillis = 2_000),
             )
             Row(

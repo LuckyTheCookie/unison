@@ -119,18 +119,18 @@ internal fun ExpressiveSwitch(on: Boolean, modifier: Modifier) = Switch(
 internal fun ExpressiveLoading(size: Dp, color: Color, modifier: Modifier) =
     LoadingIndicator(modifier.size(size).clearAndSetSemantics {}, color = color)
 
-/** Bouton lecture / pause plein : rond à l'arrêt, carré arrondi pendant la lecture. */
+/** Bouton lecture / pause plein, [icon] sur [container] : rond à l'arrêt, carré arrondi pendant la lecture. */
 @Composable
 internal fun ExpressivePlayButton(
-    playing: Boolean, buffering: Boolean, label: String, onClick: () -> Unit, modifier: Modifier, iconSize: Dp, enabled: Boolean,
+    playing: Boolean, buffering: Boolean, label: String, onClick: () -> Unit, modifier: Modifier, iconSize: Dp, container: Color, icon: Color,
 ) = ExactSize {
     FilledIconToggleButton(
-        checked = playing, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes(), enabled = enabled,
+        checked = playing, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes(),
         modifier = modifier.semantics { contentDescription = label },
         colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = Ink.Accent, contentColor = Ink.OnAccent, checkedContainerColor = Ink.Accent, checkedContentColor = Ink.OnAccent,
+            containerColor = container, contentColor = icon, checkedContainerColor = container, checkedContentColor = icon,
         ),
-    ) { PlayPauseIcon(playing, buffering, Ink.OnAccent, iconSize) }
+    ) { PlayPauseIcon(playing, buffering, icon, iconSize) }
 }
 
 /** Icône posée dans une forme, pour les écrans vides et les messages. */

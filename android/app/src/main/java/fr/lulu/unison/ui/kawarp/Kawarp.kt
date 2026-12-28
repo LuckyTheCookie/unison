@@ -249,7 +249,7 @@ fun KawarpBackground(
 
 /** Vrai tant que le téléphone est en économie d'énergie ; suit les changements en direct. */
 @Composable
-private fun rememberPowerSave(): Boolean {
+internal fun rememberPowerSave(): Boolean {
     val context = LocalContext.current
     val power = remember { context.getSystemService(PowerManager::class.java) }
     var saving by remember { mutableStateOf(power?.isPowerSaveMode == true) }
