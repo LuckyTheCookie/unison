@@ -137,7 +137,7 @@ fun OnboardingScreen(flow: OnboardingFlow, onb: OnboardingViewModel, vm: AppView
     Box(Modifier.fillMaxSize().background(Ink.Canvas).pointerInput(Unit) {}) {
         if (expressive) ExpressiveBackdrop() else AuroraBackground(Night)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (flow != OnboardingFlow.NEWS && step !in listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES, OnboardingStep.DONE)) {
+            if (!flow.news && step !in listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES, OnboardingStep.DONE)) {
                 // Dans l'étape d'une source, on revient au choix des sources.
                 val inSource = step == OnboardingStep.IMPORT && from != null && importing == ImportUi.Idle
                 StepBar(flow, step, if (inSource) stringResource(R.string.back) else stringResource(R.string.skip)) { if (inSource) from = null else onb.skip() }
@@ -159,7 +159,7 @@ fun OnboardingScreen(flow: OnboardingFlow, onb: OnboardingViewModel, vm: AppView
                     OnboardingStep.FOSS -> FossStep(onb::next)
                     OnboardingStep.UPDATES -> UpdatesStep(vm, onb::next)
                     OnboardingStep.PROFILE -> ProfileStep(vm, onb::next)
-                    OnboardingStep.LOOK -> LookStep(vm, news = flow == OnboardingFlow.NEWS, onb::next)
+                    OnboardingStep.LOOK -> LookStep(vm, news = flow.news, onb::next)
                     OnboardingStep.PLAYER -> PlayerStep(vm, onb, last = flow.steps(BuildConfig.FOSS).last() == OnboardingStep.PLAYER)
                     OnboardingStep.IMPORT -> ImportStep(vm, from, onFrom = { from = it }, onb::next)
                     OnboardingStep.ARTISTS -> ArtistsStep(vm, onb)

@@ -1,5 +1,6 @@
 package fr.lulu.unison.onboarding
 
+import androidx.annotation.StringRes
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.DefaultNames
 import fr.lulu.unison.i18n.tr
@@ -19,10 +20,11 @@ enum class OnboardingFlow(private val common: List<OnboardingStep>) {
     RETURNING_ARTISTS(listOf(OnboardingStep.WELCOME, OnboardingStep.LOOK, OnboardingStep.PLAYER, OnboardingStep.ARTISTS)),
     /** Le choix des artistes, depuis l'accueil. */
     SHORT(listOf(OnboardingStep.ARTISTS, OnboardingStep.DONE)),
-    /** Présentation déjà vue, mais pas les dernières nouveautés ([Onboarding.NEWS]). */
-    NEWS(listOf(OnboardingStep.LOOK));
+    /** Le choix du thème seul, pour ceux qui utilisent déjà l'app : voir [News]. */
+    NEW_THEME(listOf(OnboardingStep.LOOK));
 
     val returning: Boolean get() = this == RETURNING || this == RETURNING_ARTISTS
+    val news: Boolean get() = News.entries.any { it.flow == this }
 
     /** La version FOSS s'annonce et demande son accord pour les mises à jour, juste après la bienvenue. */
     fun steps(foss: Boolean): List<OnboardingStep> =
@@ -30,13 +32,27 @@ enum class OnboardingFlow(private val common: List<OnboardingStep>) {
         else listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES) + common.drop(1)
 }
 
+/**
+ * Les nouveautés présentées une fois, à l'ouverture, à ceux qui utilisent déjà l'app. Pour en annoncer une autre :
+ * l'ajouter à la fin, avec les écrans qui la montrent. [label] la nomme dans le menu développeur.
+ */
+enum class News(@param:StringRes val label: Int, val flow: OnboardingFlow) {
+    THEME(R.string.news_new_theme, OnboardingFlow.NEW_THEME);
+
+    /** Ce qu'on retient quand elle a été vue. */
+    val version: Int get() = ordinal + 1
+
+    companion object {
+        /** La plus récente des nouveautés pas encore vues, [seen] étant la dernière retenue. */
+        fun after(seen: Int): News? = entries.lastOrNull { it.version > seen }
+    }
+}
+
 /** Ce qu'on fait de la présentation à l'ouverture de l'app. */
 enum class OnboardingStart { OPEN, NEWS, LATER, NEVER }
 
 /** Règles de la présentation, sans Android ni réseau, pour être testées. */
 object Onboarding {
-    /** À augmenter pour montrer de nouveau l'écran des nouveautés, une fois, à ceux qui utilisent déjà l'app. 1 : le choix du thème. */
-    const val NEWS = 1
     const val ENOUGH_ARTISTS = 3
     private const val ENOUGH_HISTORY = 5
     private const val ENOUGH_FAVORITES = 3
@@ -59,7 +75,7 @@ object Onboarding {
 
     /** Montrée une fois à tout le monde, puis les nouveautés, une fois aussi ; un lien reçu passe devant. */
     fun start(done: Boolean, newsSeen: Int, openedByLink: Boolean): OnboardingStart = when {
-        done && newsSeen >= NEWS -> OnboardingStart.NEVER
+        done && News.after(newsSeen) == null -> OnboardingStart.NEVER
         openedByLink -> OnboardingStart.LATER
         done -> OnboardingStart.NEWS
         else -> OnboardingStart.OPEN

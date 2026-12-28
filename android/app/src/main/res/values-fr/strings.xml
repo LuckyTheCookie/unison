@@ -1021,7 +1021,11 @@
     <string name="your_theme_detail">Quelle allure veux-tu pour l’app ?</string>
     <string name="news_title">Il y a du nouveau</string>
     <string name="news_theme_detail">Depuis la dernière fois, Unison a un deuxième thème. Touche celui que tu préfères.</string>
-    <string name="show_the_news_again">Revoir l’écran des nouveautés</string>
+    <string name="news">Nouveautés</string>
+    <string name="feature">Fonction</string>
+    <string name="news_new_theme">Nouveau thème</string>
+    <string name="simulate_whats_new">Simuler « What’s new »</string>
+    <string name="simulate_whats_new_detail">Montre l’écran « Il y a du nouveau », comme au lancement après une mise à jour.</string>
     <string name="reduce_animations">Réduire les animations</string>
     <string name="the_cover_player_progress_bar_lyrics">La pochette, le lecteur, la barre de lecture, les paroles et le libellé de qualité changent sans transition.</string>
     <string name="the_developer_menu_is_already_on">Le menu développeur est déjà activé</string>

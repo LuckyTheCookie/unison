@@ -1,5 +1,13 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.DropdownMenuItem
+import fr.lulu.unison.onboarding.News
 import android.app.LocaleManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -617,6 +625,14 @@ private fun DeveloperPage(vm: AppViewModel) {
         SwitchRow(stringResource(R.string.ignore_the_minimum_number_of_plays), stringResource(R.string.a_wrapped_opens_from_a_single_play, WrappedStats.MIN_PLAYS), noMin) { vm.setDevWrappedNoMin(!noMin) }
         Text(stringResource(R.string.plays_recorded_periods, home.entries.sumOf { it.plays }, home.entries.size), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
+    Label(stringResource(R.string.news))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        var news by rememberSaveable { mutableStateOf(News.entries.last()) }
+        Dropdown(stringResource(R.string.feature), News.entries, news, { stringResource(it.label) }) { news = it }
+        Spacer(Modifier.height(10.dp))
+        GlassButton(stringResource(R.string.simulate_whats_new), { nav.onboarding(news.flow) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_sparkles_line)
+        Text(stringResource(R.string.simulate_whats_new_detail), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
+    }
     Label(stringResource(R.string.in_the_car))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         GlassButton(stringResource(R.string.simulate_a_ride, SimulatedCar.DRIVER.name), { vm.simulateRide(); nav.together() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_car_fill)
@@ -624,9 +640,37 @@ private fun DeveloperPage(vm: AppViewModel) {
     }
     Label(stringResource(R.string.menu))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        GlassButton(stringResource(R.string.show_the_news_again), { nav.onboarding(OnboardingFlow.NEWS) }, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
         GlassButton(stringResource(R.string.hide_the_developer_menu), { vm.setDevMode(false); nav.back() }, Modifier.fillMaxWidth(), tint = Ink.Danger)
+    }
+}
+
+/** Liste déroulante : [label] au-dessus du choix en cours, les autres en le touchant. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> Dropdown(label: String, options: List<T>, chosen: T, name: @Composable (T) -> String, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }) {
+        Row(
+            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth().clip(Radius.Control).background(Ink.FillHover)
+                .semantics(mergeDescendants = true) { role = Role.DropdownList }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Type.Caption, color = Ink.Tertiary)
+                Text(name(chosen), style = Type.Row, color = Ink.Primary)
+            }
+            val turn by animateFloatAsState(if (open) 180f else 0f, label = "flèche")
+            Glyph(R.drawable.ic_down_line, Modifier.graphicsLayer { rotationZ = turn }, tint = Ink.Secondary, size = 20.dp)
+        }
+        ExposedDropdownMenu(open, { open = false }, containerColor = Ink.Panel, shape = Radius.Item) {
+            options.forEach { o ->
+                DropdownMenuItem(
+                    text = { Text(name(o), style = Type.Row, color = Ink.Primary) },
+                    onClick = { onPick(o); open = false },
+                    trailingIcon = { if (o == chosen) Glyph(R.drawable.ic_check_line, tint = Ink.Accent, size = 20.dp) },
+                )
+            }
+        }
     }
 }
 

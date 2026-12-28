@@ -184,7 +184,7 @@ class Prefs(private val context: Context) : TrustedGuests {
     val onboardingDone: Flow<Boolean> = context.store.data.map { it[kOnboarding] ?: false }
     suspend fun setOnboardingDone() { context.store.edit { it[kOnboarding] = true } }
 
-    /** Dernières nouveautés présentées à l'ouverture, voir [Onboarding.NEWS][fr.lulu.unison.onboarding.Onboarding.NEWS]. */
+    /** Dernière nouveauté présentée à l'ouverture, voir [fr.lulu.unison.onboarding.News]. */
     val newsSeen: Flow<Int> = context.store.data.map { it[kNewsSeen] ?: 0 }
     suspend fun setNewsSeen(version: Int) { context.store.edit { it[kNewsSeen] = version } }
 

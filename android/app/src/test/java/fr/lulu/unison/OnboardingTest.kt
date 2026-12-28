@@ -1,5 +1,6 @@
 package fr.lulu.unison
 
+import fr.lulu.unison.onboarding.News
 import fr.lulu.unison.onboarding.Onboarding
 import fr.lulu.unison.onboarding.OnboardingFlow
 import fr.lulu.unison.onboarding.OnboardingStart
@@ -29,7 +30,7 @@ class OnboardingTest {
     }
 
     @Test fun opensOnceForEveryoneAndALinkGoesFirst() {
-        val seen = Onboarding.NEWS
+        val seen = News.entries.last().version
         assertEquals(OnboardingStart.OPEN, Onboarding.start(done = false, newsSeen = 0, openedByLink = false))
         assertEquals(OnboardingStart.LATER, Onboarding.start(done = false, newsSeen = 0, openedByLink = true))
         assertEquals(OnboardingStart.NEVER, Onboarding.start(done = true, newsSeen = seen, openedByLink = false))
@@ -38,9 +39,13 @@ class OnboardingTest {
 
     /** Ceux qui utilisent déjà l'app voient les nouveautés une fois ; les autres ont le choix du thème dans la présentation. */
     @Test fun newsOpenOnceForThoseWhoAlreadyUseTheApp() {
-        assertEquals(OnboardingStart.NEWS, Onboarding.start(done = true, newsSeen = Onboarding.NEWS - 1, openedByLink = false))
-        assertEquals(OnboardingStart.LATER, Onboarding.start(done = true, newsSeen = Onboarding.NEWS - 1, openedByLink = true))
-        assertEquals(listOf(OnboardingStep.LOOK), OnboardingFlow.NEWS.steps(foss = true))
+        assertEquals(OnboardingStart.NEWS, Onboarding.start(done = true, newsSeen = 0, openedByLink = false))
+        assertEquals(OnboardingStart.LATER, Onboarding.start(done = true, newsSeen = 0, openedByLink = true))
+        assertEquals(News.entries.last(), News.after(0))
+        assertEquals(null, News.after(News.entries.last().version))
+        assertEquals(listOf(OnboardingStep.LOOK), OnboardingFlow.NEW_THEME.steps(foss = true))
+        // Une présentation complète vaut pour toutes les nouveautés.
+        assertTrue(OnboardingFlow.entries.none { it.news && it.steps(false).first() == OnboardingStep.WELCOME })
         for (flow in OnboardingFlow.entries) assertEquals(flow != OnboardingFlow.SHORT, OnboardingStep.LOOK in flow.steps(false))
     }
 
@@ -54,7 +59,7 @@ class OnboardingTest {
         }
         // Le lecteur se choisit partout, sauf depuis la carte de l'accueil et dans les nouveautés.
         for (flow in OnboardingFlow.entries) {
-            assertEquals(flow != OnboardingFlow.SHORT && flow != OnboardingFlow.NEWS, OnboardingStep.PLAYER in flow.steps(false))
+            assertEquals(flow != OnboardingFlow.SHORT && !flow.news, OnboardingStep.PLAYER in flow.steps(false))
             assertEquals(flow.steps(false).sorted(), flow.steps(false))
         }
     }
@@ -105,7 +110,7 @@ class OnboardingTest {
     @Test fun `la version FOSS s'annonce juste après la bienvenue`() {
         OnboardingFlow.entries.forEach { flow ->
             val steps = flow.steps(true)
-            if (flow == OnboardingFlow.SHORT || flow == OnboardingFlow.NEWS) assertEquals(flow.steps(false), steps)
+            if (flow == OnboardingFlow.SHORT || flow.news) assertEquals(flow.steps(false), steps)
             else assertEquals(listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES), steps.take(3))
         }
     }
