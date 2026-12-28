@@ -43,29 +43,32 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import fr.lulu.unison.R
-import fr.lulu.unison.ui.components.Glyph
 import fr.lulu.unison.ui.components.pressable
 import fr.lulu.unison.ui.theme.Ink
+import fr.lulu.unison.ui.theme.Skin
 import fr.lulu.unison.ui.theme.Type
 
-/** Pochette du lecteur : bord à bord ou centrée, chacune montrée par un petit lecteur. */
+/** Pochette du lecteur : bord à bord ou en carte (dans une forme, en Material 3), chacune montrée par un petit lecteur. */
 @Composable
-internal fun PlayerCoverChoice(full: Boolean, onPick: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun PlayerCoverChoice(full: Boolean, material3: Boolean, onPick: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.widthIn(max = 360.dp).fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Option(stringResource(R.string.full_screen), true, full, Modifier.weight(1f)) { onPick(true) }
-        Option(stringResource(R.string.centered), false, !full, Modifier.weight(1f)) { onPick(false) }
+        PreviewOption(stringResource(R.string.full_screen), full, Modifier.weight(1f), { onPick(true) }) { if (material3) MaterialPreview(full = true, it) else ClassicPreview(full = true, it) }
+        PreviewOption(stringResource(if (material3) R.string.cover_shapes else R.string.centered), !full, Modifier.weight(1f), { onPick(false) }) {
+            if (material3) MaterialPreview(full = false, it) else ClassicPreview(full = false, it)
+        }
     }
 }
 
+/** Un choix montré par une image de l'app, [preview]. */
 @Composable
-private fun Option(label: String, full: Boolean, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun PreviewOption(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, preview: @Composable (Modifier) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier.semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on }.pressable(scale = 0.98f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.border(if (on) 2.5.dp else 1.dp, if (on) Ink.Accent else Ink.FillStrong, shape).padding(5.dp)) {
-            MiniPlayer(full, Modifier.fillMaxWidth().aspectRatio(0.53f).clip(RoundedCornerShape(15.dp)))
+            preview(Modifier.fillMaxWidth().aspectRatio(0.53f).clip(RoundedCornerShape(15.dp)))
         }
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(18.dp).border(if (on) 5.dp else 1.5.dp, if (on) Ink.Accent else Ink.Tertiary, CircleShape))
@@ -75,35 +78,27 @@ private fun Option(label: String, full: Boolean, on: Boolean, modifier: Modifier
     }
 }
 
-/** Le lecteur en petit : mêmes proportions que le vrai, le texte remplacé par des barres. */
+/** Le lecteur d'Unison en petit : mêmes proportions que le vrai, le texte remplacé par des barres sauf si [named]. */
 @Composable
-private fun MiniPlayer(full: Boolean, modifier: Modifier) {
+internal fun ClassicPreview(full: Boolean, modifier: Modifier, named: Boolean = false) {
     BoxWithConstraints(modifier.background(Color.Black)) {
         val w = maxWidth
         val h = maxHeight
-        Art(Modifier.fillMaxSize().clipToBounds().blur(28.dp))
+        PreviewCover(Modifier.fillMaxSize().clipToBounds().blur(28.dp))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
         if (full) {
             // Le fondu va jusqu'en bas de l'aperçu : arrêté au bord de la pochette, il y laissait un trait.
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        val end = size.width * COVER_RATIO / size.height
-                        drawRect(
-                            Brush.verticalGradient(0.66f * end to Color.Black, 0.85f * end to Color.Black.copy(alpha = 0.45f), 0.98f * end to Color.Transparent, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-            ) { Art(Modifier.fillMaxWidth().height(w * COVER_RATIO)) }
+            Box(Modifier.fillMaxSize().previewFade()) { PreviewCover(Modifier.fillMaxWidth().height(w * PREVIEW_RATIO)) }
         } else {
-            Art(Modifier.offset(x = w * 0.09f, y = h * 0.17f).size(w * 0.82f).clip(RoundedCornerShape(w * 0.045f)))
+            PreviewCover(Modifier.offset(x = w * 0.09f, y = h * 0.17f).size(w * 0.82f).clip(RoundedCornerShape(w * 0.045f)))
         }
         Bar(w * 0.12f, 2.dp, 0.6f, Modifier.align(Alignment.TopCenter).offset(y = h * 0.035f))
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = w * 0.08f).padding(bottom = h * 0.05f)) {
-            Bar(w * 0.46f, w * 0.05f, 0.95f)
-            Bar(w * 0.28f, w * 0.035f, 0.55f, Modifier.padding(top = w * 0.03f))
+            if (named) PreviewTitle(Skin.Classic, w, title = 0.105f, artist = 0.07f)
+            else {
+                Bar(w * 0.46f, w * 0.05f, 0.95f)
+                Bar(w * 0.28f, w * 0.035f, 0.55f, Modifier.padding(top = w * 0.03f))
+            }
             Box(Modifier.padding(top = w * 0.07f)) {
                 Bar(w * 0.84f, 2.dp, 0.3f)
                 Bar(w * 0.32f, 2.dp, 1f)
@@ -123,22 +118,34 @@ private fun MiniPlayer(full: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun Icon(icon: Int, size: Dp) = Glyph(icon, tint = Ink.Primary, size = size)
+private fun Icon(icon: Int, size: Dp) = PlainIcon(icon, size, Color.White)
 
 @Composable
-private fun Bar(width: Dp, height: Dp, alpha: Float, modifier: Modifier = Modifier) =
-    Box(modifier.size(width, height).clip(CircleShape).background(Color.White.copy(alpha = alpha)))
+private fun Bar(width: Dp, height: Dp, alpha: Float, modifier: Modifier = Modifier) = PreviewBar(width, height, Color.White.copy(alpha = alpha), modifier)
 
-private const val COVER_RATIO = 1.22f
+@Composable
+internal fun PreviewBar(width: Dp, height: Dp, color: Color, modifier: Modifier = Modifier) = Box(modifier.size(width, height).clip(CircleShape).background(color))
+
+/** Fond le bas de la pochette dans l'aperçu, posé sur l'aperçu entier. */
+internal fun Modifier.previewFade() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val end = size.width * PREVIEW_RATIO / size.height
+    drawRect(
+        Brush.verticalGradient(0.66f * end to Color.Black, 0.85f * end to Color.Black.copy(alpha = 0.45f), 0.98f * end to Color.Transparent, 1f to Color.Transparent),
+        blendMode = BlendMode.DstIn,
+    )
+}
+
+internal const val PREVIEW_RATIO = 1.22f
 
 /** « petal », d'Ariana Grande. */
-private const val EXAMPLE = "https://yt3.googleusercontent.com/6LDZTIjk3nbSSsG8J0M2_ME4KWzt4MTZ7oqrZlWg-uZ1gRWnBKt9ySPibZ5l7GJ_-j6gB6hv-qLNaPE=w544-h544-l90-rj"
+internal const val PREVIEW_COVER = "https://yt3.googleusercontent.com/6LDZTIjk3nbSSsG8J0M2_ME4KWzt4MTZ7oqrZlWg-uZ1gRWnBKt9ySPibZ5l7GJ_-j6gB6hv-qLNaPE=w544-h544-l90-rj"
 
 /** La pochette d'exemple, par-dessus les anneaux d'Unison qui restent visibles sans réseau. */
 @Composable
-private fun Art(modifier: Modifier) {
+internal fun PreviewCover(modifier: Modifier) {
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF6A2F9C), Color(0xFFD9566F), Color(0xFF2B5A9A)))), contentAlignment = Alignment.Center) {
         UnisonRings(Modifier.fillMaxWidth(0.6f).aspectRatio(RINGS_RATIO))
-        AsyncImage(EXAMPLE, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        AsyncImage(PREVIEW_COVER, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }

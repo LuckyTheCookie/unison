@@ -29,10 +29,19 @@ class OnboardingTest {
     }
 
     @Test fun opensOnceForEveryoneAndALinkGoesFirst() {
-        assertEquals(OnboardingStart.OPEN, Onboarding.start(done = false, openedByLink = false))
-        assertEquals(OnboardingStart.LATER, Onboarding.start(done = false, openedByLink = true))
-        assertEquals(OnboardingStart.NEVER, Onboarding.start(done = true, openedByLink = false))
-        assertEquals(OnboardingStart.NEVER, Onboarding.start(done = true, openedByLink = true))
+        val seen = Onboarding.NEWS
+        assertEquals(OnboardingStart.OPEN, Onboarding.start(done = false, newsSeen = 0, openedByLink = false))
+        assertEquals(OnboardingStart.LATER, Onboarding.start(done = false, newsSeen = 0, openedByLink = true))
+        assertEquals(OnboardingStart.NEVER, Onboarding.start(done = true, newsSeen = seen, openedByLink = false))
+        assertEquals(OnboardingStart.NEVER, Onboarding.start(done = true, newsSeen = seen, openedByLink = true))
+    }
+
+    /** Ceux qui utilisent déjà l'app voient les nouveautés une fois ; les autres ont le choix du thème dans la présentation. */
+    @Test fun newsOpenOnceForThoseWhoAlreadyUseTheApp() {
+        assertEquals(OnboardingStart.NEWS, Onboarding.start(done = true, newsSeen = Onboarding.NEWS - 1, openedByLink = false))
+        assertEquals(OnboardingStart.LATER, Onboarding.start(done = true, newsSeen = Onboarding.NEWS - 1, openedByLink = true))
+        assertEquals(listOf(OnboardingStep.LOOK), OnboardingFlow.NEWS.steps(foss = true))
+        for (flow in OnboardingFlow.entries) assertEquals(flow != OnboardingFlow.SHORT, OnboardingStep.LOOK in flow.steps(false))
     }
 
     @Test fun aUsedAppOnlyAsksWhatItDoesNotKnow() {
@@ -43,9 +52,9 @@ class OnboardingTest {
             assertTrue(flow.returning)
             assertFalse(OnboardingStep.PROFILE in flow.steps(false) || OnboardingStep.IMPORT in flow.steps(false))
         }
-        // Le lecteur se choisit partout, sauf depuis la carte de l'accueil.
+        // Le lecteur se choisit partout, sauf depuis la carte de l'accueil et dans les nouveautés.
         for (flow in OnboardingFlow.entries) {
-            assertEquals(flow != OnboardingFlow.SHORT, OnboardingStep.PLAYER in flow.steps(false))
+            assertEquals(flow != OnboardingFlow.SHORT && flow != OnboardingFlow.NEWS, OnboardingStep.PLAYER in flow.steps(false))
             assertEquals(flow.steps(false).sorted(), flow.steps(false))
         }
     }
@@ -96,7 +105,7 @@ class OnboardingTest {
     @Test fun `la version FOSS s'annonce juste après la bienvenue`() {
         OnboardingFlow.entries.forEach { flow ->
             val steps = flow.steps(true)
-            if (flow == OnboardingFlow.SHORT) assertEquals(flow.steps(false), steps)
+            if (flow == OnboardingFlow.SHORT || flow == OnboardingFlow.NEWS) assertEquals(flow.steps(false), steps)
             else assertEquals(listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES), steps.take(3))
         }
     }

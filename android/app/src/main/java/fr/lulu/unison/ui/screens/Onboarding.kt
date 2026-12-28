@@ -113,6 +113,7 @@ import fr.lulu.unison.youtube.Quality
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import fr.lulu.unison.ui.theme.expressive
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -134,9 +135,9 @@ fun OnboardingScreen(flow: OnboardingFlow, onb: OnboardingViewModel, vm: AppView
 
     // Les touches ne traversent pas jusqu'à l'accueil, dessous.
     Box(Modifier.fillMaxSize().background(Ink.Canvas).pointerInput(Unit) {}) {
-        AuroraBackground(Night)
+        if (expressive) ExpressiveBackdrop() else AuroraBackground(Night)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (step !in listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES, OnboardingStep.DONE)) {
+            if (flow != OnboardingFlow.NEWS && step !in listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES, OnboardingStep.DONE)) {
                 // Dans l'étape d'une source, on revient au choix des sources.
                 val inSource = step == OnboardingStep.IMPORT && from != null && importing == ImportUi.Idle
                 StepBar(flow, step, if (inSource) stringResource(R.string.back) else stringResource(R.string.skip)) { if (inSource) from = null else onb.skip() }
@@ -158,6 +159,7 @@ fun OnboardingScreen(flow: OnboardingFlow, onb: OnboardingViewModel, vm: AppView
                     OnboardingStep.FOSS -> FossStep(onb::next)
                     OnboardingStep.UPDATES -> UpdatesStep(vm, onb::next)
                     OnboardingStep.PROFILE -> ProfileStep(vm, onb::next)
+                    OnboardingStep.LOOK -> LookStep(vm, news = flow == OnboardingFlow.NEWS, onb::next)
                     OnboardingStep.PLAYER -> PlayerStep(vm, onb, last = flow.steps(BuildConfig.FOSS).last() == OnboardingStep.PLAYER)
                     OnboardingStep.IMPORT -> ImportStep(vm, from, onFrom = { from = it }, onb::next)
                     OnboardingStep.ARTISTS -> ArtistsStep(vm, onb)
@@ -357,6 +359,28 @@ private fun ProfileStep(vm: AppViewModel, onNext: () -> Unit) {
     }
 }
 
+// --- Thème ---
+
+/** Unison ou Material. Le choix s'applique tout de suite : l'écran entier le montre. */
+@Composable
+private fun LookStep(vm: AppViewModel, news: Boolean, onNext: () -> Unit) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.Gutter)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), if (news) Arrangement.Center else Arrangement.Top, Alignment.CenterHorizontally) {
+            Heading(
+                stringResource(if (news) R.string.news_title else R.string.your_theme),
+                stringResource(if (news) R.string.news_theme_detail else R.string.your_theme_detail),
+            )
+            ThemeChoice(settings.material3, onPick = { vm.setMaterial3(it) }, Modifier.padding(top = 24.dp))
+            Text(
+                stringResource(R.string.you_can_change_your_mind_in_settings), style = Type.Body, color = Ink.Tertiary,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            )
+        }
+        PrimaryButton(stringResource(if (news) R.string.lets_go else R.string.continue_button), onNext, Modifier.fillMaxWidth().padding(vertical = 12.dp))
+    }
+}
+
 // --- Lecteur ---
 
 /** Pochette plein écran ou centrée. « Passer » garde le réglage actuel. */
@@ -368,7 +392,7 @@ private fun PlayerStep(vm: AppViewModel, onb: OnboardingViewModel, last: Boolean
     Column(Modifier.fillMaxSize().padding(horizontal = Space.Gutter)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Heading(stringResource(R.string.your_player), stringResource(R.string.how_do_you_want_to_see_covers))
-            PlayerCoverChoice(full, onPick = onb::pickCover, Modifier.padding(top = 24.dp))
+            PlayerCoverChoice(full, settings.material3, onPick = onb::pickCover, Modifier.padding(top = 24.dp))
             Text(
                 stringResource(R.string.you_can_change_your_mind_in_settings), style = Type.Body, color = Ink.Tertiary,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),

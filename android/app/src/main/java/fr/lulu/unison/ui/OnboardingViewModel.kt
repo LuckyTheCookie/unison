@@ -78,9 +78,10 @@ class OnboardingViewModel(app: Application, private val saved: SavedStateHandle)
         viewModelScope.launch {
             val flow = try {
                 // Seule la présentation a besoin de lire la bibliothèque avant le premier affichage.
-                if (Onboarding.start(graph.prefs.onboardingDone.first(), openedByLink) != OnboardingStart.OPEN) {
-                    _gate.value = OnboardingGate.Closed
-                    return@launch
+                when (Onboarding.start(graph.prefs.onboardingDone.first(), graph.prefs.newsSeen.first(), openedByLink)) {
+                    OnboardingStart.OPEN -> Unit
+                    OnboardingStart.NEWS -> { open(OnboardingFlow.NEWS); return@launch }
+                    OnboardingStart.LATER, OnboardingStart.NEVER -> { _gate.value = OnboardingGate.Closed; return@launch }
                 }
                 val followed = graph.library.allSubscriptions().size
                 val history = graph.library.history.first().size
@@ -138,9 +139,14 @@ class OnboardingViewModel(app: Application, private val saved: SavedStateHandle)
     }
 
     fun close() {
+        // Le choix des artistes, ouvert depuis l'accueil, ne montre pas les nouveautés : il ne les marque pas comme vues.
+        val news = (_gate.value as? OnboardingGate.Open)?.flow?.steps(BuildConfig.FOSS)?.contains(OnboardingStep.LOOK) == true
         saved.remove<String>(FLOW)
         _gate.value = OnboardingGate.Closed
-        viewModelScope.launch { graph.prefs.setOnboardingDone() }
+        viewModelScope.launch {
+            graph.prefs.setOnboardingDone()
+            if (news) graph.prefs.setNewsSeen(Onboarding.NEWS)
+        }
     }
 
     /** Un lien reçu passe devant : la présentation reviendra à la prochaine ouverture si elle n'a jamais été finie. */

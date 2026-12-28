@@ -122,7 +122,7 @@ private fun variable(res: Int, vararg weights: Int) = FontFamily(
 
 /** Inter pour l'interface, Montserrat pour le lecteur et les paroles (polices libres, licence OFL). */
 val Inter = variable(R.font.inter, 400, 500, 600, 700)
-val Montserrat = variable(R.font.montserrat, 500, 600, 700, 800)
+val Montserrat = variable(R.font.montserrat, 400, 500, 600, 700, 800)
 
 private fun inter(size: Int, weight: Int, line: Int, tracking: Float = 0f) = TextStyle(
     fontFamily = Inter, fontSize = size.sp, fontWeight = FontWeight(weight), lineHeight = line.sp, letterSpacing = tracking.em,
@@ -184,7 +184,7 @@ fun UnisonTheme(content: @Composable () -> Unit) {
     // Les deux thèmes posent le même contenu : en changer dans les réglages garde la page ouverte.
     val body = remember(content) { movableContentOf { CompositionLocalProvider(LocalContentColor provides Ink.Primary, content = content) } }
     if (skin.expressive) {
-        MaterialExpressiveTheme(colorScheme = skin.scheme, motionScheme = MotionScheme.expressive(), typography = ExpressiveTypography) { body() }
+        MaterialExpressiveTheme(colorScheme = skin.scheme, motionScheme = MotionScheme.expressive(), typography = remember(skin.font) { expressiveTypography(skin.font.family) }) { body() }
     } else {
         MaterialTheme(colorScheme = skin.scheme) { body() }
     }

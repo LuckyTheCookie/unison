@@ -7,11 +7,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.materialkolor.hct.Hct
+import fr.lulu.unison.data.Settings
+import fr.lulu.unison.ui.theme.AppFont
 import fr.lulu.unison.ui.theme.CoverSeed
+import fr.lulu.unison.ui.theme.Look
 import fr.lulu.unison.ui.theme.Skin
 import fr.lulu.unison.ui.theme.Symbols
+import fr.lulu.unison.ui.theme.TypeSet
 import fr.lulu.unison.ui.theme.UNISON_SEED
 import fr.lulu.unison.ui.theme.expressiveSkin
+import fr.lulu.unison.ui.theme.skinFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -49,8 +54,38 @@ class SkinTest {
 
     @Test
     fun classicIsTheDefault() {
-        assertFalse(fr.lulu.unison.data.Settings().material3)
+        assertFalse(Settings().material3)
         assertEquals(Skin.Classic, Skin.current)
+    }
+
+    @Test
+    fun fontAndIconsFollowTheThemeUntilChosen() {
+        assertEquals(Skin.Classic, skinFor(Look(), UNISON_SEED))
+        assertFalse(Look().bold)
+        assertTrue(Look(material3 = true).bold)
+        assertEquals(null, Look(material3 = true).iconsFor(bold = true))
+        assertEquals(false, Look(material3 = true).iconsFor(bold = false))
+        assertEquals(true, Look().iconsFor(bold = true))
+    }
+
+    /** Une police choisie s'applique partout, sans toucher aux tailles ni aux couleurs du thème. */
+    @Test
+    fun aChosenFontReplacesEveryOther() {
+        val skin = skinFor(Look(font = AppFont.FLEX, boldIcons = true), UNISON_SEED)
+        assertTrue(skin.boldIcons)
+        assertFalse(skin.expressive)
+        assertEquals(Skin.Classic.ink, skin.ink)
+        fun all(t: TypeSet) = with(t) { listOf(caption, body, label, row, title, heading, section, hero, button, playerTitle, playerArtist, lyric, time) }
+        assertTrue(all(skin.type).all { it.fontFamily == AppFont.FLEX.family })
+        assertEquals(all(Skin.Classic.type).map { it.fontSize to it.fontWeight }, all(skin.type).map { it.fontSize to it.fontWeight })
+    }
+
+    /** Les pochettes en forme sont la signature de Material : le plein écran d'Unison n'y est pas repris d'office. */
+    @Test
+    fun eachThemeKeepsItsOwnCoverSetting() {
+        assertTrue(Settings().fullCover)
+        assertFalse(Settings(material3 = true).fullCover)
+        assertTrue(Settings(material3 = true, classicFullCover = false, materialFullCover = true).fullCover)
     }
 
     /** Quelle que soit la pochette, tout texte se lit : au moins 4,5:1 sur chaque fond où l'app le pose. */

@@ -82,6 +82,7 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
 import fr.lulu.unison.youtube.ArtistItem
 import fr.lulu.unison.youtube.Section
 import fr.lulu.unison.youtube.SongItem
@@ -152,7 +153,7 @@ fun HomeScreen(vm: AppViewModel) {
     val known = history.size >= 5 || favorites.size >= 3 || playlists.isNotEmpty()
     val personal = known || !found.isEmpty
 
-    PullToRefreshBox(refreshing, vm::refreshHome, Modifier.fillMaxSize().background(HomeGlow).statusBarsPadding()) {
+    PullToRefreshBox(refreshing, vm::refreshHome, Modifier.fillMaxSize().then(if (expressive) Modifier else Modifier.background(HomeGlow)).statusBarsPadding()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
         item(key = "head", contentType = "head") {
             Row(Modifier.fillMaxWidth().padding(start = Space.Gutter, end = 6.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

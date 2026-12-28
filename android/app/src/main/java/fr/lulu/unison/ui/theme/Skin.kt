@@ -37,10 +37,13 @@ data class TypeSet(
 
 /**
  * L'allure de toute l'app. [Classic] est l'identité d'Unison ; l'habillage Material 3, choisi dans les réglages,
- * tire ses couleurs de la pochette en cours (voir [expressiveSkin]).
+ * tire ses couleurs de la pochette en cours (voir [expressiveSkin]). La police et les icônes se choisissent à part, voir [Look].
  */
 @Immutable
-class Skin(val expressive: Boolean, val ink: InkSet, val radius: RadiusSet, val type: TypeSet, val scheme: ColorScheme) {
+class Skin(
+    val expressive: Boolean, val ink: InkSet, val radius: RadiusSet, val type: TypeSet, val scheme: ColorScheme,
+    val font: AppFont = AppFont.THEME, val boldIcons: Boolean = expressive,
+) {
     companion object {
         val Classic = Skin(expressive = false, ink = ClassicInk, radius = ClassicRadius, type = ClassicType, scheme = classicScheme(ClassicInk))
 

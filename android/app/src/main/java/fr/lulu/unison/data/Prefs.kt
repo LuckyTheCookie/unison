@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import fr.lulu.unison.ui.theme.AppFont
+import fr.lulu.unison.ui.theme.Look
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -49,11 +51,17 @@ data class Settings(
     val reduceMotion: Boolean = false,
     /** Habillage Material 3 Expressive, à la place de l'allure d'Unison. */
     val material3: Boolean = false,
+    /** Police de toute l'app. */
+    val font: AppFont = AppFont.THEME,
+    /** Icônes grasses ; null : celles de l'habillage. */
+    val boldIcons: Boolean? = null,
     /** Dossiers du téléphone dont la musique apparaît dans « Mes fichiers » (« Music/ », « Download/Rap/ »…). */
     val localFolders: Set<String> = emptySet(),
     /** Compléter la pochette, l'artiste ou l'album qui manquent à un fichier d'après YouTube Music. */
     val enrichLocal: Boolean = true,
 ) {
+    val look: Look get() = Look(material3, font, boldIcons)
+
     /** Pochette bord à bord dans l'habillage choisi : chacun garde son réglage. */
     val fullCover: Boolean get() = if (material3) materialFullCover else classicFullCover
 
@@ -130,6 +138,9 @@ class Prefs(private val context: Context) : TrustedGuests {
     private val kFallback = booleanPreferencesKey("fallback_youtube")
     private val kReduceMotion = booleanPreferencesKey("reduce_motion")
     private val kMaterial3 = booleanPreferencesKey("material3")
+    private val kFont = stringPreferencesKey("app_font")
+    private val kBoldIcons = booleanPreferencesKey("bold_icons")
+    private val kNewsSeen = intPreferencesKey("news_seen")
     private val kLocalFolders = stringSetPreferencesKey("local_folders")
     private val kEnrichLocal = booleanPreferencesKey("enrich_local")
     private val kWrappedSeen = stringSetPreferencesKey("wrapped_seen")
@@ -159,6 +170,8 @@ class Prefs(private val context: Context) : TrustedGuests {
             fallbackToYouTube = p[kFallback] ?: true,
             reduceMotion = p[kReduceMotion] ?: false,
             material3 = p[kMaterial3] ?: false,
+            font = AppFont.entries.firstOrNull { it.name == p[kFont] } ?: AppFont.THEME,
+            boldIcons = p[kBoldIcons],
             localFolders = p[kLocalFolders] ?: emptySet(),
             enrichLocal = p[kEnrichLocal] ?: true,
         )
@@ -170,6 +183,10 @@ class Prefs(private val context: Context) : TrustedGuests {
     /** La présentation de l'app a été vue, passée, ou jugée inutile (bibliothèque déjà remplie). */
     val onboardingDone: Flow<Boolean> = context.store.data.map { it[kOnboarding] ?: false }
     suspend fun setOnboardingDone() { context.store.edit { it[kOnboarding] = true } }
+
+    /** Dernières nouveautés présentées à l'ouverture, voir [Onboarding.NEWS][fr.lulu.unison.onboarding.Onboarding.NEWS]. */
+    val newsSeen: Flow<Int> = context.store.data.map { it[kNewsSeen] ?: 0 }
+    suspend fun setNewsSeen(version: Int) { context.store.edit { it[kNewsSeen] = version } }
 
     /** Version FOSS seulement : les mises à jour depuis GitHub, coupées tant qu'on ne les a pas acceptées. */
     val autoUpdate: Flow<Boolean> = context.store.data.map { it[kAutoUpdate] ?: false }
@@ -225,6 +242,8 @@ class Prefs(private val context: Context) : TrustedGuests {
     suspend fun setFallbackToYouTube(on: Boolean) { context.store.edit { it[kFallback] = on } }
     suspend fun setReduceMotion(on: Boolean) { context.store.edit { it[kReduceMotion] = on } }
     suspend fun setMaterial3(on: Boolean) { context.store.edit { it[kMaterial3] = on } }
+    suspend fun setFont(font: AppFont) { context.store.edit { it[kFont] = font.name } }
+    suspend fun setBoldIcons(on: Boolean?) { context.store.edit { if (on == null) it.remove(kBoldIcons) else it[kBoldIcons] = on } }
     suspend fun setLocalFolders(folders: Set<String>) { context.store.edit { it[kLocalFolders] = folders } }
     suspend fun setEnrichLocal(on: Boolean) { context.store.edit { it[kEnrichLocal] = on } }
 

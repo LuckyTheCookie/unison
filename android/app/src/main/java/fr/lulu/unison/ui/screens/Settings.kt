@@ -195,7 +195,8 @@ fun SettingsScreen(vm: AppViewModel) {
             Label(stringResource(R.string.app))
             GlassPanel(Modifier.fillMaxWidth()) {
                 PageRow(SettingsPage.Appearance, R.drawable.ic_sparkles_line, listOf(
-                    if (settings.fullCover) stringResource(R.string.full_screen_cover) else stringResource(R.string.centered_cover),
+                    stringResource(if (settings.material3) R.string.theme_material else R.string.theme_unison),
+                    stringResource(if (settings.fullCover) R.string.full_screen_cover else if (settings.material3) R.string.shaped_cover else R.string.centered_cover),
                     if (settings.animatedBackground) stringResource(R.string.animated_background) else stringResource(R.string.static_background),
                     if (settings.reduceMotion) stringResource(R.string.reduced_animations) else stringResource(R.string.full_animations),
                 ).joinToString(" · "))
@@ -476,11 +477,20 @@ private fun FolderRow(folder: AudioFolder, checked: Boolean, partial: Boolean, o
 @Composable
 private fun AppearancePage(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    Label(stringResource(R.string.player_cover), top = 4.dp)
+    Label(stringResource(R.string.theme), top = 4.dp)
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        PlayerCoverChoice(settings.fullCover, onPick = { vm.setFullCover(it) }, Modifier.align(Alignment.CenterHorizontally))
-        Text(stringResource(R.string.a_cover_too_small_to_fill_the), style = Type.Caption, color = Ink.Tertiary)
+        ThemeChoice(settings.material3, onPick = { vm.setMaterial3(it) }, Modifier.align(Alignment.CenterHorizontally))
+        Text(stringResource(R.string.theme_detail), style = Type.Caption, color = Ink.Tertiary)
     }
+    Label(stringResource(R.string.player_cover))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        PlayerCoverChoice(settings.fullCover, settings.material3, onPick = { vm.setFullCover(it) }, Modifier.align(Alignment.CenterHorizontally))
+        Text(stringResource(if (settings.material3) R.string.a_cover_too_small_keeps_its_shape else R.string.a_cover_too_small_to_fill_the), style = Type.Caption, color = Ink.Tertiary)
+    }
+    Label(stringResource(R.string.font))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 8.dp)) { FontChoice(settings.font) { vm.setFont(it) } }
+    Label(stringResource(R.string.icons))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) { IconChoice(settings.look.bold) { vm.setBoldIcons(it) } }
     Label(stringResource(R.string.animations))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         SwitchRow(stringResource(R.string.animated_background), stringResource(R.string.the_background_made_from_the_cover), settings.animatedBackground) {
@@ -607,11 +617,6 @@ private fun DeveloperPage(vm: AppViewModel) {
         SwitchRow(stringResource(R.string.ignore_the_minimum_number_of_plays), stringResource(R.string.a_wrapped_opens_from_a_single_play, WrappedStats.MIN_PLAYS), noMin) { vm.setDevWrappedNoMin(!noMin) }
         Text(stringResource(R.string.plays_recorded_periods, home.entries.sumOf { it.plays }, home.entries.size), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    Label(stringResource(R.string.appearance))
-    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        SwitchRow(stringResource(R.string.material_3), stringResource(R.string.material_3_detail), settings.material3) { vm.setMaterial3(!settings.material3) }
-    }
     Label(stringResource(R.string.in_the_car))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         GlassButton(stringResource(R.string.simulate_a_ride, SimulatedCar.DRIVER.name), { vm.simulateRide(); nav.together() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_car_fill)
@@ -619,6 +624,8 @@ private fun DeveloperPage(vm: AppViewModel) {
     }
     Label(stringResource(R.string.menu))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        GlassButton(stringResource(R.string.show_the_news_again), { nav.onboarding(OnboardingFlow.NEWS) }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
         GlassButton(stringResource(R.string.hide_the_developer_menu), { vm.setDevMode(false); nav.back() }, Modifier.fillMaxWidth(), tint = Ink.Danger)
     }
 }

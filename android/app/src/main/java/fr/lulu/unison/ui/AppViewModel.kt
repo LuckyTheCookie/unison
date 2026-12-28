@@ -119,6 +119,7 @@ import kotlinx.coroutines.withContext
 import fr.lulu.unison.wrapped.Wrapped
 import fr.lulu.unison.wrapped.WrappedCard
 import fr.lulu.unison.wrapped.WrappedPeriod
+import fr.lulu.unison.ui.theme.AppFont
 import fr.lulu.unison.ui.theme.SkinController
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -240,7 +241,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Tant que la pochette d'un titre est cherchée, les couleurs du précédent restent.
         val cover = combine(currentItem, playerCovers, ::Pair).filter { (item, covers) -> !covers.waiting(item?.track) }
             .map { (item, covers) -> covers.of(item?.track) }.onStart { emit(null) }
-        it.start(graph.prefs.settings.map { s -> s.material3 }, cover)
+        it.start(graph.prefs.settings.map { s -> s.look }, cover)
     }
 
     init {
@@ -1359,6 +1360,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setBassLevel(level: Int) = viewModelScope.launch { graph.prefs.setBassLevel(level) }
     fun setReduceMotion(on: Boolean) = viewModelScope.launch { graph.prefs.setReduceMotion(on) }
     fun setMaterial3(on: Boolean) = viewModelScope.launch { graph.prefs.setMaterial3(on) }
+    fun setFont(font: AppFont) = viewModelScope.launch { graph.prefs.setFont(font) }
+    fun setBoldIcons(on: Boolean) = viewModelScope.launch { graph.prefs.setBoldIcons(settings.value.look.iconsFor(on)) }
 
     // --- Sources audio ---
 

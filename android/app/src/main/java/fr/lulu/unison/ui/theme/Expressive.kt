@@ -21,11 +21,11 @@ import fr.lulu.unison.R
 // --- Polices (licence OFL) ---
 
 /** Bricolage Grotesque, pour les grands titres : [width] de 75 (étroite) à 100. */
-private fun bricolage(width: Float, vararg weights: Int) = FontFamily(
+private fun bricolage(width: Float, optical: Float, vararg weights: Int) = FontFamily(
     weights.map { w ->
         Font(
             R.font.bricolage_grotesque, FontWeight(w),
-            variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(width), FontVariation.Setting("opsz", 48f)),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(width), FontVariation.Setting("opsz", optical)),
         )
     },
 )
@@ -40,7 +40,9 @@ private fun flex(width: Float, round: Float, vararg weights: Int) = FontFamily(
     },
 )
 
-val Bricolage = bricolage(100f, 200, 300, 400, 500, 600, 700, 800)
+val Bricolage = bricolage(100f, 48f, 200, 300, 400, 500, 600, 700, 800)
+/** La même, dessinée pour les petits textes. */
+val BricolageText = bricolage(100f, 14f, 200, 300, 400, 500, 600, 700, 800)
 val Flex = flex(100f, 100f, 400, 500, 600, 700, 800)
 
 /** Plus large, pour les boutons et ce qui est choisi. */
@@ -68,12 +70,12 @@ internal val ExpressiveType = TypeSet(
     time = text(13, 700, 16).copy(fontFeatureSettings = "tnum"),
 )
 
-/** L'échelle typographique des composants Material : Bricolage en grand, Google Sans Flex en petit. */
-internal val ExpressiveTypography: Typography by lazy {
-    val base = Typography(fontFamily = Flex)
-    fun TextStyle.brand(weight: Int = 800) = copy(fontFamily = Bricolage, fontWeight = FontWeight(weight), letterSpacing = (-0.02f).em)
-    fun TextStyle.strong() = copy(fontFamily = FlexWide, fontWeight = FontWeight(700))
-    base.copy(
+/** L'échelle typographique des composants Material : Bricolage en grand, Google Sans Flex en petit, ou [chosen] partout. */
+internal fun expressiveTypography(chosen: FontFamily?): Typography {
+    val base = Typography(fontFamily = chosen ?: Flex)
+    fun TextStyle.brand(weight: Int = 800) = copy(fontFamily = chosen ?: Bricolage, fontWeight = FontWeight(weight), letterSpacing = (-0.02f).em)
+    fun TextStyle.strong() = copy(fontFamily = chosen ?: FlexWide, fontWeight = FontWeight(700))
+    return base.copy(
         displayLarge = base.displayLarge.brand(), displayMedium = base.displayMedium.brand(), displaySmall = base.displaySmall.brand(),
         headlineLarge = base.headlineLarge.brand(), headlineMedium = base.headlineMedium.brand(), headlineSmall = base.headlineSmall.brand(),
         titleLarge = base.titleLarge.brand(700),
