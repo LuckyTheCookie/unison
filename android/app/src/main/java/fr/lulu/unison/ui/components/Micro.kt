@@ -63,6 +63,8 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Motion
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
+import fr.lulu.unison.ui.theme.Symbols
+import fr.lulu.unison.ui.theme.expressive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -113,7 +115,7 @@ fun HeartButton(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.matchParentSize().clip(CircleShape).background(Ink.FillHover)
+            Modifier.matchParentSize().clip(if (expressive && on) Radius.Control else CircleShape).background(if (expressive && on) Ink.Accent else Ink.FillHover)
                 .semantics { contentDescription = if (on) tr(R.string.remove_from_favorites) else tr(R.string.add_to_favorites); role = Role.Button }
                 .pressable(scale = 0.88f) {
                     haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOff else HapticFeedbackType.Confirm)
@@ -122,8 +124,8 @@ fun HeartButton(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painterResource(if (on) R.drawable.ic_heart_fill else R.drawable.ic_heart_line), contentDescription = null,
-                tint = if (on) Ink.Accent else Ink.Primary,
+                painterResource(Symbols.of(if (on) R.drawable.ic_heart_fill else R.drawable.ic_heart_line)), contentDescription = null,
+                tint = if (!on) Ink.Primary else if (expressive) Ink.OnAccent else Ink.Accent,
                 modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
             )
         }

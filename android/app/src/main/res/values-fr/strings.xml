@@ -998,6 +998,8 @@
     <string name="a_cover_too_small_to_fill_the">Une pochette trop petite pour remplir l\'écran reste centrée.</string>
     <string name="animations">Animations</string>
     <string name="the_background_made_from_the_cover">Le fond tiré de la pochette ondule doucement. Le couper économise un peu de batterie.</string>
+    <string name="material_3">Material 3</string>
+    <string name="material_3_detail">Une autre allure pour toute l’app : couleurs de la pochette, grosses lettres et formes qui bougent.</string>
     <string name="reduce_animations">Réduire les animations</string>
     <string name="the_cover_player_progress_bar_lyrics">La pochette, le lecteur, la barre de lecture, les paroles et le libellé de qualité changent sans transition.</string>
     <string name="the_developer_menu_is_already_on">Le menu développeur est déjà activé</string>

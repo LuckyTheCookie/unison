@@ -238,7 +238,7 @@ internal fun LyricStrip(lyrics: Lyrics, vm: AppViewModel, onOpen: () -> Unit, mo
 }
 
 private val STRIP_HEIGHT = 24.dp
-private val StripStyle = Type.PlayerArtist.copy(fontWeight = FontWeight(600), lineHeight = 20.sp)
+private val StripStyle get() = Type.PlayerArtist.copy(fontWeight = FontWeight(600), lineHeight = 20.sp)
 
 /** Un mot de la ligne : ses caractères [from, to) dans le texte et le moment où il est chanté. */
 private class WordSpan(val from: Int, val to: Int, val startMs: Long, val endMs: Long) {

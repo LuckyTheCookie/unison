@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.theme.Montserrat
+import fr.lulu.unison.ui.theme.ClassicType
 import fr.lulu.unison.ui.theme.Type
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -269,11 +270,12 @@ object WrappedPalette {
 
 /** Gros texte des pages du Wrapped. */
 object WrappedType {
-    private val Base = Type.Hero.copy(fontFamily = Montserrat)
+    // Wrapped garde ses lettres et ses couleurs dans tous les habillages.
+    private val Base = ClassicType.hero.copy(fontFamily = Montserrat)
     val Display = Base.copy(fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight(800))
     val Big = Base.copy(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight(800))
     val Mid = Base.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(700))
-    val Lead = Type.Title.copy(fontSize = 18.sp, lineHeight = 24.sp)
+    val Lead = ClassicType.title.copy(fontSize = 18.sp, lineHeight = 24.sp)
 }
 
 /** Teinte des textes secondaires sur les fonds colorés. */

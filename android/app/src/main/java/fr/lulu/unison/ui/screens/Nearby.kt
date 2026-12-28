@@ -177,7 +177,7 @@ internal fun Bubbles(me: String, color: Int, people: List<NearbyPerson>, onPick:
 private fun PersonBubble(p: NearbyPerson, size: Dp, modifier: Modifier = Modifier) {
     if (!p.inCar) return Avatar(p.name, colorOf(p.name), size, modifier)
     Box(modifier.size(size).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) {
-        Glyph(R.drawable.ic_car_fill, tint = Color.Black, size = size * 0.5f)
+        Glyph(R.drawable.ic_car_fill, tint = Ink.OnAccent, size = size * 0.5f)
     }
 }
 
@@ -212,7 +212,7 @@ fun JoinRequestDialog(request: JoinRequest, inCar: Boolean, onAnswer: (accept: B
             Box(
                 Modifier.size(24.dp).clip(Radius.Control).background(if (always) Ink.Accent else Color.Transparent).border(1.5.dp, if (always) Ink.Accent else Ink.Tertiary, Radius.Control),
                 contentAlignment = Alignment.Center,
-            ) { if (always) Glyph(R.drawable.ic_check_line, tint = Color.Black, size = 16.dp) }
+            ) { if (always) Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 16.dp) }
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.let_in_directly_next_time, request.name), style = Type.Body, color = Ink.Secondary)
         }

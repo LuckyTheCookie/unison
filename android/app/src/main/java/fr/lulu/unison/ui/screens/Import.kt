@@ -82,6 +82,7 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
 
 /** Types de fichiers proposés par le sélecteur : les exports CSV portent des types variés selon l'appareil. */
 private val CsvTypes = arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")
@@ -265,7 +266,7 @@ private fun Option(title: String, detail: String, checked: Boolean, role: Role, 
         Spacer(Modifier.width(12.dp))
         val shape = if (role == Role.RadioButton) CircleShape else RoundedCornerShape(8.dp)
         Box(Modifier.size(26.dp).clip(shape).background(if (checked) Ink.Accent else Ink.FillStrong), contentAlignment = Alignment.Center) {
-            if (checked) Glyph(R.drawable.ic_check_line, tint = Color.White, size = 18.dp)
+            if (checked) Glyph(R.drawable.ic_check_line, tint = if (expressive) Ink.OnAccent else Color.White, size = 18.dp)
         }
     }
 }

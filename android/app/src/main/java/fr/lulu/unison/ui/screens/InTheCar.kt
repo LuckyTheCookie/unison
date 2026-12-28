@@ -61,7 +61,7 @@ fun InTheCar(vm: AppViewModel, hostName: String, onAdd: () -> Unit) {
     var leaving by remember { mutableStateOf(false) }
 
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_car_fill, tint = Color.Black, size = 30.dp) }
+        Box(Modifier.size(56.dp).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_car_fill, tint = Ink.OnAccent, size = 30.dp) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.youre_in_someones_car, hostName), style = Type.Heading, color = Ink.Primary)

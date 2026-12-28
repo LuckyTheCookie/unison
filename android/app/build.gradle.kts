@@ -128,6 +128,8 @@ ksp {
 kotlin {
     compilerOptions {
         optIn.add("androidx.media3.common.util.UnstableApi")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
 }
 
@@ -185,6 +187,8 @@ dependencies {
 
     implementation(libs.backdrop)
     implementation(libs.reorderable)
+    // Palette de l'habillage Material 3, tirée de la pochette.
+    implementation(libs.material.color.utilities)
 
     // Profil de référence : le code des parcours courants est compilé à l'installation, pas au premier usage.
     implementation(libs.androidx.profileinstaller)

@@ -210,9 +210,9 @@ class MainActivity : ComponentActivity() {
     /** L'écran d'ouverture, accueil ou présentation, est prêt à être dessiné. */
     private var ready = false
 
-    /** Garde le logo du lancement tant qu'on ne sait pas s'il faut montrer la présentation, plutôt qu'un écran noir. */
+    /** Garde le logo du lancement tant qu'on ne sait ni s'il faut montrer la présentation, ni quel habillage : plutôt lui qu'un écran noir. */
     private fun holdSplash() {
-        if (onboarding.gate.value != OnboardingGate.Undecided) return
+        if (onboarding.gate.value != OnboardingGate.Undecided && vm.skin.ready.value) return
         val content = findViewById<View>(android.R.id.content)
         val deadline = SystemClock.uptimeMillis() + SPLASH_MAX_MS
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -301,7 +301,8 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     val pageBack = remember { PageBack() }
     // Le fond de l'app ne bouge plus quand le lecteur le couvre entièrement.
     val gate by onboarding.gate.collectAsStateWithLifecycle()
-    SideEffect { if (gate != OnboardingGate.Undecided) onReady() }
+    val skinReady by vm.skin.ready.collectAsStateWithLifecycle()
+    SideEffect { if (gate != OnboardingGate.Undecided && skinReady) onReady() }
     val playerCovers by remember { derivedStateOf { sheet.progress >= 1f } }
     var togetherOpen by rememberSaveable { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }

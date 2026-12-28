@@ -76,7 +76,9 @@ import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
+import fr.lulu.unison.ui.theme.Symbols
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
 import fr.lulu.unison.youtube.YtParser
 
 fun formatTime(ms: Long): String {
@@ -85,10 +87,10 @@ fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-/** Icône Mingcute (ressource vectorielle), teintée. */
+/** Icône Mingcute (ressource vectorielle), teintée ; son équivalent gras en Material 3. */
 @Composable
 fun Glyph(@DrawableRes res: Int, modifier: Modifier = Modifier, tint: Color = Ink.Primary, size: Dp = 24.dp) {
-    Icon(painterResource(res), contentDescription = null, modifier = modifier.size(size), tint = tint)
+    Icon(painterResource(Symbols.of(res)), contentDescription = null, modifier = modifier.size(size), tint = tint)
 }
 
 @Composable
@@ -103,6 +105,7 @@ fun IconBtn(
     background: Color = Color.Transparent,
     enabled: Boolean = true,
 ) {
+    if (expressive) return ExpressiveIconBtn(icon, label, onClick, modifier, size, iconSize, tint, background, enabled)
     Box(
         modifier.size(size).clip(CircleShape).background(background).pressable(enabled, scale = 0.88f, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -249,10 +252,12 @@ fun TrackRow(
                 }
             }
             if (showCover) {
+                // En Material 3, la pochette du titre en cours prend la forme qu'elle a dans le lecteur.
+                val shape = if (!expressive) RoundedCornerShape(8.dp) else if (current) imageShape(track.id) else Radius.Control
                 Box(contentAlignment = Alignment.Center) {
-                    Cover(track.cover, 46.dp, shape = RoundedCornerShape(8.dp))
+                    Cover(track.cover, 46.dp, shape = shape)
                     if (current && index == null) {
-                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(46.dp).clip(shape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
                             PlayingBars(playing)
                         }
                     }
@@ -285,7 +290,7 @@ fun SelectionCheck(checked: Boolean, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(24.dp).graphicsLayer { scaleX = fill; scaleY = fill; alpha = fill.coerceIn(0f, 1f) }.clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) {
-            Glyph(R.drawable.ic_check_line, tint = Color.Black, size = 16.dp)
+            Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 16.dp)
         }
     }
 }
@@ -341,13 +346,14 @@ fun GlassPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.clip(shape).background(Ink.Fill).border(0.5.dp, Ink.Hairline, shape).padding(padding),
+        modifier.clip(shape).background(Ink.Fill).then(if (expressive) Modifier else Modifier.border(0.5.dp, Ink.Hairline, shape)).padding(padding),
         content = content,
     )
 }
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (expressive) return ExpressiveChip(text, selected, onClick, modifier)
     Box(
         modifier.height(36.dp).clip(Radius.Control)
             .background(if (selected) Ink.ButtonBg else Ink.Fill)
@@ -360,7 +366,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 @Composable
 fun MetaChip(text: String, @DrawableRes icon: Int? = null) {
     Row(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(Ink.Fill).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.clip(if (expressive) Radius.Pill else RoundedCornerShape(9.dp)).background(Ink.Fill).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Glyph(icon, tint = Ink.Secondary, size = 14.dp); Spacer(Modifier.width(6.dp)) }
@@ -376,6 +382,7 @@ fun PrimaryButton(
     @DrawableRes icon: Int? = null,
     enabled: Boolean = true,
 ) {
+    if (expressive) return ExpressivePrimaryButton(text, onClick, modifier, icon, enabled)
     Row(
         modifier.heightIn(min = 46.dp).clip(Radius.Control).background(Ink.ButtonBg).pressable(enabled, onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
@@ -394,6 +401,7 @@ fun GlassButton(
     tint: Color = Ink.Primary,
     enabled: Boolean = true,
 ) {
+    if (expressive) return ExpressiveTonalButton(text, onClick, modifier, icon, tint, enabled)
     Row(
         modifier.heightIn(min = 46.dp).clip(Radius.Control).background(Ink.FillHover).pressable(enabled, onClick = onClick)
             .padding(horizontal = if (text == null) 13.dp else 18.dp),
@@ -411,7 +419,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
         Text(title, style = Type.Section, color = Ink.Primary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (action != null && onAction != null) {
             Text(
-                action, style = Type.Label, color = Ink.Secondary,
+                action, style = Type.Label, color = if (expressive) Ink.Accent else Ink.Secondary,
                 modifier = Modifier.clip(Radius.Control).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
@@ -420,6 +428,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
 
 @Composable
 fun Spinner(modifier: Modifier = Modifier, size: Dp = 26.dp, color: Color = Ink.Secondary) {
+    if (expressive) return ExpressiveLoading(size * 1.35f, if (color == Ink.Secondary) Ink.Accent else color, modifier)
     val t = rememberInfiniteTransition(label = "spin")
     val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
     androidx.compose.foundation.Canvas(modifier.size(size).graphicsLayer { rotationZ = angle }) {
@@ -445,8 +454,8 @@ fun Notice(
     onAction: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (icon != null) { Glyph(icon, tint = Ink.Tertiary, size = 40.dp); Spacer(Modifier.height(14.dp)) }
-        Text(title, style = Type.Title, color = Ink.Primary, textAlign = TextAlign.Center)
+        if (icon != null) { if (expressive) ShapedIcon(icon) else Glyph(icon, tint = Ink.Tertiary, size = 40.dp); Spacer(Modifier.height(14.dp)) }
+        Text(title, style = if (expressive) Type.Heading else Type.Title, color = Ink.Primary, textAlign = TextAlign.Center)
         if (detail != null) {
             Spacer(Modifier.height(6.dp))
             Text(detail, style = Type.Body, color = Ink.Secondary, textAlign = TextAlign.Center)
@@ -461,10 +470,10 @@ fun Notice(
 /** En-tête d'écran avec bouton retour. */
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(if (expressive) 64.dp else 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconBtn(R.drawable.ic_left_line, stringResource(R.string.back), onBack)
         else Spacer(Modifier.width(14.dp))
-        Text(title, style = Type.Title, color = Ink.Primary, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = if (expressive) Type.Section else Type.Title, color = Ink.Primary, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
 }
@@ -474,7 +483,7 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, 
 fun Avatar(name: String, color: Int, size: Dp = 36.dp, modifier: Modifier = Modifier) {
     val bg = Color(color)
     val dark = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) > 0.6f
-    Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(if (expressive) imageShape(name) else CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Text(
             name.trim().take(1).uppercase().ifEmpty { "?" },
             style = Type.Button.copy(fontSize = (size.value * 0.42f).sp),

@@ -92,6 +92,8 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Motion
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
+import fr.lulu.unison.ui.components.ExpressiveSwitch
 import kotlinx.coroutines.delay
 
 /**
@@ -310,6 +312,7 @@ private fun ModeBtn(icon: Int, label: String, on: Boolean, onClick: () -> Unit) 
 /** Interrupteur discret. */
 @Composable
 fun Toggle(on: Boolean, modifier: Modifier = Modifier) {
+    if (expressive) return ExpressiveSwitch(on, modifier)
     val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "toggle")
     Box(modifier.size(width = 44.dp, height = 26.dp).clip(Radius.Pill).background(if (on) Ink.Accent else Ink.FillStrong)) {
         Canvas(Modifier.fillMaxSize()) {

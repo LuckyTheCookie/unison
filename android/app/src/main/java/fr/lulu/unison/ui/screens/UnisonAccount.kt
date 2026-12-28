@@ -53,6 +53,7 @@ import fr.lulu.unison.ui.components.GlassPanel
 import fr.lulu.unison.ui.components.PrimaryButton
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
+import fr.lulu.unison.ui.theme.Symbols
 import fr.lulu.unison.ui.theme.Type
 
 /** Where the privacy policy lives (French; the page links to its English version). */
@@ -147,7 +148,7 @@ private fun SignInForm(
         Box(
             Modifier.size(64.dp).clip(CircleShape).background(Ink.Accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_user_fill), null, Modifier.size(30.dp), tint = Ink.Accent) }
+        ) { Icon(painterResource(Symbols.of(R.drawable.ic_user_fill)), null, Modifier.size(30.dp), tint = Ink.Accent) }
         Text(
             if (creating) stringResource(R.string.create_your_account) else stringResource(R.string.welcome_back),
             style = Type.Title, color = Ink.Primary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp),
@@ -211,7 +212,7 @@ private fun Field(
         Modifier.fillMaxWidth().height(54.dp).clip(Radius.Item).background(Ink.Fill).border(1.dp, border, Radius.Item).padding(start = 14.dp, end = if (onReveal != null) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = if (focused) Ink.Accent else Ink.Tertiary)
+        Icon(painterResource(Symbols.of(icon)), null, Modifier.size(20.dp), tint = if (focused) Ink.Accent else Ink.Tertiary)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text(hint, style = Type.Row, color = Ink.Tertiary)

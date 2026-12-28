@@ -14,6 +14,7 @@ import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.PowerManager
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
@@ -46,6 +48,8 @@ import coil3.toBitmap
 import fr.lulu.unison.offline.OfflineArt
 import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.youtube.YtParser
+import fr.lulu.unison.ui.theme.Ink
+import fr.lulu.unison.ui.theme.expressive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -163,6 +167,12 @@ fun KawarpBackground(
     /** Reçoit la luminosité (0 à 1) de la pochette affichée. */
     onBrightness: (Float) -> Unit = {},
 ) {
+    // En Material 3, un aplat de la couleur de la pochette ; il change en fondu, au dessin seulement.
+    if (expressive) {
+        val canvas = animateColorAsState(Ink.Canvas, tween(700), label = "fond")
+        Box(modifier.drawBehind { drawRect(canvas.value) })
+        return
+    }
     val context = LocalContext.current
     val placeholder = remember { Backdrop(KawarpBlur.placeholderBitmap) }
     val shader = remember { RuntimeShader(KAWARP_AGSL) }
