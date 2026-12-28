@@ -418,8 +418,9 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? 
     Row(modifier.fillMaxWidth().padding(start = Space.Gutter, end = if (action != null) 6.dp else Space.Gutter, top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Type.Section, color = Ink.Primary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (action != null && onAction != null) {
-            Text(
-                action, style = Type.Label, color = if (expressive) Ink.Accent else Ink.Secondary,
+            if (expressive) ExpressiveSmallButton(action, onAction, Modifier.padding(end = 6.dp))
+            else Text(
+                action, style = Type.Label, color = Ink.Secondary,
                 modifier = Modifier.clip(Radius.Control).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }

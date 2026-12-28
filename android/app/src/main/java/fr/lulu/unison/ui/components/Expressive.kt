@@ -93,6 +93,12 @@ internal fun ExpressiveTonalButton(text: String?, onClick: () -> Unit, modifier:
     }
 }
 
+/** Petit bouton d'une rangée (« Tout lire », « Historique ») : il change de forme sous le doigt. */
+@Composable
+internal fun ExpressiveSmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = FilledTonalButton(
+    onClick, shapes = ButtonDefaults.shapesFor(40.dp), modifier = modifier.heightIn(min = 40.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+) { Text(text, style = Type.Label, maxLines = 1) }
+
 @Composable
 internal fun ExpressiveIconBtn(
     @DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier, size: Dp, iconSize: Dp, tint: Color, background: Color, enabled: Boolean,
