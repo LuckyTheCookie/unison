@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.BarText
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -238,7 +239,7 @@ internal fun ExpressivePlayerTab(@DrawableRes icon: Int, label: String, active: 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Glyph(icon, tint = color, size = 22.dp)
             Spacer(Modifier.height(2.dp))
-            RollingText(label, style = Type.Caption, color = color, maxLines = 1)
+            BarText { RollingText(label, style = Type.Caption, color = color, maxLines = 1) }
         }
     }
 }
@@ -264,11 +265,11 @@ internal fun ExpressiveMiniPlayer(vm: AppViewModel, track: Track, onOpen: Modifi
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = Type.Title, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            BarText { Text(track.title, style = Type.Title, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            BarText { Row(verticalAlignment = Alignment.CenterVertically) {
                 if (player.error == null) DownloadBadge(LocalDownloads.current[track.id])
                 Text(player.error ?: track.artist, style = Type.Label, color = if (player.error != null) scheme.error else ink.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            } }
         }
         // Passager d'une voiture : la pause est au téléphone de la voiture.
         if (!riding) Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {

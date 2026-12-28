@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.components
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,13 @@ import fr.lulu.unison.ui.theme.Type
  * Les composants partagés de l'app, version Material 3 Expressive. Les écrans ne les appellent pas : PrimaryButton,
  * Chip, Toggle… s'en remettent à eux quand cet habillage est choisi.
  */
+
+/** Dans une barre de hauteur fixe : le texte suit la taille choisie dans Android, mais s'arrête avant d'être coupé. */
+@Composable
+internal fun BarText(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+}
 
 /** Les tailles demandées par l'app sont déjà confortables : Material ne doit pas les agrandir à 48 dp, tout bougerait. */
 @Composable

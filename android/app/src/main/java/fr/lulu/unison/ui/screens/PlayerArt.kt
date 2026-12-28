@@ -312,9 +312,10 @@ private fun Slide(id: String, playingId: String?, url: String?, waiting: Boolean
     var sharp by remember(url, waiting) { mutableStateOf(waiting || knownSharp(url)) }
     val place = if (sharp) full else card
     val report by rememberUpdatedState(onSharp)
-    // Material 3 : carré arrondi en pause et en vignette, la forme du titre quand il joue. La voisine se forme en arrivant.
+    // Material 3, sauf bord à bord : carré arrondi en pause et en vignette, la forme du titre quand il joue. La voisine se forme en arrivant.
     val morph = remember(id) { Morph(MaterialShapes.Square, shapeFor(id)) }
-    val spin = rememberSpin(expressive && id == playingId, periodMs = 48_000)
+    val shaped = expressive && !place.full
+    val spin = rememberSpin(shaped && id == playingId, periodMs = 48_000)
     fun formed(): Float = lively() * (1f - shrink.value.coerceIn(0f, 1f)) * (1f - (abs(x()) / width).coerceIn(0f, 1f))
     LaunchedEffect(sharp, onSharp) { report(sharp) }
     ArtImage(
@@ -333,14 +334,14 @@ private fun Slide(id: String, playingId: String?, url: String?, waiting: Boolean
                 scaleY = scaleX
             }
             val corner = (if (place.full) 0f else 16.dp.toPx()) * (1f - s) + 10.dp.toPx() * s
-            if (expressive) {
+            if (shaped) {
                 rotationZ += spin.value * formed()
                 shape = MorphShape(morph, formed().coerceIn(0f, 1f))
             } else shape = RoundedCornerShape(corner)
             clip = true
         }.then(
             // L'image tourne d'autant en sens inverse, un peu agrandie : seule la forme semble tourner.
-            if (!expressive) Modifier else Modifier.graphicsLayer {
+            if (!shaped) Modifier else Modifier.graphicsLayer {
                 val f = formed()
                 rotationZ = -spin.value * f
                 scaleX = 1f + 0.16f * f.coerceIn(0f, 1f); scaleY = scaleX

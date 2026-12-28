@@ -157,12 +157,15 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
         val statusBar = WindowInsets.statusBars.getTop(density)
         val navBar = WindowInsets.navigationBars.getBottom(density)
         val (full, card) = remember(density, constraints, statusBar, navBar, titleHeight, controlsHeight, settings.fullCover, expressive) {
-            fun place(sharp: Boolean) = with(density) { artPlace(constraints.maxWidth, constraints.maxHeight - navBar - controlsHeight - titleHeight, statusBar, sharp, settings.fullCover && !expressive) }
+            fun place(sharp: Boolean) = with(density) { artPlace(constraints.maxWidth, constraints.maxHeight - navBar - controlsHeight - titleHeight, statusBar, sharp, settings.fullCover) }
             place(true) to place(false)
         }
+        // De 0 (carte) à 1 (bord à bord).
+        val veil by animateFloatAsState(if (full.full && sharp) 1f else 0f, if (reduce) snap() else tween(Motion.Page), label = "voile")
+        val decor by remember { derivedStateOf { veil < 1f } }
         val slides = remember(snap, covers) { ArtSlides.of(snap, covers) }
         if (controlsHeight > 0 && titleHeight > 0 && slides != null) {
-            if (expressive) PlayerDecor(track, snap.anchor.playing, settings.animatedBackground && !gesturing, card) { 1f - shrink.value.coerceIn(0f, 1f) }
+            if (expressive && decor) PlayerDecor(track, snap.anchor.playing, settings.animatedBackground && !gesturing, card) { (1f - shrink.value.coerceIn(0f, 1f)) * (1f - veil) }
             PlayerArt(
                 slides = slides,
                 latest = { ArtSlides.of(vm.snapshot.value, vm.playerCovers.value) },
@@ -183,7 +186,6 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
             )
         }
         // Voile sous l'heure et l'origine : le même pour toutes les pochettes, en dégradé doux jusqu'en bas.
-        val veil by animateFloatAsState(if (full.full && sharp) 1f else 0f, if (reduce) snap() else tween(Motion.Page), label = "voile")
         Box(
             Modifier.fillMaxWidth().height(with(density) { statusBar.toDp() } + 170.dp)
                 .graphicsLayer { alpha = veil * (1f - shrink.value.coerceIn(0f, 1f)) }

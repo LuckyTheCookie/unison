@@ -30,7 +30,9 @@ data class Settings(
     val normalizeVolume: Boolean = true,
     val animatedBackground: Boolean = true,
     /** Pochette du lecteur bord à bord ; sinon, centrée avec des marges. */
-    val fullCover: Boolean = true,
+    val classicFullCover: Boolean = true,
+    /** La même chose en Material 3, où la pochette est d'habitude découpée dans une forme. */
+    val materialFullCover: Boolean = false,
     /** Les téléchargements attendent le Wi-Fi (ou un réseau non facturé). */
     val downloadWifiOnly: Boolean = true,
     /** La radio automatique glisse des titres des artistes suivis. */
@@ -52,6 +54,9 @@ data class Settings(
     /** Compléter la pochette, l'artiste ou l'album qui manquent à un fichier d'après YouTube Music. */
     val enrichLocal: Boolean = true,
 ) {
+    /** Pochette bord à bord dans l'habillage choisi : chacun garde son réglage. */
+    val fullCover: Boolean get() = if (material3) materialFullCover else classicFullCover
+
     /** Niveau appliqué : 0 quand le renfort est coupé. */
     val bassBoost: Int get() = if (bassBoostOn) bassLevel.coerceIn(1, 5) else 0
 }
@@ -116,6 +121,7 @@ class Prefs(private val context: Context) : TrustedGuests {
     private val kNormalize = booleanPreferencesKey("normalize")
     private val kAnimated = booleanPreferencesKey("animated_bg")
     private val kFullCover = booleanPreferencesKey("full_cover")
+    private val kMaterialFullCover = booleanPreferencesKey("material_full_cover")
     private val kWifiOnly = booleanPreferencesKey("download_wifi_only")
     private val kMyArtists = booleanPreferencesKey("prefer_my_artists")
     private val kBassOn = booleanPreferencesKey("bass_boost_on")
@@ -143,7 +149,8 @@ class Prefs(private val context: Context) : TrustedGuests {
             cacheMb = p[kCacheMb] ?: 512,
             normalizeVolume = p[kNormalize] ?: true,
             animatedBackground = p[kAnimated] ?: true,
-            fullCover = p[kFullCover] ?: true,
+            classicFullCover = p[kFullCover] ?: true,
+            materialFullCover = p[kMaterialFullCover] ?: false,
             downloadWifiOnly = p[kWifiOnly] ?: true,
             preferMyArtists = p[kMyArtists] ?: true,
             bassBoostOn = p[kBassOn] ?: false,
@@ -208,7 +215,8 @@ class Prefs(private val context: Context) : TrustedGuests {
     suspend fun setCacheMb(mb: Int) { context.store.edit { it[kCacheMb] = mb } }
     suspend fun setNormalize(on: Boolean) { context.store.edit { it[kNormalize] = on } }
     suspend fun setAnimatedBackground(on: Boolean) { context.store.edit { it[kAnimated] = on } }
-    suspend fun setFullCover(on: Boolean) { context.store.edit { it[kFullCover] = on } }
+    /** Pour l'habillage en cours, voir [Settings.fullCover]. */
+    suspend fun setFullCover(on: Boolean) { context.store.edit { it[if (it[kMaterial3] == true) kMaterialFullCover else kFullCover] = on } }
     suspend fun setDownloadWifiOnly(on: Boolean) { context.store.edit { it[kWifiOnly] = on } }
     suspend fun setPreferMyArtists(on: Boolean) { context.store.edit { it[kMyArtists] = on } }
     suspend fun setBassBoost(on: Boolean) { context.store.edit { it[kBassOn] = on } }
