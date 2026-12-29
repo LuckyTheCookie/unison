@@ -390,11 +390,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (track == null) { emit(LyricsUi.Idle); return@transformLatest }
             emit(LyricsUi.Loading(track.id))
             // Sans artiste (titre d'une page d'album enregistré avant correction) : on le redemande à YouTube Music.
-            val target = if (fr.lulu.unison.lyrics.LyricsQuery.artist(track).isNotBlank() || !online.value || LocalTrackId.isLocal(track.id)) track
-            else withTimeoutOrNull(5_000) { runCatching { catalog.track(track.id) }.getOrNull() }
-                ?.artist?.takeIf { it.isNotBlank() }?.let { track.copy(artist = it) } ?: track
-            val found = runCatching { graph.lyrics.lyricsFor(target) }.getOrNull()
-            emit(if (found != null) LyricsUi.Ready(track.id, found) else LyricsUi.Missing(track.id))
+            while (true) {
+                val wasOnline = online.value
+                val target = if (fr.lulu.unison.lyrics.LyricsQuery.artist(track).isNotBlank() || !online.value || LocalTrackId.isLocal(track.id)) track
+                else withTimeoutOrNull(5_000) { runCatching { catalog.track(track.id) }.getOrNull() }
+                    ?.artist?.takeIf { it.isNotBlank() }?.let { track.copy(artist = it) } ?: track
+                val found = runCatching { graph.lyrics.lyricsFor(target) }.getOrNull()
+                emit(if (found != null) LyricsUi.Ready(track.id, found) else LyricsUi.Missing(track.id))
+                if (found != null) return@transformLatest
+                // Introuvables : on redemande quand le réseau revient (une vraie absence est déjà retenue).
+                if (wasOnline) online.first { !it }
+                online.first { it }
+            }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LyricsUi.Idle)
 
