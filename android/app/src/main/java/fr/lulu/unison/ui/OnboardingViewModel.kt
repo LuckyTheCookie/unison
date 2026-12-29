@@ -12,6 +12,7 @@ import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.importer.ImportArtists
 import fr.lulu.unison.library.SubscriptionRow
 import fr.lulu.unison.onboarding.Onboarding
+import fr.lulu.unison.onboarding.News
 import fr.lulu.unison.onboarding.OnboardingFlow
 import fr.lulu.unison.onboarding.OnboardingStart
 import fr.lulu.unison.onboarding.OnboardingStep
@@ -78,9 +79,11 @@ class OnboardingViewModel(app: Application, private val saved: SavedStateHandle)
         viewModelScope.launch {
             val flow = try {
                 // Seule la présentation a besoin de lire la bibliothèque avant le premier affichage.
-                if (Onboarding.start(graph.prefs.onboardingDone.first(), openedByLink) != OnboardingStart.OPEN) {
-                    _gate.value = OnboardingGate.Closed
-                    return@launch
+                val seen = graph.prefs.newsSeen.first()
+                when (Onboarding.start(graph.prefs.onboardingDone.first(), seen, openedByLink)) {
+                    OnboardingStart.OPEN -> Unit
+                    OnboardingStart.NEWS -> { News.after(seen)?.let { open(it.flow) }; return@launch }
+                    OnboardingStart.LATER, OnboardingStart.NEVER -> { _gate.value = OnboardingGate.Closed; return@launch }
                 }
                 val followed = graph.library.allSubscriptions().size
                 val history = graph.library.history.first().size
@@ -138,9 +141,14 @@ class OnboardingViewModel(app: Application, private val saved: SavedStateHandle)
     }
 
     fun close() {
+        // Le choix des artistes, ouvert depuis l'accueil, ne montre pas les nouveautés : il ne les marque pas comme vues.
+        val news = (_gate.value as? OnboardingGate.Open)?.flow.let { it != null && it != OnboardingFlow.SHORT }
         saved.remove<String>(FLOW)
         _gate.value = OnboardingGate.Closed
-        viewModelScope.launch { graph.prefs.setOnboardingDone() }
+        viewModelScope.launch {
+            graph.prefs.setOnboardingDone()
+            if (news) graph.prefs.setNewsSeen(News.entries.last().version)
+        }
     }
 
     /** Un lien reçu passe devant : la présentation reviendra à la prochaine ouverture si elle n'a jamais été finie. */

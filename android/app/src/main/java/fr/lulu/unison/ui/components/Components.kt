@@ -110,7 +110,7 @@ fun IconBtn(
         modifier.size(size).clip(CircleShape).background(background).pressable(enabled, scale = 0.88f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(iconSize), tint = tint)
+        Icon(painterResource(Symbols.of(icon)), contentDescription = label, modifier = Modifier.size(iconSize), tint = tint)
     }
 }
 

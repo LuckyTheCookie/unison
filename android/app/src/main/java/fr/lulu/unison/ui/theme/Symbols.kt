@@ -4,13 +4,13 @@ import androidx.annotation.DrawableRes
 import fr.lulu.unison.R
 
 /**
- * Icônes du mode Material 3 : Material Symbols arrondies, graisse 700 (Google, licence Apache 2.0). Les écrans
+ * Icônes grasses, celles de Material 3 et celles choisies dans les réglages : Material Symbols arrondies, graisse 700 (Google, licence Apache 2.0). Les écrans
  * continuent de nommer les icônes Mingcute ; [of] donne leur équivalent gras.
  */
 object Symbols {
-    /** L'icône à dessiner pour [icon] dans l'habillage actif. */
+    /** L'icône à dessiner pour [icon], d'après l'habillage et le réglage. */
     @DrawableRes
-    fun of(@DrawableRes icon: Int): Int = if (expressive) bold(icon) else icon
+    fun of(@DrawableRes icon: Int): Int = if (Skin.current.boldIcons) bold(icon) else icon
 
     /** L'équivalent gras de [icon], ou [icon] s'il n'y en a pas. */
     @DrawableRes

@@ -1,5 +1,13 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.DropdownMenuItem
+import fr.lulu.unison.onboarding.News
 import android.app.LocaleManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -195,7 +203,8 @@ fun SettingsScreen(vm: AppViewModel) {
             Label(stringResource(R.string.app))
             GlassPanel(Modifier.fillMaxWidth()) {
                 PageRow(SettingsPage.Appearance, R.drawable.ic_sparkles_line, listOf(
-                    if (settings.fullCover) stringResource(R.string.full_screen_cover) else stringResource(R.string.centered_cover),
+                    stringResource(if (settings.material3) R.string.theme_material else R.string.theme_unison),
+                    stringResource(if (settings.fullCover) R.string.full_screen_cover else if (settings.material3) R.string.shaped_cover else R.string.centered_cover),
                     if (settings.animatedBackground) stringResource(R.string.animated_background) else stringResource(R.string.static_background),
                     if (settings.reduceMotion) stringResource(R.string.reduced_animations) else stringResource(R.string.full_animations),
                 ).joinToString(" · "))
@@ -476,11 +485,20 @@ private fun FolderRow(folder: AudioFolder, checked: Boolean, partial: Boolean, o
 @Composable
 private fun AppearancePage(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    Label(stringResource(R.string.player_cover), top = 4.dp)
+    Label(stringResource(R.string.theme), top = 4.dp)
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        PlayerCoverChoice(settings.fullCover, onPick = { vm.setFullCover(it) }, Modifier.align(Alignment.CenterHorizontally))
-        Text(stringResource(R.string.a_cover_too_small_to_fill_the), style = Type.Caption, color = Ink.Tertiary)
+        ThemeChoice(settings.material3, onPick = { vm.setMaterial3(it) }, Modifier.align(Alignment.CenterHorizontally))
+        Text(stringResource(R.string.theme_detail), style = Type.Caption, color = Ink.Tertiary)
     }
+    Label(stringResource(R.string.player_cover))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        PlayerCoverChoice(settings.fullCover, settings.material3, onPick = { vm.setFullCover(it) }, Modifier.align(Alignment.CenterHorizontally))
+        Text(stringResource(if (settings.material3) R.string.a_cover_too_small_keeps_its_shape else R.string.a_cover_too_small_to_fill_the), style = Type.Caption, color = Ink.Tertiary)
+    }
+    Label(stringResource(R.string.font))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 8.dp)) { FontChoice(settings.font) { vm.setFont(it) } }
+    Label(stringResource(R.string.icons))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) { IconChoice(settings.look.bold) { vm.setBoldIcons(it) } }
     Label(stringResource(R.string.animations))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         SwitchRow(stringResource(R.string.animated_background), stringResource(R.string.the_background_made_from_the_cover), settings.animatedBackground) {
@@ -607,10 +625,13 @@ private fun DeveloperPage(vm: AppViewModel) {
         SwitchRow(stringResource(R.string.ignore_the_minimum_number_of_plays), stringResource(R.string.a_wrapped_opens_from_a_single_play, WrappedStats.MIN_PLAYS), noMin) { vm.setDevWrappedNoMin(!noMin) }
         Text(stringResource(R.string.plays_recorded_periods, home.entries.sumOf { it.plays }, home.entries.size), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    Label(stringResource(R.string.appearance))
+    Label(stringResource(R.string.news))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        SwitchRow(stringResource(R.string.material_3), stringResource(R.string.material_3_detail), settings.material3) { vm.setMaterial3(!settings.material3) }
+        var news by rememberSaveable { mutableStateOf(News.entries.last()) }
+        Dropdown(stringResource(R.string.feature), News.entries, news, { stringResource(it.label) }) { news = it }
+        Spacer(Modifier.height(10.dp))
+        GlassButton(stringResource(R.string.simulate_whats_new), { nav.onboarding(news.flow) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_sparkles_line)
+        Text(stringResource(R.string.simulate_whats_new_detail), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
     Label(stringResource(R.string.in_the_car))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
@@ -620,6 +641,36 @@ private fun DeveloperPage(vm: AppViewModel) {
     Label(stringResource(R.string.menu))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         GlassButton(stringResource(R.string.hide_the_developer_menu), { vm.setDevMode(false); nav.back() }, Modifier.fillMaxWidth(), tint = Ink.Danger)
+    }
+}
+
+/** Liste déroulante : [label] au-dessus du choix en cours, les autres en le touchant. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> Dropdown(label: String, options: List<T>, chosen: T, name: @Composable (T) -> String, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }) {
+        Row(
+            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth().clip(Radius.Control).background(Ink.FillHover)
+                .semantics(mergeDescendants = true) { role = Role.DropdownList }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Type.Caption, color = Ink.Tertiary)
+                Text(name(chosen), style = Type.Row, color = Ink.Primary)
+            }
+            val turn by animateFloatAsState(if (open) 180f else 0f, label = "flèche")
+            Glyph(R.drawable.ic_down_line, Modifier.graphicsLayer { rotationZ = turn }, tint = Ink.Secondary, size = 20.dp)
+        }
+        ExposedDropdownMenu(open, { open = false }, containerColor = Ink.Panel, shape = Radius.Item) {
+            options.forEach { o ->
+                DropdownMenuItem(
+                    text = { Text(name(o), style = Type.Row, color = Ink.Primary) },
+                    onClick = { onPick(o); open = false },
+                    trailingIcon = { if (o == chosen) Glyph(R.drawable.ic_check_line, tint = Ink.Accent, size = 20.dp) },
+                )
+            }
+        }
     }
 }
 

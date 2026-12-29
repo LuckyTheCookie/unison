@@ -1,26 +1,30 @@
 package fr.lulu.unison.onboarding
 
+import androidx.annotation.StringRes
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.DefaultNames
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.youtube.ArtistItem
 
 /** Les écrans de la présentation, dans l'ordre. */
-enum class OnboardingStep { WELCOME, FOSS, UPDATES, PROFILE, PLAYER, IMPORT, ARTISTS, DONE }
+enum class OnboardingStep { WELCOME, FOSS, UPDATES, PROFILE, LOOK, PLAYER, IMPORT, ARTISTS, DONE }
 
 /** Les écrans montrés, selon ce que l'app sait déjà. */
 enum class OnboardingFlow(private val common: List<OnboardingStep>) {
     /** App neuve. */
     FULL(OnboardingStep.entries - listOf(OnboardingStep.FOSS, OnboardingStep.UPDATES)),
     /** App neuve, compte retrouvé dès la bienvenue : son profil et sa bibliothèque arrivent par la synchro. */
-    SIGNED_IN(listOf(OnboardingStep.WELCOME, OnboardingStep.PLAYER, OnboardingStep.ARTISTS, OnboardingStep.DONE)),
+    SIGNED_IN(listOf(OnboardingStep.WELCOME, OnboardingStep.LOOK, OnboardingStep.PLAYER, OnboardingStep.ARTISTS, OnboardingStep.DONE)),
     /** App déjà utilisée avant que la présentation existe : seulement ce qu'elle ne connaît pas. */
-    RETURNING(listOf(OnboardingStep.WELCOME, OnboardingStep.PLAYER)),
-    RETURNING_ARTISTS(listOf(OnboardingStep.WELCOME, OnboardingStep.PLAYER, OnboardingStep.ARTISTS)),
+    RETURNING(listOf(OnboardingStep.WELCOME, OnboardingStep.LOOK, OnboardingStep.PLAYER)),
+    RETURNING_ARTISTS(listOf(OnboardingStep.WELCOME, OnboardingStep.LOOK, OnboardingStep.PLAYER, OnboardingStep.ARTISTS)),
     /** Le choix des artistes, depuis l'accueil. */
-    SHORT(listOf(OnboardingStep.ARTISTS, OnboardingStep.DONE));
+    SHORT(listOf(OnboardingStep.ARTISTS, OnboardingStep.DONE)),
+    /** Le choix du thème seul, pour ceux qui utilisent déjà l'app : voir [News]. */
+    NEW_THEME(listOf(OnboardingStep.LOOK));
 
     val returning: Boolean get() = this == RETURNING || this == RETURNING_ARTISTS
+    val news: Boolean get() = News.entries.any { it.flow == this }
 
     /** La version FOSS s'annonce et demande son accord pour les mises à jour, juste après la bienvenue. */
     fun steps(foss: Boolean): List<OnboardingStep> =
@@ -28,8 +32,24 @@ enum class OnboardingFlow(private val common: List<OnboardingStep>) {
         else listOf(OnboardingStep.WELCOME, OnboardingStep.FOSS, OnboardingStep.UPDATES) + common.drop(1)
 }
 
+/**
+ * Les nouveautés présentées une fois, à l'ouverture, à ceux qui utilisent déjà l'app. Pour en annoncer une autre :
+ * l'ajouter à la fin, avec les écrans qui la montrent. [label] la nomme dans le menu développeur.
+ */
+enum class News(@param:StringRes val label: Int, val flow: OnboardingFlow) {
+    THEME(R.string.news_new_theme, OnboardingFlow.NEW_THEME);
+
+    /** Ce qu'on retient quand elle a été vue. */
+    val version: Int get() = ordinal + 1
+
+    companion object {
+        /** La plus récente des nouveautés pas encore vues, [seen] étant la dernière retenue. */
+        fun after(seen: Int): News? = entries.lastOrNull { it.version > seen }
+    }
+}
+
 /** Ce qu'on fait de la présentation à l'ouverture de l'app. */
-enum class OnboardingStart { OPEN, LATER, NEVER }
+enum class OnboardingStart { OPEN, NEWS, LATER, NEVER }
 
 /** Règles de la présentation, sans Android ni réseau, pour être testées. */
 object Onboarding {
@@ -53,10 +73,11 @@ object Onboarding {
     fun needsTaste(followed: Int, history: Int, favorites: Int): Boolean =
         followed < ENOUGH_ARTISTS && history < ENOUGH_HISTORY && favorites < ENOUGH_FAVORITES
 
-    /** Montrée une fois à tout le monde ; un lien reçu passe devant. */
-    fun start(done: Boolean, openedByLink: Boolean): OnboardingStart = when {
-        done -> OnboardingStart.NEVER
+    /** Montrée une fois à tout le monde, puis les nouveautés, une fois aussi ; un lien reçu passe devant. */
+    fun start(done: Boolean, newsSeen: Int, openedByLink: Boolean): OnboardingStart = when {
+        done && News.after(newsSeen) == null -> OnboardingStart.NEVER
         openedByLink -> OnboardingStart.LATER
+        done -> OnboardingStart.NEWS
         else -> OnboardingStart.OPEN
     }
 

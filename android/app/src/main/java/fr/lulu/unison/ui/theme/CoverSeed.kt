@@ -58,23 +58,23 @@ object CoverSeed {
     }
 }
 
-/** Choisit l'habillage d'après le réglage et la pochette en cours. */
+/** Choisit l'habillage d'après les réglages et la pochette en cours. */
 class SkinController(private val context: Context, private val scope: CoroutineScope) {
     private val _ready = MutableStateFlow(false)
 
     /** Le réglage a été lu : l'app peut se montrer sans changer d'allure juste après. */
     val ready: StateFlow<Boolean> = _ready
 
-    fun start(on: Flow<Boolean>, cover: Flow<String?>) {
+    fun start(look: Flow<Look>, cover: Flow<String?>) {
         scope.launch {
-            combine(on.distinctUntilChanged(), cover.distinctUntilChanged()) { a, b -> a to b }.collectLatest { (enabled, url) ->
-                if (!enabled) Skin.current = Skin.Classic
+            combine(look.distinctUntilChanged(), cover.distinctUntilChanged()) { a, b -> a to b }.collectLatest { (chosen, url) ->
+                if (!chosen.material3) Skin.current = skinFor(chosen, UNISON_SEED)
                 else {
                     // Tout de suite en Material 3 ; la couleur suit dès que la pochette est lue.
-                    if (!Skin.current.expressive) Skin.current = expressiveSkin(UNISON_SEED)
+                    if (!Skin.current.expressive) Skin.current = skinFor(chosen, UNISON_SEED)
                     _ready.value = true
                     val seed = CoverSeed.load(context, url)
-                    Skin.current = withContext(Dispatchers.Default) { expressiveSkin(seed) }
+                    Skin.current = withContext(Dispatchers.Default) { skinFor(chosen, seed) }
                 }
                 _ready.value = true
             }
