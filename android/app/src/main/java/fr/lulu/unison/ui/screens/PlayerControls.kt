@@ -291,7 +291,7 @@ internal fun Transport(vm: AppViewModel, snap: SessionSnapshot, modifier: Modifi
         IconBtn(R.drawable.ic_next_fill, stringResource(R.string.next_track_button), { vm.send(Cmd.Skip) }, size = 60.dp, iconSize = 40.dp, enabled = has)
         val icon = if (snap.repeat == RepeatMode.ONE) R.drawable.ic_repeat_one_line else R.drawable.ic_repeat_line
         ModeBtn(icon, stringResource(R.string.repeat), snap.repeat != RepeatMode.OFF, {
-            val next = RepeatMode.entries[(snap.repeat.ordinal + 1) % RepeatMode.entries.size]
+            val next = snap.repeat.next()
             vm.send(Cmd.SetRepeat(next))
             vm.toast(when (next) { RepeatMode.OFF -> tr(R.string.repeat_off); RepeatMode.ALL -> tr(R.string.repeat_queue); RepeatMode.ONE -> tr(R.string.repeat_this_track) })
         })

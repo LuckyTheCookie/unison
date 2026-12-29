@@ -72,6 +72,8 @@ class VoiceRequest(
         if (canResume()) return VoiceAnswer.Resume
         val favorites = source.favorites().filter(source::playable)
         if (favorites.isNotEmpty()) return VoiceAnswer.Play(Launch(favorites, from = PlayContext.Favorites, whole = true, shuffle = true))
+        val mix = source.mix().filter(source::playable)
+        if (mix.isNotEmpty()) return VoiceAnswer.Play(Launch(mix, from = PlayContext.mark("mix", tr(R.string.your_mix)), whole = true))
         val other = source.downloads().ifEmpty { source.recent() }.filter(source::playable)
         if (other.isNotEmpty()) return VoiceAnswer.Play(Launch(other, whole = true))
         return VoiceAnswer.Sorry(tr(if (online()) R.string.car_nothing_yet else R.string.car_nothing_downloaded))
@@ -83,6 +85,8 @@ class VoiceRequest(
         fun called(title: String) = LibrarySearch.normalize(title).let { it == q || it == name }
         if (called(tr(R.string.favorites)) || name in FAVORITE_WORDS) return whole(source.favorites(), PlayContext.Favorites)
         if (called(tr(R.string.car_tab_offline)) || name in OFFLINE_WORDS) return whole(source.downloads(), PlayContext.Downloads)
+        if (called(tr(R.string.your_mix)) || name in MIX_WORDS) whole(source.mix(), PlayContext.mark("mix", tr(R.string.your_mix)))?.let { return it }
+        source.homeMixes().firstOrNull { called(it.title) }?.let { m -> whole(m.tracks, PlayContext.mark(m.key, m.title))?.let { return it } }
         val lists = source.playlists()
         val asked = q != name
         val playlist = lists.firstOrNull { called(it.name) }
@@ -146,6 +150,7 @@ class VoiceRequest(
         private val LIST_WORDS = setOf("ma", "mes", "la", "les", "le", "playlist", "liste", "my", "the", "de", "of")
         private val LINK_WORDS = setOf("de", "du", "des", "d", "par", "by", "the", "la", "le", "les", "l", "from", "of")
         private val FAVORITE_WORDS = setOf("favoris", "favorites", "favourites", "titres likes", "titres aimes", "coups de coeur", "liked songs", "favorite songs")
+        private val MIX_WORDS = setOf("mix", "mon mix", "ton mix", "my mix", "your mix")
         private val OFFLINE_WORDS = setOf("telechargements", "titres telecharges", "musique telechargee", "downloads", "downloaded songs", "hors ligne", "offline")
     }
 }

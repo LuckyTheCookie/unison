@@ -89,6 +89,9 @@ class LibraryToolsTest {
         val saved = listOf(LibraryEntry(t("s1", "Digital Love", "Daft Punk"), LibrarySource.Saved("Discovery")))
         assertEquals(listOf("s1"), LibraryMix.build(saved, Random(0)).map { it.id })
         assertTrue(LibraryMix.build(listOf(LibraryEntry(t("h", "Vu", "X"), LibrarySource.History(9))), Random(0)).isEmpty())
+        // En voiture, sans rien de gardé, les titres écoutés font le mix ; ce qui est gardé n'y entre alors pas.
+        val both = listOf(LibraryEntry(t("h", "Vu", "X"), LibrarySource.History(9)), LibraryEntry(t("f", "Aimé", "Y"), LibrarySource.Favorite))
+        assertEquals(listOf("h"), LibraryMix.build(both, Random(0), listened = true).map { it.id })
         assertEquals(listOf("s1"), LibrarySearch.search("discovery", saved).map { it.track.id })
     }
 

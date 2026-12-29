@@ -1,6 +1,5 @@
 package fr.lulu.unison.playback
 
-import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -10,10 +9,10 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import fr.lulu.unison.auto.CoverProvider
 import fr.lulu.unison.model.QueueItem
 import fr.lulu.unison.model.SessionSnapshot
 import fr.lulu.unison.session.Cmd
-import fr.lulu.unison.youtube.YtParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -74,7 +73,7 @@ class RemoteControlPlayer(
             .setTitle(t.title)
             .setArtist(t.artist)
             .setAlbumTitle(t.album.ifBlank { null })
-            .setArtworkUri(t.cover.takeIf { it.isNotBlank() }?.let { Uri.parse(YtParser.resize(it, 544)) })
+            .setArtworkUri(t.cover.takeIf { it.isNotBlank() }?.let(CoverProvider::uriFor))
             .build()
         return MediaItemData.Builder(item.uid)
             .setMediaItem(MediaItem.Builder().setMediaId(item.uid).setMediaMetadata(meta).build())

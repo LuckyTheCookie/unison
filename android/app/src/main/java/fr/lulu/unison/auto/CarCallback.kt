@@ -25,6 +25,7 @@ import fr.lulu.unison.AppGraph
 import fr.lulu.unison.BuildConfig
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
+import fr.lulu.unison.session.Cmd
 import fr.lulu.unison.playback.ListLauncher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.guava.future
@@ -37,7 +38,7 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
     override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
         val base = ConnectionResult.AcceptedResultBuilder(session)
         if (canBrowse(controller)) return base
-            .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(FAVORITE).add(INVITE).build())
+            .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(FAVORITE).add(SHUFFLE).add(REPEAT).add(INVITE).build())
             .build()
         // Une autre app garde lecture et pause, mais ne voit pas la bibliothèque et ne lance rien.
         return base
@@ -114,6 +115,8 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
         scope.future {
             when (customCommand) {
                 FAVORITE -> graph.toggleFavorite()
+                SHUFFLE -> graph.sessions.send(Cmd.SetShuffle(!graph.sessions.snapshot.value.shuffle))
+                REPEAT -> graph.sessions.send(Cmd.SetRepeat(graph.sessions.snapshot.value.repeat.next()))
                 INVITE -> graph.carInvite.toggle()?.let { session.sendError(SessionError(SessionError.ERROR_INVALID_STATE, it)) }
                 else -> return@future SessionResult(SessionError.ERROR_NOT_SUPPORTED)
             }
@@ -154,11 +157,18 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
         }
     }
 
-    private fun iconUri(icon: Int): Uri = "android.resource://${BuildConfig.APPLICATION_ID}/$icon".toUri()
+    /** Par son nom, pas par son numéro : le lecteur des voitures ne sait lire que cette forme. */
+    private fun iconUri(icon: Int): Uri = "android.resource://${BuildConfig.APPLICATION_ID}/drawable/${graph.resources.getResourceEntryName(icon)}".toUri()
 
     companion object {
         /** Le cœur : favori, ou plus. */
         val FAVORITE = SessionCommand("fr.lulu.unison.FAVORITE", Bundle.EMPTY)
+
+        /** Aléatoire, ou plus. */
+        val SHUFFLE = SessionCommand("fr.lulu.unison.SHUFFLE", Bundle.EMPTY)
+
+        /** Répéter : rien, la file, puis le titre. */
+        val REPEAT = SessionCommand("fr.lulu.unison.REPEAT", Bundle.EMPTY)
 
         /** « Inviter » : le QR code sur l'écran de la voiture. */
         val INVITE = SessionCommand("fr.lulu.unison.INVITE", Bundle.EMPTY)
