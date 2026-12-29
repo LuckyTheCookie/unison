@@ -9,10 +9,29 @@
   import { remote } from "./remote.svelte";
   import { shell, type View } from "./layout.svelte";
   import { followCover } from "./theme.svelte";
+  import Dialog from "./Dialog.svelte";
+  import { afterNavigate, beforeNavigate } from "$app/navigation";
   import { player } from "../player.svelte";
 
   let { children }: { children: Snippet } = $props();
   followCover();
+  let main: HTMLElement;
+  // Une nouvelle page commence en haut ; un retour en arrière retrouve sa place, dès que son contenu est assez long.
+  const places = new Map<string, number>();
+  const address = (url?: URL | null) => (url ? url.pathname + url.search : "");
+  let frame = 0;
+  beforeNavigate(({ from }) => { cancelAnimationFrame(frame); places.set(address(from?.url), main.scrollTop); });
+  afterNavigate(({ type, from, to }) => {
+    // Au lancement, SvelteKit donne un départ sans adresse, malgré son type.
+    if (type !== "popstate") { if ((from?.url as URL | null)?.pathname !== to?.url.pathname) main.scrollTo({ top: 0 }); return; }
+    const top = places.get(address(to?.url)) ?? 0;
+    const until = performance.now() + 3000;
+    const back = () => {
+      main.scrollTop = top;
+      if (main.scrollTop < top - 1 && performance.now() < until) frame = requestAnimationFrame(back);
+    };
+    back();
+  });
   onMount(() => remote.follow());
 
   // Les messages et la barre de sélection flottent au-dessus du contenu, entre le menu et le panneau.
@@ -35,7 +54,7 @@
 
 <div class="shell" class:still={!player.playing || hidden}>
   <Rail />
-  <main>{@render children()}</main>
+  <main bind:this={main} onwheel={() => cancelAnimationFrame(frame)}>{@render children()}</main>
   <aside class:open={!!shell.panel} inert={!shell.panel} aria-label={TITLES[last]}>
     <div class="in in-panel">
       <header><h2>{TITLES[last]}</h2><button class="m3-round" onclick={() => shell.close()} aria-label="Fermer le panneau"><Icon name="close" /></button></header>
@@ -44,6 +63,7 @@
   </aside>
   <Bar />
   <Full />
+  <Dialog />
 </div>
 
 <style>

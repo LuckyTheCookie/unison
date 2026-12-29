@@ -67,6 +67,27 @@
 .m3 .m3-list > :first-child { border-top-left-radius: 26px; border-top-right-radius: 26px; }
 .m3 .m3-list > :last-child { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
 
+/* Le bouton principal d'une page et ses voisins collés : grands arrondis aux deux bouts du groupe. */
+.m3 .m3-btn.huge { min-height: 64px; padding: 0 30px; font-size: 17px; border-radius: 32px; }
+.m3 .m3-btn.huge:active { border-radius: 18px; }
+.m3 .m3-btn.icon { padding: 0 22px; }
+@container (max-width: 800px) { .m3 .m3-btn.huge { min-height: 54px; padding: 0 22px; font-size: 16px; border-radius: 27px; } .m3 .m3-btn.icon { padding: 0 14px; } }
+.m3 .m3-btn:disabled { opacity: 0.4; pointer-events: none; }
+.m3 .m3-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.m3 .m3-chip { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 22px; font-weight: 600; background: var(--md-surface-container-highest); transition: border-radius 0.4s var(--spring), background-color 0.25s, color 0.2s, filter 0.2s; }
+.m3 .m3-chip:hover { filter: brightness(1.25); }
+.m3 .m3-chip:is([aria-pressed="true"], [aria-current]) { background: var(--md-primary); color: var(--md-on-primary); border-radius: 13px; filter: none; }
+.m3 .m3-field { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px 0 18px; border-radius: 26px; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); cursor: text; }
+.m3 .m3-field:focus-within { box-shadow: inset 0 0 0 3px var(--md-primary); }
+.m3 .m3-field input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; outline: 0; font-weight: 500; color: var(--md-on-surface); user-select: text; }
+.m3 .m3-field input::placeholder { color: var(--md-on-surface-variant); }
+.m3 .m3-menu { overflow: hidden auto; scrollbar-width: none; padding: 8px; border-radius: 26px; background: var(--md-surface-container-highest); color: var(--md-on-surface); box-shadow: 0 16px 44px -6px rgb(0 0 0 / 0.7); transform-origin: top left; animation: m3-pop 0.32s var(--spring); }
+.m3 .m3-menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 46px; padding: 0 14px; border-radius: 18px; font-weight: 600; text-align: left; transition: background-color 0.15s, border-radius 0.3s var(--spring); }
+.m3 .m3-menu button:is(:hover, :focus-visible) { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-radius: 23px; }
+.m3 .m3-menu button:focus-visible { outline-offset: -3px; }
+.m3 .m3-menu small { margin-left: auto; opacity: 0.8; font-weight: 600; }
+@keyframes m3-pop { from { transform: scale(0.88); opacity: 0; } }
+
 /* --- L'ancien habillage, recoloré en attendant --- */
 .m3 .glass { background: var(--md-surface-container-high); border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .m3 .btn { min-height: 44px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; font-stretch: 112%; font-weight: 700; transition: border-radius 0.35s var(--spring), filter 0.2s; border-radius: 24px; }

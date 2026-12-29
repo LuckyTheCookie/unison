@@ -2,18 +2,20 @@
   import { onMount } from "svelte";
   import * as api from "$lib/api";
   import { player } from "$lib/player.svelte";
-  import { greeting, itemHref, songs, toTrack } from "$lib/nav";
+  import { greeting, songs } from "$lib/nav";
   import { events, fresh } from "$lib/wrapped/data";
   import { periodKey, periodLabel, type Period } from "$lib/wrapped/stats";
-  import type { HistoryEntry, PlayContext, Section, Subscription, Track, YtItem } from "$lib/types";
+  import type { HistoryEntry, PlayContext, Section, Subscription, Track } from "$lib/types";
   import Art from "../Art.svelte";
-  import Deck, { type DeckItem } from "../Deck.svelte";
+  import Deck from "../Deck.svelte";
   import Head from "../Head.svelte";
   import Icon from "../Icon.svelte";
   import People from "../People.svelte";
-  import Segment from "../Segment.svelte";
   import Shape from "../Shape.svelte";
+  import TrackRow from "../TrackRow.svelte";
   import type { IconName } from "../icons";
+  import { cardsOf, mixedCards, only, peopleOf } from "../items";
+  import Loading from "../Loading.svelte";
   import { shapeFor } from "../shapes";
 
   let sections = $state.raw<Section[]>([]);
@@ -43,15 +45,6 @@
   const close = $derived((personal?.similarArtists ?? []).flatMap((a) => (a.type === "artist" ? [{ id: a.browseId, name: a.title, note: a.subtitle, cover: a.thumbnail }] : [])));
   const shown = $derived(sections.map((s) => ({ ...s, items: s.items.filter((i) => i.type !== "song" || !player.hidden.has(i.id)) })).filter((s) => s.items.length));
 
-  const deck = (tracks: Track[]): DeckItem[] => tracks.map((t, i) => ({ key: t.id, title: t.title, subtitle: t.artist, cover: t.cover, track: t, open: () => player.play(tracks, i) }));
-  function mixed(items: YtItem[]): DeckItem[] {
-    const tracks = songs(items);
-    return items.map((it, n) => it.type === "song"
-      ? { key: `s${it.id}${n}`, title: it.title, subtitle: it.artist, cover: it.cover, track: toTrack(it), open: () => player.play(tracks, tracks.findIndex((x) => x.id === it.id)) }
-      : { key: `${it.browseId}${n}`, title: it.title, subtitle: it.subtitle, cover: it.thumbnail, href: itemHref(it) });
-  }
-  const all = (items: YtItem[], type: YtItem["type"]) => items.every((i) => i.type === type);
-  const artists = (items: YtItem[]) => items.flatMap((i) => (i.type === "artist" ? [{ id: i.browseId, name: i.title, note: i.subtitle, cover: i.thumbnail }] : []));
   /** Des colonnes de quatre titres, chacune d'un seul bloc. */
   const columns = (t: Track[]) => Array.from({ length: Math.ceil(t.length / 4) }, (_, c) => t.slice(c * 4, c * 4 + 4));
 
@@ -89,27 +82,27 @@
     </div>
   {/if}
 
-  {#if again.length}<Deck title="Réécouter" items={deck(again)} />{/if}
-  {#if forYou.length}<Deck title="Pour toi" items={deck(forYou)} />{/if}
+  {#if again.length}<Deck title="Réécouter" items={cardsOf(again)} />{/if}
+  {#if forYou.length}<Deck title="Pour toi" items={cardsOf(forYou)} />{/if}
   {#if subs.length}<People title="Tes artistes" items={subs.map((a) => ({ id: a.browseId, name: a.name, cover: a.thumbnail }))} />{/if}
-  {#if discover.length}<Deck title="À découvrir" items={deck(discover)} />{/if}
+  {#if discover.length}<Deck title="À découvrir" items={cardsOf(discover)} />{/if}
   {#if close.length}<People title="Artistes proches de tes goûts" items={close} />{/if}
-  {#if most.length}<Deck title="Les plus écoutés" items={deck(most)} />{/if}
+  {#if most.length}<Deck title="Les plus écoutés" items={cardsOf(most)} />{/if}
 
   {#if loading}
-    <div class="wait" role="status" aria-label="Chargement"><span></span></div>
+    <Loading />
   {:else if error}
     <div class="err"><Shape shape="softBurst" size="72px" color="var(--md-secondary-container)"><span style="color:var(--md-on-secondary-container)"><Icon name="wifi" size={32} /></span></Shape><span><b>Impossible de charger l'accueil YouTube Music</b><small>{error}</small></span></div>
   {/if}
 
   {#each shown as s, n (s.title + n)}
-    {#if all(s.items, "song")}
+    {#if only(s.items, "song")}
       {@const tr = songs(s.items).slice(0, 12)}
-      <section><h2>{s.title}</h2><div class="cols">{#each columns(tr) as col, c}<div class="m3-list">{#each col as t, i (t.id)}<Segment track={t} onplay={() => player.play(tr, c * 4 + i)} />{/each}</div>{/each}</div></section>
-    {:else if all(s.items, "artist")}
-      <People title={s.title} items={artists(s.items)} />
+      <section><h2>{s.title}</h2><div class="cols">{#each columns(tr) as col, c}<div class="m3-list">{#each col as t, i (t.id)}<TrackRow track={t} onplay={() => player.play(tr, c * 4 + i)} />{/each}</div>{/each}</div></section>
+    {:else if only(s.items, "artist")}
+      <People title={s.title} items={peopleOf(s.items)} />
     {:else}
-      <Deck title={s.title} items={mixed(s.items)} />
+      <Deck title={s.title} items={mixedCards(s.items)} />
     {/if}
   {/each}
 </div>
@@ -126,8 +119,6 @@
   section { margin-top: 36px; } section h2 { margin-bottom: 14px; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; align-items: start; }
   .wrapped { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; padding: 14px 20px; border-radius: 32px; background: #5b2df5; color: #fff; font: 800 22px/1.2 var(--brand); letter-spacing: -0.02em; transition: border-radius 0.4s var(--spring); } .wrapped:hover { border-radius: 16px; }
-  .wait { display: grid; place-items: center; padding: 60px; } .wait span { width: 52px; height: 52px; background: var(--md-primary); animation: wait 2.6s var(--soft) infinite; border-radius: 30%; }
-  @keyframes wait { 25% { border-radius: 50%; } 50% { transform: rotate(180deg); border-radius: 30%; } 75% { border-radius: 50%; } 100% { transform: rotate(360deg); } }
   .err { display: flex; align-items: center; gap: 18px; margin-top: 36px; padding: 20px 24px; border-radius: 32px; background: var(--md-surface-container-high); } .err span { display: flex; flex-direction: column; } .err small { color: var(--md-on-surface-variant); user-select: text; }
   @container (max-width: 860px) { .block { grid-template-columns: repeat(min(2, var(--n)), minmax(0, 1fr)); } }
 </style>

@@ -1,3 +1,5 @@
+import { defineShapes } from "./shapes";
+
 const KEY = "material3";
 
 /** L'habillage choisi dans les paramètres, gardé d'un lancement à l'autre. Désactivé : l'app garde son allure d'origine. */
@@ -17,6 +19,7 @@ class Look {
   /** Tout le style Material est écrit sous cette classe. */
   private apply() {
     document.documentElement.classList.toggle("m3", this.material);
+    if (this.material) defineShapes(document.documentElement.style);
   }
 }
 

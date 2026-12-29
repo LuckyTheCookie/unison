@@ -2,9 +2,10 @@
   import Art from "./Art.svelte";
   import Row from "./Row.svelte";
   import Shape from "./Shape.svelte";
+  import type { PersonItem } from "./items";
   import { hash, shapeFor } from "./shapes";
   /** Des artistes, chacun découpé dans sa forme ; elle en prend une autre au survol. */
-  let { title, items }: { title: string; items: { id: string; name: string; note?: string; cover?: string }[] } = $props();
+  let { title, items }: { title: string; items: PersonItem[] } = $props();
 </script>
 
 <Row {title} count={items.length} min={132} max={8}>
