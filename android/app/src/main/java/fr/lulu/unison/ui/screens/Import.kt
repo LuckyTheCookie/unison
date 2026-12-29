@@ -1,5 +1,10 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import fr.lulu.unison.ui.components.ShapedIcon
+import fr.lulu.unison.ui.components.WavyBar
+import fr.lulu.unison.ui.components.RowIcon
 import fr.lulu.unison.ui.components.Spot
 import fr.lulu.unison.ui.components.SheetGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -181,8 +186,8 @@ private fun LinkImportAction(vm: AppViewModel) {
 private fun ImportCard(icon: Int, title: String, detail: String, action: @Composable () -> Unit) {
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(icon, tint = Ink.Accent, size = 24.dp)
-            Spacer(Modifier.width(12.dp))
+            if (expressive) RowIcon(icon, title, 56.dp) else Glyph(icon, tint = Ink.Accent, size = 24.dp)
+            Spacer(Modifier.width(if (expressive) 16.dp else 12.dp))
             Text(title, style = Type.Heading, color = Ink.Primary)
         }
         Text(detail, style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
@@ -266,7 +271,7 @@ private fun Option(title: String, detail: String, checked: Boolean, role: Role, 
             if (detail.isNotBlank()) Text(detail, style = Type.Caption, color = Ink.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(12.dp))
-        val shape = if (role == Role.RadioButton) CircleShape else RoundedCornerShape(8.dp)
+        val shape = if (expressive && checked) MaterialShapes.Cookie9Sided.toShape() else if (expressive || role == Role.RadioButton) CircleShape else RoundedCornerShape(8.dp)
         Box(Modifier.size(26.dp).clip(shape).background(if (checked) Ink.Accent else Ink.FillStrong), contentAlignment = Alignment.Center) {
             if (checked) Glyph(R.drawable.ic_check_line, tint = if (expressive) Ink.OnAccent else Color.White, size = 18.dp)
         }
@@ -347,7 +352,7 @@ private fun ProgressPanel(title: String, detail: String, done: Int, total: Int) 
         GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
             Text(title, style = Type.Heading, color = Ink.Primary)
             Text(detail, style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 4.dp))
-            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Ink.FillStrong)) {
+            if (expressive) WavyBar(fraction, Modifier.padding(top = 16.dp)) else Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Ink.FillStrong)) {
                 Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Color.White))
             }
             Text(stringResource(R.string.you_can_keep_using_unison_in_the), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 12.dp))
@@ -360,6 +365,7 @@ private fun Report(name: String, r: ImportReport, onManual: (ImportEntry.Song) -
     LazyColumn(contentPadding = PaddingValues(start = Space.Gutter, end = Space.Gutter, bottom = LocalBottomInset.current + 24.dp)) {
         item {
             GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
+                if (expressive) { ShapedIcon(R.drawable.ic_check_line, 88.dp); Spacer(Modifier.height(16.dp)) }
                 Text(stringResource(R.string.import_complete), style = Type.Heading, color = Ink.Primary)
                 Text(stringResource(R.string.quoted_name, name), style = Type.Body, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))

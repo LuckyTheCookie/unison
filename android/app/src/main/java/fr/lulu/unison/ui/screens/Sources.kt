@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.PanelCut
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,7 +124,7 @@ fun SourcesPanel(vm: AppViewModel) {
             // Sans source activée, YouTube Music sert toujours : il n'y a rien d'autre.
             val alone = sources.none { it.enabled }
             val on = settings.fallbackToYouTube || alone
-            Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
+            if (expressive) PanelCut(Modifier.padding(vertical = 10.dp)) else Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
             Row(
                 Modifier.fillMaxWidth()
                     .semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = if (on) tr(R.string.state_on) else tr(R.string.state_off) }
@@ -233,7 +235,7 @@ private fun AddSourceDialog(ui: AddSourceUi, vm: AppViewModel) {
                 style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(50.dp).clip(Radius.Control).background(Ink.FillHover).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().field(50.dp, Radius.Control).padding(horizontal = if (expressive) 20.dp else 14.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.text.isEmpty()) Text("https://…", style = Type.Row, color = Ink.Tertiary)
                 BasicTextField(
                     value = value,

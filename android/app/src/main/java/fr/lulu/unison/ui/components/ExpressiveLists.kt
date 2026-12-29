@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.components
 
+import androidx.compose.material3.toShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.annotation.DrawableRes
@@ -372,4 +374,28 @@ fun Modifier.inBlock(classic: Dp = 0.dp): Modifier = when {
     expressive -> padding(start = Space.Gutter, end = Space.Gutter, bottom = SEGMENT_GAP)
     classic > 0.dp -> padding(horizontal = classic)
     else -> this
+}
+
+/** Une couleur à choisir : la retenue s'entoure et passe du rond au biscuit. */
+@Composable
+internal fun ColorChoice(color: Color, selected: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {
+    val grown by animateFloatAsState(if (selected) 1f else 0.8f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "choix")
+    Box(
+        modifier.size(44.dp).pressable(onClick = onPick).graphicsLayer { scaleX = grown; scaleY = grown }
+            .clip((if (selected) MaterialShapes.Cookie9Sided else MaterialShapes.Circle).toShape()).background(color),
+        contentAlignment = Alignment.Center,
+    ) { if (selected) Glyph(R.drawable.ic_check_line, tint = if (color.luminance() > 0.4f) Color.Black else Color.White, size = 24.dp) }
+}
+
+/** Pictogramme d'une ligne de réglages, dans une forme et une couleur du thème qui lui restent propres. */
+@Composable
+internal fun RowIcon(@DrawableRes icon: Int, key: String, size: Dp = 48.dp) {
+    val c = MaterialTheme.colorScheme
+    val (fill, on) = when (Math.floorMod(key.hashCode(), 4)) {
+        0 -> c.primaryContainer to c.onPrimaryContainer
+        1 -> c.tertiaryContainer to c.onTertiaryContainer
+        2 -> c.secondaryContainer to c.onSecondaryContainer
+        else -> c.primary to c.onPrimary
+    }
+    Box(Modifier.size(size).clip(shapeFor(key).toShape()).background(fill), contentAlignment = Alignment.Center) { Glyph(icon, tint = on, size = size * 0.5f) }
 }
