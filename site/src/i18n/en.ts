@@ -58,11 +58,13 @@ export const en: Dict = {
   },
   material: {
     title: 'Unison goes Material.',
-    lead: 'Version 4 brings a second look to the Android app, built on Material 3 Expressive. The cover you’re playing sets the color of every screen.',
+    lead: 'Version 4 brings a second look to the Android app, built on Material 3 Expressive. Every cover repaints it: pick one.',
     choice: 'The Unison look isn’t going anywhere: you pick the one you prefer, and switch whenever you like.',
-    screens: ['An album page in orange, its cover cut into a star', 'The player in red, matching its cover', 'A blind test question in purple'],
+    pick: 'Pick a cover',
+    screens: ['The player in orange, matching its cover', 'The player in red, matching its cover', 'A blind test question in purple'],
   },
   car: {
+    drive: 'Start or stop the drive',
     title: 'And it’s coming along for the ride.',
     lead: 'Version 4 also adds car mode on Android: a black screen that stays on, the cover, and buttons you can’t miss.',
     points: [

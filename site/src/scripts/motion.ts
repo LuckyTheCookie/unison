@@ -5,7 +5,7 @@ import Lenis from 'lenis';
 gsap.registerPlugin(ScrollTrigger);
 
 const EASE = 'expo.out';
-// Keep in step with the media queries in Stage.astro, Lyrics.astro and Desktop.astro.
+// Keep in step with the media queries in Stage, Lyrics, Desktop and Material.astro.
 const DESKTOP = '(min-width: 860px) and (min-height: 560px)';
 let lenis: Lenis | null = null;
 
@@ -14,7 +14,7 @@ export function initMotion() {
   initMenu();
   bindToTop();
   // .js-motion is only set when the visitor allows motion (see Base.astro).
-  if (!document.documentElement.classList.contains('js-motion')) return;
+  if (!document.documentElement.classList.contains('js-motion')) return initMaterial(false);
 
   // Smooth scroll driven by GSAP's ticker so ScrollTrigger reads the same frame.
   lenis = new Lenis({ lerp: 0.1, anchors: true, autoRaf: false });
@@ -27,7 +27,8 @@ export function initMotion() {
   initStage();
   initLyrics();
   initDesktop();
-  initMaterial();
+  initMaterial(true);
+  initCar();
   initCards();
   initTogether();
   initFooter();
@@ -284,14 +285,96 @@ function initDesktop() {
   });
 }
 
-/* The shapes behind the phones turn with the scroll, as they do behind a playing cover in the app. */
-function initMaterial() {
-  if (!document.querySelector('[data-material]')) return;
-  gsap.fromTo(
-    '[data-material] [data-shape]',
-    { rotation: (i) => (i % 2 ? 60 : -60), scale: 0.8 },
-    { rotation: 0, scale: 1, ease: 'none', scrollTrigger: scrub('[data-material]', 'top bottom', 'bottom bottom') },
-  );
+/* Picking a cover floods the section and the phones with its colour. Works without motion too, minus the flood. */
+function initMaterial(motion: boolean) {
+  const section = document.querySelector<HTMLElement>('[data-material]');
+  const hold = section?.querySelector<HTMLElement>('[data-material-hold]');
+  const flood = section?.querySelector<SVGElement>('[data-flood]');
+  if (!section || !hold || !flood) return;
+  const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-cover]')];
+  const layers = [...section.querySelectorAll<HTMLElement>('[data-layer]')];
+  let current = 0;
+  let running: gsap.core.Timeline | undefined;
+
+  const show = (next: number) => {
+    if (next === current) return;
+    running?.progress(1);
+    const button = buttons[next];
+    const color = button.dataset.color!;
+    const incoming = layers.filter((l) => Number(l.dataset.layer) === next);
+    const settle = () => {
+      section.style.backgroundColor = color;
+      gsap.set(flood, { visibility: 'hidden' });
+      layers.forEach((l) => gsap.set(l, { visibility: incoming.includes(l) ? 'visible' : 'hidden', zIndex: 0, clipPath: 'none' }));
+    };
+    current = next;
+    section.dataset.tint = String(next);
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === next)));
+    if (!motion) return settle();
+
+    const box = hold.getBoundingClientRect();
+    const from = button.getBoundingClientRect();
+    const x = from.left - box.left + from.width / 2;
+    const y = from.top - box.top + from.height / 2;
+    // The notches of the shape reach 90% of its radius: they must clear the farthest corner.
+    const size = (2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))) / 0.86;
+    gsap.set(flood, { width: size, height: size, x: x - size / 2, y: y - size / 2, color, visibility: 'visible' });
+    gsap.set(incoming, { visibility: 'visible', zIndex: 1 });
+    running = gsap
+      .timeline({ onComplete: settle })
+      .fromTo(flood, { scale: from.width / size, rotation: -80 }, { scale: 1, rotation: 0, duration: 0.95, ease: 'power2.inOut' }, 0)
+      .fromTo(incoming, { clipPath: 'circle(0% at 0% 62%)' }, { clipPath: 'circle(150% at 0% 62%)', duration: 0.7, ease: 'power1.inOut', stagger: 0.08 }, 0.3);
+  };
+
+  let pick = show;
+  buttons.forEach((b, i) => {
+    b.disabled = false;
+    b.addEventListener('click', () => pick(i));
+  });
+  if (!motion) return;
+
+  gsap.fromTo('[data-backdrop]', { rotation: -50 }, { rotation: 130, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.matchMedia().add(DESKTOP, () => {
+    let jumping = false;
+    const st = ScrollTrigger.create({
+      trigger: section,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => void (jumping || show(Math.min(buttons.length - 1, Math.floor(self.progress * buttons.length)))),
+    });
+    // The scroll owns the cover here, so a click also moves the page to that cover's part.
+    pick = (i) => {
+      show(i);
+      jumping = true;
+      lenis?.scrollTo(st.start + ((st.end - st.start) * (i + 0.5)) / buttons.length, { duration: 0.8, lock: true, onComplete: () => void (jumping = false) });
+    };
+    return () => void (pick = show);
+  });
+}
+
+/* The drive: the road runs while the section is on screen, until the sun is pressed. */
+function initCar() {
+  const section = document.querySelector<HTMLElement>('[data-car]');
+  const sun = section?.querySelector<HTMLButtonElement>('[data-drive]');
+  if (!section || !sun) return;
+  let visible = false;
+  let driving = true;
+  const update = () => {
+    section.toggleAttribute('data-driving', visible && driving);
+    sun.setAttribute('aria-pressed', String(driving));
+  };
+  sun.disabled = false;
+  sun.addEventListener('click', () => {
+    driving = !driving;
+    update();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(section);
+  update();
+  gsap.fromTo('[data-sun]', { rotation: -120 }, { rotation: 60, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.fromTo(sun, { yPercent: 42 }, { yPercent: 0, ease: 'none', scrollTrigger: scrub(section, 'top 70%', 'top 5%') });
 }
 
 /* Each card plays its own small drawing. */

@@ -1,6 +1,7 @@
 ---
 import { t, type Locale } from '../../i18n';
 import Phone from '../Phone.astro';
+import Shape from '../Shape.astro';
 import car from '../../assets/screens/car-mode.jpg';
 import passenger from '../../assets/screens/car-passenger.jpg';
 
@@ -11,50 +12,227 @@ const { locale } = Astro.props;
 const d = t(locale).car;
 ---
 
-<section id="voiture" class="band ink bg-coral overflow-hidden">
-  <div class="shell layout">
-    <div class="pair">
-      <div class="driver"><Phone src={car} alt={d.screens[0]} /></div>
-      <div class="passenger"><Phone src={passenger} alt={d.screens[1]} /></div>
+<!-- A road at night. The sun is the play button of car mode: it starts and stops the drive (initCar in motion.ts).
+     The driver's phone is on the left, the passenger's on the right. -->
+<section id="voiture" class="car" data-car>
+  <div class="shell copy">
+    <h2 class="title">{d.title}</h2>
+    <p class="lead">{d.lead}</p>
+  </div>
+  <div class="scene">
+    <button type="button" class="sun" data-drive disabled aria-pressed="false" aria-label={d.drive}>
+      <Shape name="cookie" class="disc" data-sun />
+      <svg viewBox="0 0 100 100" class="glyph" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round" aria-hidden="true">
+        <path class="play" d="M36 26v48l38-24z"></path>
+        <path class="pause" d="M32 28h9v44h-9zM59 28h9v44h-9z"></path>
+      </svg>
+    </button>
+    <div class="ground" aria-hidden="true">
+      <div class="road"><div class="lane">{Array.from({ length: 14 }, () => <i />)}</div></div>
     </div>
-    <div>
-      <h2 class="title">{d.title}</h2>
-      <p class="lead mt-6">{d.lead}</p>
-      <ul class="mt-10 grid gap-7">
-        {
-          d.points.map((p) => (
-            <li>
-              <h3 class="subtitle">{p.t}</h3>
-              <p class="mt-2 max-w-[34rem]">{p.d}</p>
-            </li>
-          ))
-        }
-      </ul>
+    <div class="shell seats">
+      {
+        [
+          { src: car, ...d.points[0] },
+          { src: passenger, ...d.points[1] },
+        ].map((p, i) => (
+          <div class="seat">
+            <div class="mount"><Phone src={p.src} alt={d.screens[i]} /></div>
+            <h3 class="subtitle">{p.t}</h3>
+            <p>{p.d}</p>
+          </div>
+        ))
+      }
     </div>
+  </div>
+  <div class="shell auto">
+    <h3 class="title">{d.points[2].t}</h3>
+    <p class="lead">{d.points[2].d}</p>
   </div>
 </section>
 
 <style>
-  .layout {
+  .car {
+    overflow: hidden;
+    padding-top: clamp(5rem, 10vw, 8.5rem);
+    background: var(--color-night);
+  }
+  .copy {
     display: grid;
-    gap: 3.5rem clamp(3rem, 7vw, 7rem);
+    justify-items: center;
+    gap: 1.4rem;
+    text-align: center;
+  }
+  .copy .lead {
+    max-width: 40rem;
+  }
+  .scene {
+    --sun: min(64vw, 20rem);
+    position: relative;
+    margin-top: 2.5rem;
+  }
+  .sun {
+    position: relative;
+    display: block;
+    width: var(--sun);
+    aspect-ratio: 1;
+    margin: 0 auto calc(var(--sun) * -0.2);
+    border-radius: 50%;
+    color: var(--color-coral);
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out);
+  }
+  .sun:disabled {
+    cursor: default;
+  }
+  .sun:active {
+    transform: scale(0.97);
+  }
+  .sun :global(.disc) {
+    width: 100%;
+  }
+  .glyph {
+    position: absolute;
+    inset: 24% 27% 30%;
+    color: #4a0713;
+  }
+  /* Without motion there is no drive to start: the button is only a sun. */
+  .sun:disabled .glyph,
+  .pause,
+  [aria-pressed='true'] .play {
+    display: none;
+  }
+  [aria-pressed='true'] .pause {
+    display: block;
+  }
+
+  /* The vanishing point is on the top edge of the ground, so the road always ends on the horizon. */
+  .ground {
+    position: relative;
+    height: 15rem;
+    overflow: hidden;
+    background: var(--color-deep);
+    perspective: 13rem;
+    perspective-origin: 50% 0;
+  }
+  .ground::after {
+    content: '';
+    position: absolute;
+    inset: 60% 0 0;
+    background: linear-gradient(transparent, var(--color-deep));
+  }
+  .road {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 24rem;
+    height: 160rem;
+    margin-left: -12rem;
+    border-inline: 0.5rem solid var(--color-lavender);
+    background: #05020d;
+    transform: rotateX(82deg);
+    transform-origin: 50% 100%;
+  }
+  .lane {
+    display: grid;
+    justify-items: center;
+    gap: 6rem;
+    margin-top: -12rem;
+    animation: drive 0.9s linear infinite paused;
+  }
+  .lane i {
+    width: 1.1rem;
+    height: 6rem;
+    border-radius: 1rem;
+    background: var(--color-coral);
+  }
+  .car[data-driving] .lane {
+    animation-play-state: running;
+  }
+  @keyframes drive {
+    to {
+      transform: translateY(12rem);
+    }
+  }
+
+  .seats {
+    display: grid;
+    gap: 4rem;
+    padding-block: 3rem 1rem;
+    background: var(--color-deep);
+  }
+  .seat {
+    justify-self: center;
+    width: min(100%, 21rem);
+    text-align: center;
+  }
+  .mount {
+    width: min(74%, 17rem);
+    margin: 0 auto 1.8rem;
+  }
+  .seat p {
+    margin-top: 0.6rem;
+  }
+  .auto {
+    display: grid;
+    gap: 1.2rem 4rem;
     align-items: center;
+    padding-block: clamp(3rem, 6vw, 5rem) clamp(5rem, 9vw, 8rem);
+    max-width: none;
+    background: var(--color-deep);
   }
-  .pair {
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    gap: clamp(0.8rem, 2vw, 1.8rem);
+  .auto h3 {
+    color: var(--color-coral);
   }
-  .driver {
-    width: min(54%, 21rem);
-  }
-  .passenger {
-    width: min(42%, 16.5rem);
-  }
+
   @media (min-width: 860px) {
-    .layout {
-      grid-template-columns: 1.1fr 1fr;
+    .scene {
+      --sun: min(31vw, 28rem);
+      margin-top: 3.5rem;
+    }
+    .ground {
+      height: min(54vw, 46rem);
+      perspective: 24rem;
+    }
+    .road {
+      width: min(38vw, 40rem);
+      height: 300rem;
+      margin-left: max(-19vw, -20rem);
+    }
+    .lane {
+      gap: 14rem;
+      margin-top: -28rem;
+    }
+    .lane i {
+      width: 1.8rem;
+      height: 14rem;
+    }
+    @keyframes drive {
+      to {
+        transform: translateY(28rem);
+      }
+    }
+    .seats {
+      position: absolute;
+      inset: 2rem 0 auto;
+      grid-template-columns: 1fr 1fr;
+      padding-block: 0;
+      background: none;
+      pointer-events: none;
+    }
+    .seat {
+      width: min(27vw, 23rem);
+      justify-self: start;
+    }
+    .seat:last-child {
+      justify-self: end;
+    }
+    .mount {
+      width: 86%;
+    }
+    .auto {
+      grid-template-columns: auto minmax(0, 34rem);
+      justify-content: center;
     }
   }
 </style>

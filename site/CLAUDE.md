@@ -67,8 +67,8 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
 | `--color-sky` | `#7FD8FF` | right ring, home field, downloads, confirmed account |
 | `--color-violet` | `#B36BFF` | library field, new password |
 | `--color-lavender` | `#E9DCFF` | feature cards |
-| `--color-orange` | `#FFAD4F` | Material title and shape |
-| `--color-coral` | `#FF8C92` | Material shape, car mode field |
+| `--color-orange` | `#FFAD4F` | Material field, first cover |
+| `--color-coral` | `#FF8C92` | Material field, second cover; car section |
 | `--color-paper` | `#FFFFFF` | text on dark fields |
 
 - Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only,
@@ -87,6 +87,9 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
   for white text. The song, its lyrics and its cover (`assets/cover.jpg`) are made for the site: never use real lyrics.
 - The desktop section shows the real app (`desktop-home.jpg`, `desktop-player.jpg`, 1440x900 at 2x scaled to 2400 px),
   captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
+- The Material section shows what the theme does: a picked cover floods the section and both phones with its color
+  (three light fields, night text on all of them). The scroll plays the covers on large screens, a tap does elsewhere.
+- The car section is a road at night. Its sun is car mode's play button and starts or stops the drive.
 - The Material and car sections say "version 4": nothing there is available before that release. Their screenshots are
   1080x2400 captures of the app with a clean status bar.
 - Listening together is one feature among others: it comes late on the page.
