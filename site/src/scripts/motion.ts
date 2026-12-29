@@ -285,21 +285,46 @@ function initDesktop() {
   });
 }
 
+/* Swaps a drawn shape for a bitmap of it. Firefox redraws an SVG on the processor each time its scale changes, which
+   drops frames on big shapes; a canvas is one texture that the GPU moves. Returns the element and a way to repaint it. */
+function toBitmap(svg: SVGElement, width = svg.clientWidth * Math.min(devicePixelRatio, 2)) {
+  const canvas = document.createElement('canvas');
+  const path = new Path2D(svg.querySelector('path')!.getAttribute('d')!);
+  canvas.width = canvas.height = Math.ceil(width);
+  canvas.className = svg.getAttribute('class') ?? '';
+  canvas.setAttribute('aria-hidden', 'true');
+  const paint = (color: string) => {
+    const c = canvas.getContext('2d')!;
+    c.setTransform(canvas.width / 720, 0, 0, canvas.width / 720, 0, 0);
+    c.clearRect(0, 0, 720, 720);
+    c.fillStyle = color;
+    c.fill(path);
+  };
+  paint(getComputedStyle(svg).color);
+  svg.replaceWith(canvas);
+  return { canvas, paint };
+}
+
 /* Picking a cover floods the section and the phones with its colour, with transforms only: anything else would repaint
    most of the screen on every frame. Works without motion too, minus the flood. */
 function initMaterial(motion: boolean) {
   const section = document.querySelector<HTMLElement>('[data-material]');
   const hold = section?.querySelector<HTMLElement>('[data-material-hold]');
-  const flood = section?.querySelector<SVGElement>('[data-flood]');
-  if (!section || !hold || !flood) return;
+  const floodShape = section?.querySelector<SVGElement>('[data-flood]');
+  const backdropShape = section?.querySelector<SVGElement>('[data-backdrop]');
+  if (!section || !hold || !floodShape || !backdropShape) return;
+  const { canvas: flood, paint: paintFlood } = toBitmap(floodShape, 1024);
+  const { canvas: backdrop, paint: paintBackdrop } = toBitmap(backdropShape);
   const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-cover]')];
   const layers = [...section.querySelectorAll<HTMLElement>('[data-layer]')];
   let current = 0;
-  let running: gsap.core.Timeline | undefined;
+  let wanted = 0;
+  let running = false;
 
+  // A cover asked for during a change waits for its end: cutting it short makes the colours jump on a fast scroll.
   const show = (next: number) => {
-    if (next === current) return;
-    running?.progress(1);
+    wanted = next;
+    if (next === current || running) return;
     const button = buttons[next];
     const color = button.dataset.color!;
     const incoming = layers.filter((l) => Number(l.dataset.layer) === next);
@@ -311,7 +336,7 @@ function initMaterial(motion: boolean) {
     };
     current = next;
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === next)));
-    const tint = () => void (section.dataset.tint = String(next));
+    const tint = () => paintBackdrop(button.dataset.deep!);
     if (!motion) {
       tint();
       return settle();
@@ -324,15 +349,23 @@ function initMaterial(motion: boolean) {
     // The notches of the shape reach 90% of its radius: they must clear the farthest corner.
     const size = (2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))) / 0.86;
     const drawn = flood.clientWidth;
-    gsap.set(flood, { x: x - drawn / 2, y: y - drawn / 2, color, visibility: 'visible' });
+    gsap.set(flood, { x: x - drawn / 2, y: y - drawn / 2, visibility: 'visible' });
+    paintFlood(color);
     gsap.set(incoming, { visibility: 'visible', zIndex: 1 });
-    running = gsap
-      .timeline({ onComplete: settle })
-      .fromTo(flood, { scale: from.width / drawn, rotation: -80 }, { scale: size / drawn, rotation: 0, duration: 0.95, ease: 'power2.inOut' }, 0)
-      .call(tint, undefined, 0.45)
+    running = true;
+    gsap
+      .timeline({
+        onComplete: () => {
+          settle();
+          running = false;
+          show(wanted);
+        },
+      })
+      .fromTo(flood, { scale: from.width / drawn, rotation: -80 }, { scale: size / drawn, rotation: 0, duration: 0.8, ease: 'power2.inOut' }, 0)
+      .call(tint, undefined, 0.38)
       // A wipe made of two opposite moves: the layer uncovers while its phone stays still.
-      .fromTo(incoming, { xPercent: -100 }, { xPercent: 0, duration: 0.6, ease: 'power1.inOut', stagger: 0.08 }, 0.3)
-      .fromTo(incoming.map((l) => l.firstElementChild), { xPercent: 100 }, { xPercent: 0, duration: 0.6, ease: 'power1.inOut', stagger: 0.08 }, 0.3);
+      .fromTo(incoming, { xPercent: -100 }, { xPercent: 0, duration: 0.5, ease: 'power1.inOut', stagger: 0.06 }, 0.24)
+      .fromTo(incoming.map((l) => l.firstElementChild), { xPercent: 100 }, { xPercent: 0, duration: 0.5, ease: 'power1.inOut', stagger: 0.06 }, 0.24);
   };
 
   let pick = show;
@@ -352,7 +385,7 @@ function initMaterial(motion: boolean) {
       img.decode().catch(() => {});
     }),
   });
-  gsap.fromTo('[data-backdrop]', { rotation: -50 }, { rotation: 130, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.fromTo(backdrop, { rotation: -50 }, { rotation: 130, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
   gsap.matchMedia().add(DESKTOP, () => {
     let jumping = false;
     const st = ScrollTrigger.create({
@@ -392,7 +425,7 @@ function initCar() {
     update();
   }).observe(section);
   update();
-  gsap.fromTo('[data-sun]', { rotation: -120 }, { rotation: 60, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.fromTo(toBitmap(section.querySelector<SVGElement>('[data-sun]')!).canvas, { rotation: -120 }, { rotation: 60, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
   gsap.fromTo(sun, { yPercent: 42 }, { yPercent: 0, ease: 'none', scrollTrigger: scrub(section, 'top 70%', 'top 5%') });
 }
 

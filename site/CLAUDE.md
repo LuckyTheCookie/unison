@@ -90,6 +90,8 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
   captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
 - The Material section shows what the theme does: a picked cover floods the section and both phones with its color
   (three light fields, night text on all of them). The scroll plays the covers on large screens, a tap does elsewhere.
+- Large shapes that scale or turn are swapped for bitmaps (`toBitmap` in `motion.ts`): Firefox redraws an SVG on the
+  processor whenever its scale changes. Measure motion in Firefox as well as Chrome.
 - The car section is a road at night. Its sun is car mode's play button and starts or stops the drive.
 - The Material and car sections say "version 4": nothing there is available before that release. Their screenshots are
   1080x2400 captures of the app with a clean status bar.

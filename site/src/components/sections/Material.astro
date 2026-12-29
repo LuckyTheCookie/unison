@@ -20,10 +20,10 @@ interface Props {
 }
 const { locale } = Astro.props;
 const d = t(locale).material;
-const covers: { name: string; cover: ImageMetadata; shape: ShapeName; color: string }[] = [
-  { name: 'Toxicity, System Of A Down', cover: toxicity, shape: 'cookie', color: '#ffad4f' },
-  { name: 'Ain’t In LA, ADÉLA', cover: prima, shape: 'flower', color: '#ff8c92' },
-  { name: 'MONEY, LISA', cover: lalisa, shape: 'clover', color: '#b38bff' },
+const covers: { name: string; cover: ImageMetadata; shape: ShapeName; color: string; deep: string }[] = [
+  { name: 'Toxicity, System Of A Down', cover: toxicity, shape: 'cookie', color: '#ffad4f', deep: '#ff8a00' },
+  { name: 'Ain’t In LA, ADÉLA', cover: prima, shape: 'flower', color: '#ff8c92', deep: '#ff5c69' },
+  { name: 'MONEY, LISA', cover: lalisa, shape: 'clover', color: '#b38bff', deep: '#8b57ff' },
 ];
 const back = [libraryOrange, libraryRed, passenger];
 const front = [playerOrange, playerRed, blindtest];
@@ -31,7 +31,7 @@ const front = [playerOrange, playerRed, blindtest];
 
 <!-- What the theme does: pick a cover, and it floods the section and both phones with its colour. On large screens the
      scroll plays the three covers in turn (initMaterial in motion.ts). Without JavaScript the first one stays. -->
-<section id="material" class="material ink" data-material data-tint="0">
+<section id="material" class="material ink" data-material>
   <svg width="0" height="0" class="absolute" aria-hidden="true">
     {
       covers.map((c) => (
@@ -50,7 +50,7 @@ const front = [playerOrange, playerRed, blindtest];
         <div class="picker" role="group" aria-label={d.pick}>
           {
             covers.map((c, i) => (
-              <button type="button" disabled data-cover data-color={c.color} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={c.name}>
+              <button type="button" disabled data-cover data-color={c.color} data-deep={c.deep} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={c.name}>
                 <Shape name={c.shape} class="halo" />
                 <span style={`clip-path:url(#cover-${c.shape})`}>
                   <Image src={c.cover} alt="" width={160} height={160} />
@@ -200,13 +200,6 @@ const front = [playerOrange, playerRed, blindtest];
     color: #ff8a00;
     will-change: transform;
   }
-  [data-tint='1'] :global(.backdrop) {
-    color: #ff5c69;
-  }
-  [data-tint='2'] :global(.backdrop) {
-    color: #8b57ff;
-  }
-
   /* Keep in step with DESKTOP in motion.ts. */
   @media (min-width: 860px) and (min-height: 560px) {
     .hold {
@@ -239,7 +232,7 @@ const front = [playerOrange, playerRed, blindtest];
       left: 0;
     }
     :global(html.js-motion) .material {
-      height: 300vh;
+      height: 380vh;
     }
     :global(html.js-motion) .hold {
       position: sticky;
