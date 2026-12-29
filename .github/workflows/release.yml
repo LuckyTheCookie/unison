@@ -165,3 +165,23 @@ jobs:
           ls -la out
           gh release create "${GITHUB_REF_NAME}" out/* --repo "${GITHUB_REPOSITORY}" \
             --title "Unison ${{ needs.version.outputs.version }}" --generate-notes --latest
+      # Posts the version in #releases on the Discord server and pings the "Release pings" role. The generated notes
+      # are only linked: they list pull request titles, often in French, and the server is in English. The release is
+      # already out at this point, so a Discord failure must not turn the workflow red.
+      - name: Announce on Discord
+        continue-on-error: true
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          [ -n "$WEBHOOK" ] || { echo "DISCORD_RELEASE_WEBHOOK is not set, nothing announced"; exit 0; }
+          release="https://github.com/${GITHUB_REPOSITORY}/releases"
+          link() { echo "[$1]($release/download/${GITHUB_REF_NAME}/$(basename "$2"))"; }
+          jq -n --arg version "$VERSION" --arg notes "$release/tag/${GITHUB_REF_NAME}" --arg role 1587427027848405022 \
+            --arg android "$(link APK "out/Unison-v$VERSION.apk") · $(link FOSS "out/Unison-v$VERSION.fdroid.apk")" \
+            --arg linux "$(link AppImage out/*.AppImage) · $(link deb out/*.deb) · $(link rpm out/*.rpm)" \
+            --arg windows "$(link Installer out/*_x64-setup.exe)" \
+            '{content: "<@&\($role)>", allowed_mentions: {roles: [$role]}, embeds: [{
+              title: "Unison \($version) is out 🚀", url: $notes, color: 16740277,
+              description: "Update from the app, or download it here.\n\n**Android:** \($android)\n**Linux:** \($linux)\n**Windows:** \($windows)\n\n[See what changed](\($notes))"
+            }]}' | curl --fail-with-body --silent --show-error --max-time 30 -H "Content-Type: application/json" -d @- "$WEBHOOK"
