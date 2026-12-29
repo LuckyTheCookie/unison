@@ -104,6 +104,7 @@ enum class SettingsPage(val route: String, @param:StringRes private val titleRes
     Account("compte", R.string.youtube_account),
     Storage("stockage", R.string.downloads_and_storage),
     LocalFiles("fichiers", R.string.files_on_this_phone),
+    Car("voiture", R.string.in_the_car),
     Appearance("apparence", R.string.appearance),
     Language("langue", R.string.language),
     About("a-propos", R.string.about),
@@ -197,6 +198,8 @@ fun SettingsScreen(vm: AppViewModel) {
                     if (settings.reduceMotion) stringResource(R.string.reduced_animations) else stringResource(R.string.full_animations),
                 ).joinToString(" · "))
                 RowDivider()
+                PageRow(SettingsPage.Car, R.drawable.ic_car_fill, stringResource(R.string.in_the_car_summary))
+                RowDivider()
                 PageRow(SettingsPage.Language, R.drawable.ic_language_line, stringResource(AppLanguage.current().label))
                 RowDivider()
                 PageRow(SettingsPage.About, R.drawable.ic_info_line, if (update is UpdateState.Available) stringResource(R.string.version_update_available, BuildConfig.VERSION_NAME)
@@ -244,6 +247,7 @@ fun SettingsPageScreen(page: SettingsPage, vm: AppViewModel) {
                 SettingsPage.Account -> YouTubeAccountPanel(vm)
                 SettingsPage.Storage -> StoragePage(vm)
                 SettingsPage.LocalFiles -> LocalFilesPage(vm)
+                SettingsPage.Car -> CarPage(vm)
                 SettingsPage.Appearance -> AppearancePage(vm)
                 SettingsPage.Language -> LanguagePage()
                 SettingsPage.About -> AboutPage(vm)
@@ -640,14 +644,14 @@ private fun LinkRow(@DrawableRes icon: Int, title: String, summary: String, onCl
 private fun RowDivider() = Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
 
 @Composable
-private fun Label(text: String, top: Dp = 22.dp) =
+internal fun Label(text: String, top: Dp = 22.dp) =
     Text(text, style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(top = top, bottom = 10.dp))
 
 @Composable
 private fun Divider() = Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
 
 @Composable
-private fun SwitchRow(title: String, detail: String, on: Boolean, onToggle: () -> Unit) {
+internal fun SwitchRow(title: String, detail: String, on: Boolean, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().pressable(scale = 0.99f, onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = Type.Row, color = Ink.Primary)

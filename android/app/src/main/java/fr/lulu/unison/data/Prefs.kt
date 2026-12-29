@@ -96,6 +96,17 @@ class Prefs(private val context: Context) : TrustedGuests {
     val trustedGuests: Flow<Int> = context.store.data.map { it[kTrusted].orEmpty().size }.distinctUntilChanged()
     suspend fun forgetTrustedGuests() { context.store.edit { it.remove(kTrusted) } }
 
+    /** Proposer le mode voiture à la connexion Bluetooth : l'option, et les adresses des voitures choisies. */
+    data class CarSuggestion(val on: Boolean = false, val cars: Set<String> = emptySet())
+
+    private val kCarOn = booleanPreferencesKey("car_suggest")
+    private val kCars = stringSetPreferencesKey("car_devices")
+    val carSuggestion: Flow<CarSuggestion> = context.store.data.map { CarSuggestion(it[kCarOn] ?: false, it[kCars].orEmpty()) }.distinctUntilChanged()
+    suspend fun setCarSuggestion(on: Boolean) { context.store.edit { it[kCarOn] = on } }
+    suspend fun toggleCar(address: String) {
+        context.store.edit { val now = it[kCars].orEmpty(); it[kCars] = if (address in now) now - address else now + address }
+    }
+
     private val kName = stringPreferencesKey("name")
     private val kColor = intPreferencesKey("color")
     private val kQuality = stringPreferencesKey("quality")

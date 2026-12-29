@@ -1404,4 +1404,18 @@
     <string name="car_say_what">A track, an artist or a playlist</string>
     <string name="car_get_in">Get in the car</string>
     <string name="is_aboard">%1$s is aboard</string>
+
+    <!-- Réglages « En voiture » -->
+    <string name="in_the_car">In the car</string>
+    <string name="in_the_car_summary">Car mode and Bluetooth</string>
+    <string name="suggest_car_mode">Suggest car mode</string>
+    <string name="suggest_car_mode_detail">A notification when your phone connects to your car over Bluetooth.</string>
+    <string name="your_car">Your car</string>
+    <string name="no_paired_device">No paired device. Turn Bluetooth on, or pair your car in Android settings first.</string>
+    <string name="choose_your_car">Choose your car in the list.</string>
+    <string name="car_mode_where">Car mode opens from the player: three-dot menu, “Car mode”. Large buttons, and the screen stays on.</string>
+    <string name="car_on_the_road">On the road?</string>
+    <string name="car_on_the_road_detail">Open car mode: large buttons, screen on.</string>
+    <string name="open_car_mode">Open car mode</string>
+    <string name="car_needs_bluetooth">Unison needs access to nearby devices to recognize your car.</string>
 </resources>

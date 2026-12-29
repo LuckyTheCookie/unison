@@ -1403,4 +1403,18 @@
     <string name="car_say_what">Un titre, un artiste ou une playlist</string>
     <string name="car_get_in">Monter en voiture</string>
     <string name="is_aboard">%1$s est à bord</string>
+
+    <!-- Réglages « En voiture » -->
+    <string name="in_the_car">En voiture</string>
+    <string name="in_the_car_summary">Mode voiture et Bluetooth</string>
+    <string name="suggest_car_mode">Proposer le mode voiture</string>
+    <string name="suggest_car_mode_detail">Une notification quand le téléphone se connecte à ta voiture en Bluetooth.</string>
+    <string name="your_car">Ta voiture</string>
+    <string name="no_paired_device">Aucun appareil associé. Allume le Bluetooth, ou associe d’abord ta voiture dans les réglages d’Android.</string>
+    <string name="choose_your_car">Choisis ta voiture dans la liste.</string>
+    <string name="car_mode_where">Le mode voiture s’ouvre depuis le lecteur : menu des trois points, « Mode voiture ». Gros boutons, écran toujours allumé.</string>
+    <string name="car_on_the_road">En route ?</string>
+    <string name="car_on_the_road_detail">Ouvre le mode voiture : gros boutons, écran allumé.</string>
+    <string name="open_car_mode">Ouvrir le mode voiture</string>
+    <string name="car_needs_bluetooth">Unison a besoin de l’accès aux appareils à proximité pour reconnaître ta voiture.</string>
 </resources>

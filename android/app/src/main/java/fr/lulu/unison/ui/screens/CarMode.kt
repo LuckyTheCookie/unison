@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
@@ -117,6 +118,16 @@ fun CarModeScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit) {
     }
     val busy by vm.busy.collectAsStateWithLifecycle()
     (busy as? Busy.Failed)?.let { Alert(stringResource(R.string.that_didnt_work), it.message, onDismiss = { inviting = false; vm.dismissBusy() }) }
+}
+
+/** En petite fenêtre, sur le GPS : la pochette seule. Android ajoute les boutons quand on la touche. */
+@Composable
+fun CarCorner(vm: AppViewModel) {
+    val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val covers by vm.playerCovers.collectAsStateWithLifecycle()
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Cover(covers.of(snap.anchor.item?.track), maxOf(maxWidth, maxHeight), shape = RectangleShape)
+    }
 }
 
 @Composable

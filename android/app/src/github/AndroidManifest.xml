@@ -10,7 +10,6 @@
          localisation (MISSING_PERMISSION_ACCESS_COARSE_LOCATION). -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Nearby n'a plus besoin de la localisation depuis Android 13 (minSdk) : jamais demandée. -->

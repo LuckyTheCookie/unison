@@ -23,6 +23,7 @@ import fr.lulu.unison.importer.DeezerLists
 import fr.lulu.unison.importer.Importer
 import fr.lulu.unison.auto.CarLibrary
 import fr.lulu.unison.auto.CarSource
+import fr.lulu.unison.auto.CarBluetooth
 import fr.lulu.unison.auto.CarInvite
 import fr.lulu.unison.auto.CarState
 import fr.lulu.unison.auto.VoiceAnswer
@@ -344,7 +345,13 @@ class AppGraph(private val app: Application) {
         autoQueue.start()
         widgets.start()
         car.start()
-        scope.launch { car.active.collect { sessions.setInCar(it) } }
+        scope.launch {
+            car.active.collect {
+                sessions.setInCar(it)
+                // Android Auto sans fil se branche peu après le Bluetooth : la proposition n'a plus lieu d'être.
+                if (it) CarBluetooth.dismiss(app)
+            }
+        }
         // Compte : les autres appareils voient ce qui joue ici et peuvent le piloter. À plusieurs ou en blind test, le
         // téléphone ne se montre pas : la musique n'est pas seulement la sienne.
         // Le canal n'est ouvert que si l'app est à l'écran ou joue : en arrière-plan sans musique, rien ne tourne.

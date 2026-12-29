@@ -42,6 +42,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import fr.lulu.unison.BuildConfig
+import fr.lulu.unison.auto.CarBluetooth
+import fr.lulu.unison.auto.CarWindow
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.ui.components.PlayPauseButton
@@ -160,6 +162,7 @@ import fr.lulu.unison.ui.screens.SmartPlaylistScreen
 import fr.lulu.unison.ui.screens.SettingsPage
 import fr.lulu.unison.ui.screens.SettingsPageScreen
 import fr.lulu.unison.ui.screens.BlindTestScreen
+import fr.lulu.unison.ui.screens.CarCorner
 import fr.lulu.unison.ui.screens.CarModeScreen
 import fr.lulu.unison.ui.screens.JoinRequestDialog
 import fr.lulu.unison.ui.screens.TogetherScreen
@@ -198,8 +201,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) read(intent)
         onboarding.decide(openedByLink = incoming != null)
         holdSplash()
-        setContent { UnisonTheme { App(vm, onboarding, incoming, onReady = { ready = true }) { incoming = null } } }
+        carWindow.attach()
+        setContent { UnisonTheme { App(vm, onboarding, incoming, small = carWindow.small, onReady = { ready = true }) { incoming = null } } }
     }
+
+    private val carWindow by lazy { CarWindow(this, vm.carMode, vm.snapshot) }
 
     /** L'écran d'ouverture, accueil ou présentation, est prêt à être dessiné. */
     private var ready = false
@@ -240,6 +246,7 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent?) {
         // Rouvert depuis les applis récentes : Android redonne le lien d'origine, déjà traité ce jour-là.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == CarBluetooth.OPEN) (application as UnisonApp).graph.car.setCarMode(true)
         incoming = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -274,7 +281,7 @@ private fun NavGraphBuilder.page(
 ) = composable(route, arguments) { entry -> PageFrame(entry) { content(entry) } }
 
 @Composable
-private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: String?, onReady: () -> Unit, consumeIncoming: () -> Unit) {
+private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: String?, small: Boolean, onReady: () -> Unit, consumeIncoming: () -> Unit) {
     val navController = rememberNavController()
     val current by vm.currentItem.collectAsStateWithLifecycle()
     val blind by vm.blind.collectAsStateWithLifecycle()
@@ -516,13 +523,14 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                     }
                 }
             }
-            if (carMode) {
+            if (carMode && small) CarCorner(vm)
+            else if (carMode) {
                 CarModeScreen(vm, onShare = { kind -> withTransportPermissions(kind) { vm.share(kind) } })
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 48.dp)) {
                     Toast(message, settings.reduceMotion, onDismiss = vm::dismissMessage)
                 }
             }
-            joinRequests.firstOrNull()?.let { r -> JoinRequestDialog(r, inCar) { accept, always -> vm.answerRequest(r.id, accept, always) } }
+            joinRequests.firstOrNull()?.takeIf { !small }?.let { r -> JoinRequestDialog(r, inCar) { accept, always -> vm.answerRequest(r.id, accept, always) } }
             // Une partie de blind test prend tout l'écran, pour tout le monde dans la session.
             // En voiture, on quitte seulement son écran : la partie des autres continue.
             if (!inCar) blind?.let { BlindTestScreen(it, vm) }

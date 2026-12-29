@@ -1370,6 +1370,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- Mode voiture ---
 
     val carMode: StateFlow<Boolean> = graph.car.carMode
+    val carSuggestion = graph.prefs.carSuggestion.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), fr.lulu.unison.data.Prefs.CarSuggestion())
+    fun setCarSuggestion(on: Boolean) = viewModelScope.launch { graph.prefs.setCarSuggestion(on) }
+    fun toggleCar(address: String) = viewModelScope.launch { graph.prefs.toggleCar(address) }
     fun setCarMode(on: Boolean) = graph.car.setCarMode(on)
     suspend fun carShortcuts() = graph.carLibrary.shortcuts()
 
