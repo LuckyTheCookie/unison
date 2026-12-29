@@ -182,7 +182,9 @@ import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
 import fr.lulu.unison.ui.theme.UnisonTheme
 import fr.lulu.unison.ui.theme.expressive
+import fr.lulu.unison.ui.screens.EXPRESSIVE_TABS
 import fr.lulu.unison.ui.screens.ExpressiveMiniPlayer
+import fr.lulu.unison.ui.screens.ExpressiveTabs
 import androidx.compose.material3.MaterialTheme
 import fr.lulu.unison.youtube.BrowseRef
 
@@ -260,7 +262,7 @@ class MainActivity : ComponentActivity() {
 
 private const val SPLASH_MAX_MS = 2_000L
 
-private enum class Tab(val route: String, @param:StringRes val label: Int, val line: Int, val fill: Int) {
+internal enum class Tab(val route: String, @param:StringRes val label: Int, val line: Int, val fill: Int) {
     Home("home", R.string.tab_home, R.drawable.ic_home_line, R.drawable.ic_home_fill),
     Search("search", R.string.tab_search, R.drawable.ic_search_line, R.drawable.ic_search_fill),
     Library("library", R.string.tab_library, R.drawable.ic_library_line, R.drawable.ic_library_fill),
@@ -416,7 +418,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomInset = navBar + 76.dp + if (current != null) 72.dp else 0.dp
+    val bottomInset = navBar + (if (expressive) EXPRESSIVE_TABS + 16.dp else 76.dp) + if (current != null) 72.dp else 0.dp
     val backdrop = rememberLayerBackdrop()
     val covers by vm.playerCovers.collectAsStateWithLifecycle()
 
@@ -670,11 +672,12 @@ private fun BottomBar(navController: NavHostController, backdrop: Backdrop) {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val selected = Tab.entries.indexOfFirst { it.route == route }
+    val haptics = LocalHapticFeedback.current
+    if (expressive) return ExpressiveTabs(selected) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); navController.openTab(it) }
     // Hors des onglets (album, réglages…), la pastille s'efface sur place.
     val lastSelected = remember { intArrayOf(0) }
     if (selected >= 0) lastSelected[0] = selected
     val reduce = LocalReduceMotion.current
-    val haptics = LocalHapticFeedback.current
     val pillAlpha by animateFloatAsState(if (selected >= 0) 1f else 0f, tween(Motion.Fast), label = "pastille")
     BoxWithConstraints(Modifier.fillMaxWidth().height(60.dp).clip(Radius.Panel).glassBar(backdrop, Radius.Panel)) {
         val tabWidth = maxWidth / Tab.entries.size

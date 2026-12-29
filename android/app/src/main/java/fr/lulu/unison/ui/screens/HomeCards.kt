@@ -73,7 +73,7 @@ fun MixPoster(title: String, subtitle: String, covers: List<String>, busy: Boole
 
 /** Quatre pochettes en damier, ou une seule en grand. */
 @Composable
-private fun PosterArt(covers: List<String>) {
+internal fun PosterArt(covers: List<String>) {
     @Composable
     fun Art(url: String, modifier: Modifier, px: Int) = AsyncImage(
         model = OfflineArt[url] ?: YtParser.resize(url, px), contentDescription = null, contentScale = ContentScale.Crop,

@@ -57,11 +57,23 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
+import androidx.compose.material3.MaterialTheme
 import fr.lulu.unison.youtube.ArtistItem
 
 /** Pochette générée pour les listes locales : un dégradé sombre et un pictogramme. */
 @Composable
 fun GeneratedCover(icon: Int, colors: List<Color>, size: Dp, modifier: Modifier = Modifier, shape: Shape = if (size > 100.dp) Radius.Art else Radius.Control) {
+    if (expressive) {
+        // Des aplats aux couleurs du thème, à la place des dégradés d'Unison.
+        val c = MaterialTheme.colorScheme
+        val (fill, on) = when (colors) {
+            FavoritesColors -> c.primary to c.onPrimary
+            HistoryColors -> c.tertiary to c.onTertiary
+            else -> c.secondaryContainer to c.onSecondaryContainer
+        }
+        return Box(modifier.size(size).clip(shape).background(fill), contentAlignment = Alignment.Center) { Glyph(icon, tint = on, size = size * 0.46f) }
+    }
     Box(
         modifier.size(size).clip(shape).background(Brush.linearGradient(colors)),
         contentAlignment = Alignment.Center,

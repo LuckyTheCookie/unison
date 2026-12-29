@@ -71,6 +71,8 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
 import fr.lulu.unison.ui.theme.Type
+import fr.lulu.unison.ui.theme.expressive
+import fr.lulu.unison.ui.components.imageShape
 import fr.lulu.unison.youtube.AlbumItem
 import fr.lulu.unison.youtube.ArtistItem
 import fr.lulu.unison.youtube.PlaylistItem
@@ -96,7 +98,7 @@ fun ItemCard(
         horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Box {
-            Cover(item.thumbnail, width, shape = if (item is ArtistItem) CircleShape else Radius.Item)
+            Cover(item.thumbnail, width, shape = if (item !is ArtistItem) Radius.Item else if (expressive) imageShape(item.title) else CircleShape)
             if (onPlay != null) IconBtn(
                 R.drawable.ic_play_fill, stringResource(R.string.play_title, item.title), onPlay, Modifier.align(Alignment.BottomEnd).padding(6.dp),
                 size = 38.dp, iconSize = 18.dp, tint = Color.White, background = Color.Black.copy(alpha = 0.6f),

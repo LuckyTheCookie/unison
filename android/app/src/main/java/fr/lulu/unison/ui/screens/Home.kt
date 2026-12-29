@@ -1,5 +1,13 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.imageShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
@@ -153,9 +161,22 @@ fun HomeScreen(vm: AppViewModel) {
     val known = history.size >= 5 || favorites.size >= 3 || playlists.isNotEmpty()
     val personal = known || !found.isEmpty
 
-    PullToRefreshBox(refreshing, vm::refreshHome, Modifier.fillMaxSize().then(if (expressive) Modifier else Modifier.background(HomeGlow)).statusBarsPadding()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
-        item(key = "head", contentType = "head") {
+    val pull = rememberPullToRefreshState()
+    val list = rememberLazyListState()
+    // En Material 3, la grande forme de l'en-tête passe sous la barre d'état : la liste commence tout en haut.
+    val statusBar = if (expressive) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+    PullToRefreshBox(
+        refreshing, vm::refreshHome, Modifier.fillMaxSize().then(if (expressive) Modifier else Modifier.background(HomeGlow).statusBarsPadding()), pull,
+        indicator = {
+            if (expressive) PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter).padding(top = statusBar))
+            else PullToRefreshDefaults.Indicator(pull, refreshing, Modifier.align(Alignment.TopCenter))
+        },
+    ) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = statusBar, bottom = LocalBottomInset.current + 24.dp)) {
+        if (expressive) item(key = "head", contentType = "head") {
+            val playing by vm.playing.collectAsStateWithLifecycle()
+            ExpressiveHomeHead(hello, profile?.name, profile?.color ?: 0, session.shared, playing, nav.settings, nav.together)
+        } else item(key = "head", contentType = "head") {
             Row(Modifier.fillMaxWidth().padding(start = Space.Gutter, end = 6.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 profile?.let { Avatar(it.name, it.color, 38.dp, Modifier.pressable(scale = 0.92f, onClick = nav.settings)) }
                 Spacer(Modifier.width(12.dp))
@@ -179,7 +200,8 @@ fun HomeScreen(vm: AppViewModel) {
         item(key = "resume", contentType = "resume") { ResumeBanner(vm, Modifier.padding(horizontal = Space.Gutter, vertical = 4.dp)) }
         if (places.isNotEmpty()) {
             item(key = "shortcuts", contentType = "shortcuts") {
-                Column(Modifier.padding(horizontal = Space.Gutter, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (expressive) ExpressiveShortcuts(places) { open(it, nav, vm, mostPlayed) }
+                else Column(Modifier.padding(horizontal = Space.Gutter, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     places.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { ctx -> ShortcutTile(ctx, Modifier.weight(1f)) { open(ctx, nav, vm, mostPlayed) } }
@@ -194,7 +216,12 @@ fun HomeScreen(vm: AppViewModel) {
         if (library || found.mixes.isNotEmpty()) {
             item(key = "mixes", contentType = "mixes") {
                 SectionHeader(forYou)
-                LazyRow(state = rowState(found.mixes.map { it.key }, library), contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (expressive) MixCarousel(
+                    buildList {
+                        if (library) add(MixEntry("mix", stringResource(R.string.your_mix), stringResource(if (discover.isEmpty()) R.string.your_tracks_shuffled else R.string.your_tracks_plus_something_new), mixCovers, mixing) { vm.playMix(discoveries = true) })
+                        found.mixes.forEach { mix -> add(MixEntry(mix.key, mix.title, mix.subtitle, mix.covers) { vm.playHomeMix(mix) }) }
+                    },
+                ) else LazyRow(state = rowState(found.mixes.map { it.key }, library), contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (library) item(key = "mix") {
                         MixPoster(stringResource(R.string.your_mix), if (discover.isEmpty()) stringResource(R.string.your_tracks_shuffled) else stringResource(R.string.your_tracks_plus_something_new), mixCovers, busy = mixing) { vm.playMix(discoveries = true) }
                     }
@@ -223,7 +250,10 @@ fun HomeScreen(vm: AppViewModel) {
             item(key = "hot", contentType = "hot") {
                 SectionHeader(stringResource(R.string.on_repeat), action = stringResource(R.string.play_all), onAction = { vm.playAll(replay.hot, from = HotContext) })
                 val rows = minOf(replay.hot.size / 2, 4).coerceAtLeast(2)
-                LazyHorizontalGrid(
+                if (expressive) {
+                    val current by vm.currentItem.collectAsStateWithLifecycle()
+                    HotSegments(replay.hot, rows, seed, current?.track?.id, onPlay = { vm.play(replay.hot, it, HotContext) }, onLong = { nav.trackMenu(it) })
+                } else LazyHorizontalGrid(
                     GridCells.Fixed(rows), Modifier.fillMaxWidth().height(60.dp * rows), state = rememberSaveable(seed, saver = LazyGridState.Saver) { LazyGridState() },
                     contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -236,7 +266,8 @@ fun HomeScreen(vm: AppViewModel) {
         if (discover.size >= 3) {
             item(key = "discover", contentType = "row") {
                 SectionHeader(stringResource(R.string.discover))
-                LazyRow(state = rowState(found.savedAt), contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (expressive) DiscoverCarousel(discover, found.savedAt, onPlay = { vm.playDiscovery(discover, it) }, onLong = { nav.trackMenu(it) })
+                else LazyRow(state = rowState(found.savedAt), contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     itemsIndexed(discover, key = { _, p -> p.track.id }) { i, pick ->
                         DiscoveryCard(pick, onClick = { vm.playDiscovery(discover, i) }, onLong = { nav.trackMenu(pick.track) })
                     }
@@ -285,6 +316,7 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
     }
+    if (expressive) StatusBarScrim(statusBar, list)
     }
 }
 
@@ -343,7 +375,7 @@ private val TILE = 50.dp
 private fun TasteCard(onClick: () -> Unit) {
     Column(
         Modifier.padding(horizontal = Space.Gutter, vertical = 10.dp).fillMaxWidth().clip(Radius.Panel)
-            .background(Brush.linearGradient(listOf(Color(0xFF4A2478), Color(0xFF2B3F86)))).padding(18.dp),
+            .then(if (expressive) Modifier.background(Ink.FillStrong) else Modifier.background(Brush.linearGradient(listOf(Color(0xFF4A2478), Color(0xFF2B3F86))))).padding(18.dp),
     ) {
         Text(stringResource(R.string.pick_your_artists), style = Type.Heading, color = Ink.Primary)
         Text(stringResource(R.string.three_are_enough_to_prepare_your_mixes), style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
@@ -365,7 +397,7 @@ private fun ShortcutTile(ctx: PlayContext, modifier: Modifier = Modifier, onClic
 
 /** Position d'une rangée, remise au début quand sa sélection change ([keys]) : sinon elle s'ouvrirait au milieu. */
 @Composable
-private fun rowState(vararg keys: Any?) = rememberSaveable(*keys, saver = LazyListState.Saver) { LazyListState() }
+internal fun rowState(vararg keys: Any?) = rememberSaveable(*keys, saver = LazyListState.Saver) { LazyListState() }
 
 /** Session ouverte : rappel discret sous l'en-tête, qui mène à « Écouter ensemble ». */
 @Composable
@@ -404,11 +436,11 @@ private fun open(ctx: PlayContext, nav: Nav, vm: AppViewModel, mostPlayed: List<
 
 /** Pochette d'un endroit : celle de l'album ou de la playlist, ronde pour un artiste, dessinée pour les listes de l'app. */
 @Composable
-private fun PlaceCover(ctx: PlayContext, size: Dp) {
+internal fun PlaceCover(ctx: PlayContext, size: Dp, cut: Shape? = null) {
     // Dans une tuile, la pochette va jusqu'aux bords : c'est la tuile qui arrondit.
     val tile = size == TILE
-    val shape = if (tile) RectangleShape else Radius.Item
-    val drawn = if (tile) RectangleShape else Radius.Art
+    val shape = cut ?: if (tile) RectangleShape else Radius.Item
+    val drawn = cut ?: if (tile) RectangleShape else Radius.Art
     when (ctx.kind) {
         ContextKind.FAVORITES -> GeneratedCover(R.drawable.ic_heart_fill, FavoritesColors, size, shape = drawn)
         ContextKind.MOST_PLAYED -> GeneratedCover(R.drawable.ic_sparkles_fill, HistoryColors, size, shape = drawn)
@@ -417,7 +449,7 @@ private fun PlaceCover(ctx: PlayContext, size: Dp) {
         ContextKind.PLAYLIST ->
             if (ctx.thumbnail.isBlank()) GeneratedCover(R.drawable.ic_queue_line, PlaylistColors, size, shape = drawn)
             else Cover(ctx.thumbnail, size, shape = shape)
-        ContextKind.ARTIST -> Cover(ctx.thumbnail, size, shape = if (tile) RectangleShape else CircleShape)
+        ContextKind.ARTIST -> Cover(ctx.thumbnail, size, shape = cut ?: if (tile) RectangleShape else if (expressive) imageShape(ctx.title) else CircleShape)
         else -> Cover(ctx.thumbnail, size, shape = shape)
     }
 }
