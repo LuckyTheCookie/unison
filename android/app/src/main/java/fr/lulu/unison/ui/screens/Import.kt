@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.Spot
+import fr.lulu.unison.ui.components.SheetGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -275,7 +277,7 @@ private fun Option(title: String, detail: String, checked: Boolean, role: Role, 
 @Composable
 internal fun InputField(value: String, onChange: (String) -> Unit, hint: String, icon: Int, action: ImeAction, onSubmit: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().height(50.dp).clip(Radius.Item).background(Ink.FillHover).padding(start = 14.dp, end = 4.dp),
+        modifier.fillMaxWidth().field(50.dp, Radius.Item).padding(start = if (expressive) 20.dp else 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(icon, tint = Ink.Secondary, size = 20.dp)
@@ -429,7 +431,7 @@ private fun ManualMatch(entry: ImportEntry.Song, vm: AppViewModel, onDismiss: ()
                 Load.Loading -> CenterBox { Spinner() }
                 is Load.Failed -> Notice(stringResource(R.string.search_failed), detail = r.message, icon = R.drawable.ic_wifi_line, action = stringResource(R.string.try_again), onAction = { attempt++ })
                 is Load.Ready -> if (r.value.isEmpty()) Notice(stringResource(R.string.no_results), detail = stringResource(R.string.try_different_words), icon = R.drawable.ic_search_line)
-                else r.value.forEach { t -> TrackRow(t, onClick = { vm.resolveImport(entry, t); onDismiss() }) }
+                else SheetGroup { r.value.forEach { t -> TrackRow(t, onClick = { vm.resolveImport(entry, t); onDismiss() }, spot = Spot.MIDDLE) } }
             }
         }
     }

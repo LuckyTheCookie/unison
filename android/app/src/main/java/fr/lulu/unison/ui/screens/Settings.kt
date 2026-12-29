@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.PanelCut
+import fr.lulu.unison.ui.components.Page
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -141,8 +143,7 @@ fun SettingsScreen(vm: AppViewModel) {
     val account by vm.account.session.collectAsStateWithLifecycle()
     val wrapped by vm.wrappedHome.collectAsStateWithLifecycle()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(stringResource(R.string.settings), onBack = nav.back)
+    Page(stringResource(R.string.settings), nav.back, Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.Gutter).padding(bottom = LocalBottomInset.current + 24.dp)) {
             val p = profile
             if (BuildConfig.FOSS) FossCard()
@@ -247,8 +248,7 @@ private fun FossCard() {
 @Composable
 fun SettingsPageScreen(page: SettingsPage, vm: AppViewModel) {
     val nav = LocalNav.current
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(page.title, onBack = nav.back)
+    Page(page.title, nav.back, Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.Gutter).padding(top = 8.dp, bottom = LocalBottomInset.current + 24.dp)) {
             when (page) {
                 SettingsPage.Profile -> ProfilePage(vm)
@@ -704,14 +704,14 @@ private fun LinkRow(@DrawableRes icon: Int, title: String, summary: String, onCl
 
 /** Séparation entre deux lignes, alignée sur le texte (après l'icône). */
 @Composable
-private fun RowDivider() = Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
+private fun RowDivider() = if (expressive) PanelCut() else Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
 
 @Composable
 internal fun Label(text: String, top: Dp = 22.dp) =
     Text(text, style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(top = top, bottom = 10.dp))
 
 @Composable
-private fun Divider() = Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
+private fun Divider() = if (expressive) PanelCut(Modifier.padding(vertical = 14.dp)) else Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(0.5.dp).background(Ink.Hairline))
 
 @Composable
 internal fun SwitchRow(title: String, detail: String, on: Boolean, onToggle: () -> Unit) {

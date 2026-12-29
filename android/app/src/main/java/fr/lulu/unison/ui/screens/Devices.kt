@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.SheetGroup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,10 +33,11 @@ fun DeviceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     val target by vm.remoteTarget.collectAsStateWithLifecycle()
     val auto by vm.autoResume.collectAsStateWithLifecycle()
     Sheet(onDismiss) {
-        SheetAction(R.drawable.ic_phone_line, stringResource(R.string.resume_here_on_launch), detail = if (auto) stringResource(R.string.state_on) else stringResource(R.string.state_off)) {
+        SheetGroup { SheetAction(R.drawable.ic_phone_line, stringResource(R.string.resume_here_on_launch), detail = if (auto) stringResource(R.string.state_on) else stringResource(R.string.state_off)) {
             vm.setAutomaticResume(!auto)
-        }
+        } }
         Text(stringResource(R.string.listen_on), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
+        SheetGroup {
         SheetAction(R.drawable.ic_phone_line, stringResource(R.string.this_phone), tint = if (target == null) Ink.Accent else Ink.Primary) {
             vm.playOn(null); onDismiss()
         }
@@ -44,6 +46,7 @@ fun DeviceSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             SheetAction(R.drawable.ic_headphone_line, d.name, tint = tint, detail = if (d.pickable) null else stringResource(R.string.update_needed)) {
                 if (d.pickable) { vm.playOn(d.id); onDismiss() }
             }
+        }
         }
         if (devices.isEmpty()) Text(
             stringResource(R.string.open_unison_on_your_pc_with_the),

@@ -1,5 +1,8 @@
 package fr.lulu.unison.ui.components
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.annotation.DrawableRes
@@ -218,7 +221,10 @@ fun TrackRow(
     onLongClick: (() -> Unit)? = onMore,
     /** Mode sélection : null hors sélection, sinon la case de ce titre (cochée ou non). */
     selected: Boolean? = null,
+    /** Place dans le bloc de lignes, en Material 3. */
+    spot: Spot = Spot.ONLY,
 ) {
+    if (expressive) return ExpressiveTrackRow(track, onClick, modifier, spot, index, showCover, current, playing, subtitle, onMore, onSwipe, trailing, onLongClick, selected)
     val offset = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
     Box(modifier.fillMaxWidth().height(64.dp)) {
@@ -252,8 +258,7 @@ fun TrackRow(
                 }
             }
             if (showCover) {
-                // En Material 3, la pochette du titre en cours prend la forme qu'elle a dans le lecteur.
-                val shape = if (!expressive) RoundedCornerShape(8.dp) else if (current) imageShape(track.id) else Radius.Control
+                val shape = RoundedCornerShape(8.dp)
                 Box(contentAlignment = Alignment.Center) {
                     Cover(track.cover, 46.dp, shape = shape)
                     if (current && index == null) {
@@ -284,6 +289,11 @@ fun TrackRow(
 /** Case ronde du mode sélection : se remplit en ressort quand on la coche. */
 @Composable
 fun SelectionCheck(checked: Boolean, modifier: Modifier = Modifier) {
+    if (expressive) return Box(modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        val fill = if (checked) Ink.Accent else Ink.FillStrong
+        MorphingShape(if (checked) MaterialShapes.Cookie9Sided else MaterialShapes.Circle, { fill }, Modifier.matchParentSize())
+        if (checked) Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 18.dp)
+    }
     val fill by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "check")
     Box(
         modifier.size(24.dp).clip(CircleShape).border(1.5.dp, if (checked) Ink.Accent else Ink.Secondary, CircleShape),
@@ -345,8 +355,15 @@ fun GlassPanel(
     padding: PaddingValues = PaddingValues(vertical = 6.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (expressive) return CompositionLocalProvider(LocalPanelPadding provides padding) {
+        // Calque à part : les coupures entre les lignes trouent le panneau sans toucher à ce qu'il y a derrière.
+        Column(
+            modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clip(shape).background(Ink.Panel).padding(padding),
+            content = content,
+        )
+    }
     Column(
-        modifier.clip(shape).background(Ink.Fill).then(if (expressive) Modifier else Modifier.border(0.5.dp, Ink.Hairline, shape)).padding(padding),
+        modifier.clip(shape).background(Ink.Fill).border(0.5.dp, Ink.Hairline, shape).padding(padding),
         content = content,
     )
 }

@@ -1,5 +1,13 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.Swipe
+import fr.lulu.unison.ui.components.SEGMENT_GAP
+import fr.lulu.unison.ui.components.SegmentRow
+import fr.lulu.unison.ui.components.Spot
+import androidx.compose.material3.MaterialTheme
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.annotation.DrawableRes
@@ -107,10 +115,10 @@ internal fun QueuePage(vm: AppViewModel, snap: SessionSnapshot) {
             Text(stringResource(R.string.undo_removal), color = Ink.Accent)
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 0.02f), contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)) {
-            items(local, key = { it.uid }) { item ->
+            itemsIndexed(local, key = { _, it -> it.uid }) { i, item ->
                 ReorderableItem(reorder, key = item.uid) { dragging ->
                     QueueRow(
-                        item, snap, dragging,
+                        item, snap, dragging, Spot.of(i, local.size),
                         orders = !riding, removable = !riding || item.addedBy == vm.myId,
                         // Un passager ne change pas ce qui joue : toucher un titre ouvre son menu.
                         onPlay = { if (riding) menu = item else vm.send(Cmd.PlayNow(item.uid)) },
@@ -154,7 +162,7 @@ private fun QueuePill(@DrawableRes icon: Int, label: String, spoken: String, on:
 /** Titre à suivre : le toucher le lance, le glisser vers la gauche le retire, l'appui long ouvre son menu. */
 @Composable
 private fun QueueRow(
-    item: QueueItem, snap: SessionSnapshot, dragging: Boolean, orders: Boolean, removable: Boolean,
+    item: QueueItem, snap: SessionSnapshot, dragging: Boolean, spot: Spot, orders: Boolean, removable: Boolean,
     onPlay: () -> Unit, onMenu: () -> Unit, onRemove: () -> Unit, handle: Modifier,
 ) {
     val by = when {
@@ -163,6 +171,28 @@ private fun QueueRow(
         else -> null
     }
     val haptics = LocalHapticFeedback.current
+    if (expressive) {
+        val remove = stringResource(R.string.remove_from_queue)
+        val c = MaterialTheme.colorScheme
+        val on = if (dragging) c.onPrimaryContainer else Ink.Primary
+        return SegmentRow(
+            spot, Modifier.padding(start = 14.dp, end = 14.dp, bottom = SEGMENT_GAP), if (dragging) c.primaryContainer else c.surfaceContainerHigh, onPlay,
+            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMenu() }, lifted = dragging,
+            swipe = if (removable) Swipe(R.drawable.ic_delete_line, remove, -1, danger = true, act = onRemove) else null,
+            padding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            Cover(item.track.cover, 50.dp, shape = if (dragging) imageShape(item.track.id) else Radius.Control)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.track.title, style = Type.Row, color = on, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DownloadBadge(LocalDownloads.current[item.track.id])
+                    Text(listOfNotNull(item.track.artist, by).joinToString(" • "), style = Type.Body, color = if (dragging) on else Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (orders) Box(handle.size(48.dp), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_handle_line, tint = on, size = 22.dp) }
+        }
+    }
     val offset = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
     Box(Modifier.fillMaxWidth().height(60.dp)) {

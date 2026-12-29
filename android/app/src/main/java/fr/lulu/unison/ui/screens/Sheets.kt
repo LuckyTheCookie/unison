@@ -1,5 +1,15 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.ShapedIcon
+import fr.lulu.unison.ui.components.SheetGroup
+import fr.lulu.unison.ui.components.QuickActions
+import fr.lulu.unison.ui.components.QuickAction
+import fr.lulu.unison.ui.components.ExpressiveSheetAction
+import fr.lulu.unison.ui.theme.expressive
 import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -80,13 +90,15 @@ fun Sheet(onDismiss: () -> Unit, expand: Boolean = false, content: @Composable C
         shape = Radius.Sheet,
         scrimColor = Color.Black.copy(alpha = 0.55f),
         dragHandle = {
-            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Ink.FillStrong))
+            if (expressive) Box(Modifier.padding(top = 14.dp, bottom = 10.dp).size(width = 52.dp, height = 6.dp).clip(Radius.Pill).background(Ink.Accent))
+            else Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Ink.FillStrong))
         },
     ) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), content = content) }
 }
 
 @Composable
 fun SheetAction(@DrawableRes icon: Int, label: String, tint: Color = Ink.Primary, detail: String? = null, onClick: () -> Unit) {
+    if (expressive) return ExpressiveSheetAction(icon, label, tint, detail, onClick)
     Row(
         Modifier.fillMaxWidth().height(54.dp).pressable(scale = 0.99f, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -121,10 +133,10 @@ fun TrackMenu(
     if (picking) { PlaylistPicker(listOf(track), vm, onDismiss = { picking = false; onDismiss() }); return }
     Sheet(onDismiss) {
         Row(Modifier.padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(track.cover, 52.dp, shape = Radius.Control)
+            Cover(track.cover, if (expressive) 72.dp else 52.dp, shape = if (expressive) imageShape(track.id) else Radius.Control)
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(track.title, style = Type.Title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.title, style = if (expressive) Type.Heading else Type.Title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DownloadBadge(download)
                     Text(track.artist, style = Type.Body, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -132,15 +144,27 @@ fun TrackMenu(
             }
         }
         Spacer(Modifier.height(6.dp))
+        val fav = track.id in favorites
+        // En Material 3, les quatre plus utiles passent en gros boutons, et ne sont pas redites en dessous.
+        if (expressive) QuickActions(
+            listOf(
+                QuickAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() },
+                QuickAction(R.drawable.ic_queue_line, stringResource(R.string.add_to_queue)) { vm.addToQueue(track); onDismiss() },
+                QuickAction(if (fav) R.drawable.ic_heart_fill else R.drawable.ic_heart_line, stringResource(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites), on = fav) { vm.toggleFavorite(track); onDismiss() },
+                QuickAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true },
+            ),
+        )
         // Les actions défilent sur un petit écran.
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        SheetGroup(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             if (inPlayer && removeLabel != null && onRemove != null) {
                 SheetAction(R.drawable.ic_delete_line, removeLabel, tint = Ink.Danger) { onRemove(); onDismiss() }
             }
-            if (inPlayer) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
+            if (inPlayer && !expressive) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
             if (onSleepTimer != null) SheetAction(R.drawable.ic_time_line, stringResource(R.string.sleep_timer), detail = sleepLabel) { onDismiss(); onSleepTimer() }
-            SheetAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() }
-            SheetAction(R.drawable.ic_queue_line, stringResource(R.string.add_to_queue)) { vm.addToQueue(track); onDismiss() }
+            if (!expressive) {
+                SheetAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() }
+                SheetAction(R.drawable.ic_queue_line, stringResource(R.string.add_to_queue)) { vm.addToQueue(track); onDismiss() }
+            }
             val hidden by vm.hiddenRecommendations.collectAsStateWithLifecycle()
             val excluded = track.id in hidden
             SheetAction(
@@ -153,11 +177,10 @@ fun TrackMenu(
                 R.drawable.ic_user_line,
                 if (artistKey in hiddenArtists) stringResource(R.string.recommend_this_artist_again) else stringResource(R.string.dont_recommend_this_artist),
             ) { vm.toggleArtistRecommendation(track); onDismiss() }
-            val fav = track.id in favorites
-            SheetAction(if (fav) R.drawable.ic_heart_fill else R.drawable.ic_heart_line, if (fav) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites), tint = if (fav) Ink.Accent else Ink.Primary) {
+            if (!expressive) SheetAction(if (fav) R.drawable.ic_heart_fill else R.drawable.ic_heart_line, if (fav) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites), tint = if (fav) Ink.Accent else Ink.Primary) {
                 vm.toggleFavorite(track); onDismiss()
             }
-            if (!inPlayer) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
+            if (!inPlayer && !expressive) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
             when {
                 local -> Unit
                 download == null || download.state == DownloadState.FAILED ->
@@ -197,8 +220,9 @@ fun PlaylistPicker(tracks: List<Track>, vm: AppViewModel, onDismiss: () -> Unit)
     }
     Sheet(onDismiss) {
         Text(stringResource(R.string.add_to_a_playlist), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
-        SheetAction(R.drawable.ic_add_line, stringResource(R.string.new_playlist)) { creating = true }
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        if (!expressive) SheetAction(R.drawable.ic_add_line, stringResource(R.string.new_playlist)) { creating = true }
+        else PrimaryButton(stringResource(R.string.new_playlist), { creating = true }, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), icon = R.drawable.ic_add_line)
+        SheetGroup(Modifier.verticalScroll(rememberScrollState())) {
             playlists.forEach { p ->
                 SheetAction(R.drawable.ic_queue_line, p.name, detail = "${p.count}") { vm.addToPlaylist(p, tracks); onDismiss() }
             }
@@ -210,7 +234,7 @@ fun PlaylistPicker(tracks: List<Track>, vm: AppViewModel, onDismiss: () -> Unit)
 internal fun DialogCard(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Panel).border(0.5.dp, Ink.Hairline, Radius.Panel).padding(22.dp),
+            Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Panel).then(if (expressive) Modifier else Modifier.border(0.5.dp, Ink.Hairline, Radius.Panel)).padding(if (expressive) 26.dp else 22.dp),
             content = content,
         )
     }
@@ -234,7 +258,7 @@ fun TextPrompt(
     DialogCard(onDismiss) {
         Text(title, style = Type.Heading, color = Ink.Primary)
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth().height(50.dp).clip(Radius.Control).background(Ink.FillHover).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().field(50.dp, Radius.Control).padding(horizontal = if (expressive) 22.dp else 14.dp), contentAlignment = Alignment.CenterStart) {
             if (value.text.isEmpty()) Text(hint, style = Type.Row, color = Ink.Tertiary)
             BasicTextField(
                 value = value,
@@ -259,7 +283,8 @@ fun TextPrompt(
 @Composable
 fun Confirm(title: String, detail: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     DialogCard(onDismiss) {
-        Text(title, style = Type.Heading, color = Ink.Primary)
+        if (expressive) { ShapedIcon(R.drawable.ic_info_line, 72.dp); Spacer(Modifier.height(16.dp)) }
+        Text(title, style = if (expressive) Type.Section else Type.Heading, color = Ink.Primary)
         Spacer(Modifier.height(8.dp))
         Text(detail, style = Type.Body, color = Ink.Secondary)
         Spacer(Modifier.height(20.dp))
@@ -270,11 +295,16 @@ fun Confirm(title: String, detail: String, confirm: String, onDismiss: () -> Uni
     }
 }
 
+/** Fond d'un champ de texte : celui d'Unison, [height] et [shape], ou une grande pilule en Material 3. */
+internal fun Modifier.field(height: Dp, shape: Shape): Modifier =
+    if (expressive) heightIn(min = 58.dp).clip(Radius.Pill).background(Ink.FillStrong) else height(height).clip(shape).background(Ink.FillHover)
+
 /** Message seul, avec un bouton pour le fermer. */
 @Composable
 fun Alert(title: String, detail: String, onDismiss: () -> Unit) {
     DialogCard(onDismiss) {
-        Text(title, style = Type.Heading, color = Ink.Primary)
+        if (expressive) { ShapedIcon(R.drawable.ic_info_line, 72.dp); Spacer(Modifier.height(16.dp)) }
+        Text(title, style = if (expressive) Type.Section else Type.Heading, color = Ink.Primary)
         Spacer(Modifier.height(8.dp))
         Text(detail, style = Type.Body, color = Ink.Secondary)
         Spacer(Modifier.height(20.dp))

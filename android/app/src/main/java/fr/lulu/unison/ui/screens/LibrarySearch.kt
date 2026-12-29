@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.inBlock
+import fr.lulu.unison.ui.components.Spot
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -184,7 +186,8 @@ fun LibrarySearchScreen(vm: AppViewModel) {
                     TrackRow(
                         hit.track,
                         onClick = { focus.clearFocus(); keyboard?.hide(); vm.play(list.map { it.track }, i) },
-                        modifier = Modifier.animateItem().padding(horizontal = 4.dp),
+                        modifier = Modifier.animateItem().inBlock(4.dp),
+                        spot = Spot.of(i, list.size),
                         current = hit.track.id == current?.track?.id,
                         playing = playing,
                         subtitle = listOf(hit.track.artist, hit.where).filter { it.isNotBlank() }.joinToString(" · "),

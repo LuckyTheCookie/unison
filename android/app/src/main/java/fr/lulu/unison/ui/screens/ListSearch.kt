@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.theme.expressive
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -60,10 +61,10 @@ fun SearchableTopBar(
     val keyboard = LocalSoftwareKeyboardController.current
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(if (expressive) 72.dp else 56.dp).padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(R.drawable.ic_left_line, stringResource(R.string.close_search), { onQuery(null) })
         Row(
-            Modifier.weight(1f).height(46.dp).clip(Radius.Item).background(Ink.FillHover).padding(start = 14.dp, end = 4.dp),
+            Modifier.weight(1f).field(46.dp, Radius.Item).padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(R.drawable.ic_search_line, tint = Ink.Secondary, size = 18.dp)

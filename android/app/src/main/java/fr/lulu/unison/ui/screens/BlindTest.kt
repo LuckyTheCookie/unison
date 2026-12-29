@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.SheetGroup
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -200,7 +201,7 @@ fun BlindPlaylistPicker(vm: AppViewModel, onPicked: (List<Track>) -> Unit, onDis
     val usable = playlists.filter { it.count >= 4 }
     Sheet(onDismiss) {
         Text(stringResource(R.string.blind_test_on), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        SheetGroup(Modifier.verticalScroll(rememberScrollState())) {
             if (group.size >= 4) SheetAction(R.drawable.ic_queue_line, stringResource(R.string.shared_queue), detail = "${group.size}") { onPicked(group) }
             if (favorites.size >= 4) SheetAction(R.drawable.ic_heart_fill, stringResource(R.string.favorites), detail = "${favorites.size}") { onPicked(favorites) }
             usable.forEach { p ->

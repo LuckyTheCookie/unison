@@ -629,7 +629,7 @@ private fun Toast(message: String?, reduce: Boolean, onDismiss: () -> Unit) {
         val scope = rememberCoroutineScope()
         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
             Text(
-                last[0], style = Type.Label, color = Ink.ButtonText,
+                last[0], style = if (expressive) Type.Button else Type.Label, color = Ink.ButtonText,
                 modifier = Modifier
                     .graphicsLayer {
                         translationY = drag.value
@@ -644,7 +644,7 @@ private fun Toast(message: String?, reduce: Boolean, onDismiss: () -> Unit) {
                             scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
                         }
                     }
-                    .clip(Radius.Pill).background(Ink.ButtonBg).padding(horizontal = 16.dp, vertical = 10.dp),
+                    .clip(Radius.Pill).background(Ink.ButtonBg).padding(horizontal = if (expressive) 24.dp else 16.dp, vertical = if (expressive) 16.dp else 10.dp),
             )
         }
     }
