@@ -34,13 +34,27 @@ interface LyricsProvider {
 private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 private const val UA = "Unison/1.0 (https://github.com/ ; lecteur de paroles)"
 
-/** Le texte à [url], ou null si le serveur refuse. Annuler la coroutine coupe la requête tout de suite. */
+/** Les réponses qui veulent dire « rien pour cette demande » ; les autres refus (429, 5xx…) sont des pannes. */
+private val NOT_FOUND = setOf(400, 404, 410, 422)
+
+/**
+ * Le texte à [url], ou null si le serveur n'a rien ; une panne du serveur lève une [IOException], comme une
+ * coupure réseau. Annuler la coroutine coupe la requête tout de suite.
+ */
 internal suspend fun OkHttpClient.getText(url: String, ua: String = UA): String? = suspendCancellableCoroutine { cont ->
     val call = newCall(Request.Builder().url(url).header("User-Agent", ua).build())
     cont.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) =
-            cont.resumeWith(runCatching { response.use { r -> if (r.isSuccessful) r.body.string() else null } })
+            cont.resumeWith(runCatching {
+                response.use { r ->
+                    when {
+                        r.isSuccessful -> r.body.string()
+                        r.code in NOT_FOUND -> null
+                        else -> throw IOException("HTTP ${r.code}")
+                    }
+                }
+            })
         override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
     })
 }
@@ -64,7 +78,10 @@ class LrclibProvider(private val http: OkHttpClient) : LyricsProvider {
     override suspend fun find(track: Track): Lyrics? = withContext(Dispatchers.IO) {
         lastPlain = null
         val seconds = track.durationMs / 1000
-        val exact = http.getText(
+        // Une des deux requêtes peut échouer sans faire perdre ce que l'autre trouve.
+        var failure: IOException? = null
+        suspend fun ask(url: String): String? = try { http.getText(url) } catch (e: IOException) { failure = e; null }
+        val exact = ask(
             "https://lrclib.net/api/get".toHttpUrl().newBuilder()
                 .addQueryParameter("artist_name", track.artist)
                 .addQueryParameter("track_name", track.title)
@@ -76,7 +93,7 @@ class LrclibProvider(private val http: OkHttpClient) : LyricsProvider {
         val candidates = buildList {
             exact?.let { add(it) }
             if (exact?.syncedLyrics.isNullOrBlank()) {
-                val body = http.getText(
+                val body = ask(
                     "https://lrclib.net/api/search".toHttpUrl().newBuilder()
                         .addQueryParameter("track_name", track.title)
                         .addQueryParameter("artist_name", track.artist)
@@ -100,6 +117,7 @@ class LrclibProvider(private val http: OkHttpClient) : LyricsProvider {
             lastPlain = Lyrics(Lrc.plain(item.plainLyrics!!), synced = false, source = name)
         }
         if (ranked.any { it.instrumental }) lastPlain = Lyrics(emptyList(), synced = false, source = name)
+        if (lastPlain == null) failure?.let { throw it }
         null
     }
 }
@@ -139,9 +157,16 @@ class NeteaseProvider(private val http: OkHttpClient) : LyricsProvider {
             .filter { s -> artist.isEmpty() || s.artists.any { a -> normTitle(a.name).let { it.contains(artist) || artist.contains(it) } } }
             .sortedBy { s -> if (track.durationMs > 0) abs(s.duration - track.durationMs) else 0L }
             .take(3)
+        var failure: IOException? = null
         for (song in best) {
             if (track.durationMs > 0 && abs(song.duration - track.durationMs) > 10_000) continue
-            val resp = http.getText("https://music.163.com/api/song/lyric/v1?id=${song.id}&lv=1&yv=1", browser)
+            val text = try {
+                http.getText("https://music.163.com/api/song/lyric/v1?id=${song.id}&lv=1&yv=1", browser)
+            } catch (e: IOException) {
+                failure = e
+                null
+            }
+            val resp = text
                 ?.let { runCatching { json.decodeFromString(LyricResp.serializer(), it) }.getOrNull() } ?: continue
             resp.yrc?.lyric?.takeIf { it.isNotBlank() }?.let { yrc ->
                 val lines = fr.lulu.unison.lyrics.Lrc.parseYrc(yrc).filterNot { fr.lulu.unison.lyrics.Lrc.isCredit(it.text) }
@@ -152,6 +177,7 @@ class NeteaseProvider(private val http: OkHttpClient) : LyricsProvider {
             val lines = fr.lulu.unison.lyrics.Lrc.parse(lrc).filterNot { fr.lulu.unison.lyrics.Lrc.isCredit(it.text) }
             if (lines.count { it.text.isNotBlank() } >= 3) lastLineSynced = Lyrics(lines, synced = true, source = name)
         }
+        if (lastLineSynced == null) failure?.let { throw it }
         null
     }
 }
@@ -213,7 +239,7 @@ class LyricsRepository(
             answers.firstOrNull { it.synced } ?: netease.lastLineSynced ?: lrclib.lastPlain
         }
         val best = found?.let { if (it.synced) Karaoke.withInterludes(Karaoke.complete(it)) else it }
-        // Sans réseau, « introuvable » n'est pas définitif : on réessaiera plus tard.
+        // Sans réseau ou serveur en panne, « introuvable » n'est pas définitif : on réessaiera plus tard.
         return best?.also { cache[track.id] = it } ?: run { if (!failed) missing += track.id; null }
     }
 

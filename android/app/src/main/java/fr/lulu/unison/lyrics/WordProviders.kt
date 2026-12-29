@@ -1,6 +1,7 @@
 package fr.lulu.unison.lyrics
 
 import fr.lulu.unison.model.Track
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -84,20 +85,35 @@ class LyricsPlusProvider(http: OkHttpClient) : LyricsProvider {
 
     override suspend fun find(track: Track): Lyrics? = coroutineScope {
         val hosts = lastGood.get()?.let { good -> listOf(good) + MIRRORS.filterNot { it == good } } ?: MIRRORS
-        val pending = hosts.associateWith { host -> async(Dispatchers.IO) { runCatching { fetch(host, track) }.getOrNull() } }.toMutableMap()
+        val pending = hosts.associateWith { host -> async(Dispatchers.IO) { attempt(host, track) } }.toMutableMap()
+        var failure: Throwable? = null
+        var answered = false
         try {
             while (pending.isNotEmpty()) {
-                val (host, lyrics) = select { pending.forEach { (host, job) -> job.onAwait { host to it } } }
+                val (host, result) = select { pending.forEach { (host, job) -> job.onAwait { host to it } } }
                 pending.remove(host)
+                result.onSuccess { answered = true }.onFailure { failure = it }
+                val lyrics = result.getOrNull()
                 if (lyrics != null) {
                     lastGood.set(host)
                     return@coroutineScope lyrics
                 }
             }
+            // Aucun miroir n'a vraiment répondu : c'est une panne, pas un titre sans paroles.
+            if (!answered) failure?.let { throw it }
             null
         } finally {
             pending.values.forEach { it.cancel() }
         }
+    }
+
+    /** La réponse d'un miroir ou sa panne, sans gêner les autres ; l'annulation, elle, passe. */
+    private suspend fun attempt(host: String, track: Track): Result<Lyrics?> = try {
+        Result.success(fetch(host, track))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     private suspend fun fetch(host: String, track: Track): Lyrics? {
