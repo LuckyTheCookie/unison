@@ -80,6 +80,7 @@ import fr.lulu.unison.i18n.trn
 import fr.lulu.unison.model.JoinInfo
 import fr.lulu.unison.model.TransportKind
 import fr.lulu.unison.session.LinkStatus
+import fr.lulu.unison.session.addedBy
 import fr.lulu.unison.model.blend
 import fr.lulu.unison.ui.AppViewModel
 import fr.lulu.unison.ui.Busy
@@ -100,10 +101,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-fun qrBitmap(text: String, size: Int = 720): Bitmap {
+fun qrBitmap(text: String, size: Int = 720, margin: Int = 1): Bitmap {
     val matrix = QRCodeWriter().encode(
         text, BarcodeFormat.QR_CODE, size, size,
-        mapOf(EncodeHintType.MARGIN to 1, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M),
+        mapOf(EncodeHintType.MARGIN to margin, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M),
     )
     val pixels = IntArray(size * size) { i -> if (matrix[i % size, i / size]) 0xFF0B0B12.toInt() else 0xFFFFFFFF.toInt() }
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
@@ -114,7 +115,7 @@ fun qrBitmap(text: String, size: Int = 720): Bitmap {
  * [onShare] et [onScan] passent par l'activité, qui demande d'abord les autorisations nécessaires.
  */
 @Composable
-fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: () -> Unit, onClose: () -> Unit) {
+fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val join by vm.joinInfo.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -123,6 +124,8 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
     val driftMs by vm.driftMs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val inCar by vm.inCar.collectAsStateWithLifecycle()
+    val riding by vm.riding.collectAsStateWithLifecycle()
+    var removing by remember { mutableStateOf<fr.lulu.unison.model.Member?>(null) }
     var pickingBlind by remember { mutableStateOf(false) }
     var blindTracks by remember { mutableStateOf<List<fr.lulu.unison.model.Track>?>(null) }
 
@@ -150,17 +153,20 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                         Spacer(Modifier.height(22.dp))
                     }
                     Text(stringResource(R.string.invite), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-                    ChoiceCard(R.drawable.ic_wifi_line, stringResource(R.string.on_the_same_wi_fi), stringResource(R.string.the_simplest_way_when_everyone_is_on)) { onShare(TransportKind.LAN) }
+                    // D'abord « Sans Wi-Fi » : c'est lui qui fait apparaître la file aux personnes à proximité.
                     if (!BuildConfig.FOSS) {
-                        Spacer(Modifier.height(10.dp))
                         ChoiceCard(R.drawable.ic_bluetooth_line, stringResource(R.string.without_wi_fi), stringResource(R.string.in_the_car_or_outdoors_phones_connect)) { onShare(TransportKind.NEARBY) }
+                        Spacer(Modifier.height(10.dp))
                     }
+                    ChoiceCard(R.drawable.ic_wifi_line, stringResource(R.string.on_the_same_wi_fi), stringResource(R.string.the_simplest_way_when_everyone_is_on)) { onShare(TransportKind.LAN) }
                     Spacer(Modifier.height(22.dp))
                     Text(stringResource(R.string.join), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                     ChoiceCard(R.drawable.ic_scan_line, stringResource(R.string.scan_a_qr_code), stringResource(R.string.point_at_the_code_shown_on_the), onClick = onScan)
                     Spacer(Modifier.height(22.dp))
                     GlassButton(stringResource(R.string.send_unison_to_a_friend), { vm.shareApp(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_share_line)
                 }
+
+                riding -> InTheCar(vm, info.hostName, onAdd)
 
                 else -> {
                     if (vm.isHost) {
@@ -209,14 +215,18 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                         }
                         Spacer(Modifier.height(20.dp))
                     }
-                    Text(trn(R.plurals.n_people, snap.members.size), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                    Text(if (inCar && vm.isHost && snap.shared) trn(R.plurals.n_passengers, snap.members.size - 1) else trn(R.plurals.n_people, snap.members.size), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                     GlassPanel(Modifier.fillMaxWidth()) {
                         snap.members.forEach { m ->
                             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(m.name, m.color)
                                 Spacer(Modifier.width(12.dp))
-                                Text(m.name + if (m.id == vm.myId) stringResource(R.string.you_suffix) else "", style = Type.Row, color = Ink.Primary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(Modifier.weight(1f)) {
+                                    Text(m.name + if (m.id == vm.myId) stringResource(R.string.you_suffix) else "", style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (!m.isHost) Text(trn(R.plurals.n_tracks_added, snap.addedBy(m.id)), style = Type.Caption, color = Ink.Tertiary)
+                                }
                                 if (m.isHost) Text(stringResource(R.string.host), style = Type.Caption, color = Ink.Tertiary)
+                                else if (vm.isHost) IconBtn(R.drawable.ic_close_line, stringResource(R.string.remove_person, m.name), { removing = m })
                             }
                         }
                     }
@@ -273,12 +283,15 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
         }
     }
     (busy as? Busy.Failed)?.let { Alert(stringResource(R.string.that_didnt_work), it.message, onDismiss = vm::dismissBusy) }
+    removing?.let { m ->
+        Confirm(stringResource(R.string.remove_person_question, m.name), stringResource(R.string.remove_person_detail), stringResource(R.string.remove), onDismiss = { removing = null }) { vm.removeMember(m.id); removing = null }
+    }
     if (pickingBlind) BlindPlaylistPicker(vm, onPicked = { pickingBlind = false; blindTracks = it }, onDismiss = { pickingBlind = false })
     blindTracks?.let { BlindSetupSheet(it, vm, onDismiss = { blindTracks = null }, showInvite = false) }
 }
 
 @Composable
-private fun ChoiceCard(icon: Int, title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ChoiceCard(icon: Int, title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).clip(Radius.Panel).background(Ink.Fill).pressable(enabled, scale = 0.985f, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,

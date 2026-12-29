@@ -9,6 +9,7 @@ import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
 import com.google.android.gms.nearby.connection.ConnectionResolution
 import com.google.android.gms.nearby.connection.ConnectionsClient
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
+import com.google.android.gms.nearby.connection.ConnectionType
 import com.google.android.gms.nearby.connection.DiscoveryOptions
 import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
 import com.google.android.gms.nearby.connection.Payload
@@ -110,7 +111,9 @@ class NearbyHost(context: Context, private val hostName: String, private val ses
 
     private fun advertise() = client.startAdvertising(
         NearbyName.of(hostName, sessionId, inCar), SERVICE_ID, lifecycle,
-        AdvertisingOptions.Builder().setStrategy(STRATEGY).build(),
+        AdvertisingOptions.Builder().setStrategy(STRATEGY)
+            // Android Auto sans fil occupe déjà le Wi-Fi du téléphone : on ne le lui prend pas.
+            .setConnectionType(if (inCar) ConnectionType.NON_DISRUPTIVE else ConnectionType.BALANCED).build(),
     )
 
     /** Le nom annoncé ne se change pas en route : on annonce de nouveau. Les passagers déjà là restent connectés. */

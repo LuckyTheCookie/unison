@@ -37,7 +37,7 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
     override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
         val base = ConnectionResult.AcceptedResultBuilder(session)
         if (canBrowse(controller)) return base
-            .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(FAVORITE).build())
+            .setAvailableSessionCommands(ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(FAVORITE).add(INVITE).build())
             .build()
         // Une autre app garde lecture et pause, mais ne voit pas la bibliothèque et ne lance rien.
         return base
@@ -112,8 +112,11 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
 
     override fun onCustomCommand(session: MediaSession, controller: ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> =
         scope.future {
-            if (customCommand != FAVORITE) return@future SessionResult(SessionError.ERROR_NOT_SUPPORTED)
-            graph.toggleFavorite()
+            when (customCommand) {
+                FAVORITE -> graph.toggleFavorite()
+                INVITE -> graph.carInvite.toggle()?.let { session.sendError(SessionError(SessionError.ERROR_INVALID_STATE, it)) }
+                else -> return@future SessionResult(SessionError.ERROR_NOT_SUPPORTED)
+            }
             SessionResult(SessionResult.RESULT_SUCCESS)
         }
 
@@ -156,6 +159,9 @@ class CarCallback(private val graph: AppGraph, private val scope: CoroutineScope
     companion object {
         /** Le cœur : favori, ou plus. */
         val FAVORITE = SessionCommand("fr.lulu.unison.FAVORITE", Bundle.EMPTY)
+
+        /** « Inviter » : le QR code sur l'écran de la voiture. */
+        val INVITE = SessionCommand("fr.lulu.unison.INVITE", Bundle.EMPTY)
 
         /** Android Auto, et l'Assistant qui lui passe les demandes vocales. */
         private val CAR_APPS = setOf(

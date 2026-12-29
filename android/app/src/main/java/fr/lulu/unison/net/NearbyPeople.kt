@@ -1,5 +1,7 @@
 package fr.lulu.unison.net
 
+import android.Manifest
+
 /** Quelqu'un tout près qui a ouvert sa file aux autres. */
 data class NearbyPerson(val name: String, val sessionId: String, val inCar: Boolean)
 
@@ -21,3 +23,11 @@ object NearbyName {
         return NearbyPerson(p[0].trim().take(20).ifEmpty { return null }, p[2], CAR in p[1])
     }
 }
+
+/** Ce que Nearby demande pour chercher autour de soi ou se connecter sans Wi-Fi. */
+val nearbyPermissions = arrayOf(
+    Manifest.permission.BLUETOOTH_SCAN,
+    Manifest.permission.BLUETOOTH_ADVERTISE,
+    Manifest.permission.BLUETOOTH_CONNECT,
+    Manifest.permission.NEARBY_WIFI_DEVICES,
+)

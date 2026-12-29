@@ -67,6 +67,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 internal fun QueuePage(vm: AppViewModel, snap: SessionSnapshot) {
     val haptics = LocalHapticFeedback.current
+    val riding by vm.riding.collectAsStateWithLifecycle()
     var local by remember(snap.queue) { mutableStateOf(snap.queue) }
     val listState = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
@@ -81,7 +82,7 @@ internal fun QueuePage(vm: AppViewModel, snap: SessionSnapshot) {
     )
     var menu by remember { mutableStateOf<QueueItem?>(null) }
     menu?.let { item ->
-        TrackMenu(item.track, vm, onDismiss = { menu = null }, inPlayer = true, removeLabel = stringResource(R.string.remove_from_queue), onRemove = { vm.removePending(Cmd.Remove(item.uid)) })
+        TrackMenu(item.track, vm, onDismiss = { menu = null }, inPlayer = true, removeLabel = stringResource(R.string.remove_from_queue).takeIf { !riding || item.addedBy == vm.myId }, onRemove = { vm.removePending(Cmd.Remove(item.uid)) })
     }
     Column(Modifier.fillMaxSize()) {
         // L'en-tête reste en place : « Radio » et « Vider » sont toujours à portée.
@@ -90,13 +91,13 @@ internal fun QueuePage(vm: AppViewModel, snap: SessionSnapshot) {
                 Text(stringResource(R.string.up_next), style = Type.Heading, color = Ink.Primary)
                 Text(if (local.isEmpty()) stringResource(R.string.the_queue_is_empty) else trackCountLabel(local.size), style = Type.Body, color = Ink.Secondary)
             }
-            QueuePill(
+            if (!riding) QueuePill(
                 if (snap.autoplay) R.drawable.ic_sparkles_fill else R.drawable.ic_sparkles_line, stringResource(R.string.radio), stringResource(R.string.auto_radio), on = snap.autoplay,
             ) {
                 vm.send(Cmd.SetAutoplay(!snap.autoplay))
                 vm.toast(if (snap.autoplay) tr(R.string.auto_radio_off) else tr(R.string.the_queue_will_carry_on_with_similar))
             }
-            if (local.isNotEmpty()) {
+            if (local.isNotEmpty() && !riding) {
                 Spacer(Modifier.width(8.dp))
                 QueuePill(R.drawable.ic_delete_line, stringResource(R.string.clear_queue_button), stringResource(R.string.clear_queue)) { clearing = true }
             }
@@ -110,7 +111,9 @@ internal fun QueuePage(vm: AppViewModel, snap: SessionSnapshot) {
                 ReorderableItem(reorder, key = item.uid) { dragging ->
                     QueueRow(
                         item, snap, dragging,
-                        onPlay = { vm.send(Cmd.PlayNow(item.uid)) },
+                        orders = !riding, removable = !riding || item.addedBy == vm.myId,
+                        // Un passager ne change pas ce qui joue : toucher un titre ouvre son menu.
+                        onPlay = { if (riding) menu = item else vm.send(Cmd.PlayNow(item.uid)) },
                         onMenu = { menu = item },
                         onRemove = { vm.removePending(Cmd.Remove(item.uid)) },
                         handle = Modifier.draggableHandle(
@@ -151,7 +154,7 @@ private fun QueuePill(@DrawableRes icon: Int, label: String, spoken: String, on:
 /** Titre à suivre : le toucher le lance, le glisser vers la gauche le retire, l'appui long ouvre son menu. */
 @Composable
 private fun QueueRow(
-    item: QueueItem, snap: SessionSnapshot, dragging: Boolean,
+    item: QueueItem, snap: SessionSnapshot, dragging: Boolean, orders: Boolean, removable: Boolean,
     onPlay: () -> Unit, onMenu: () -> Unit, onRemove: () -> Unit, handle: Modifier,
 ) {
     val by = when {
@@ -172,7 +175,7 @@ private fun QueueRow(
         ) { Glyph(R.drawable.ic_delete_line, tint = Ink.Primary, size = 24.dp) }
         Row(
             Modifier.fillMaxSize()
-                .swipeToAct(offset, threshold, stringResource(R.string.remove_from_queue), onRemove, direction = -1)
+                .then(if (removable) Modifier.swipeToAct(offset, threshold, stringResource(R.string.remove_from_queue), onRemove, direction = -1) else Modifier)
                 .background(if (dragging) Ink.FillStrong else Color.Transparent)
                 .pressable(
                     scale = 0.985f,
@@ -189,7 +192,7 @@ private fun QueueRow(
                     Text(listOfNotNull(item.track.artist, by).joinToString(" • "), style = Type.Body, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Box(handle.size(48.dp), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_handle_line, tint = Ink.Tertiary, size = 20.dp) }
+            if (orders) Box(handle.size(48.dp), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_handle_line, tint = Ink.Tertiary, size = 20.dp) }
         }
     }
 }

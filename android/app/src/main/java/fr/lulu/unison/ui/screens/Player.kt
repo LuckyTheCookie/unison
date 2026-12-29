@@ -114,6 +114,7 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
     val settings by vm.settings.collectAsStateWithLifecycle()
     val track = snap.anchor.item?.track
     val sleepLabel = rememberSleepLabel(vm)
+    val riding by vm.riding.collectAsStateWithLifecycle()
     var sleepOpen by remember { mutableStateOf(false) }
     if (sleepOpen) SleepTimerSheet(vm, onDismiss = { sleepOpen = false })
     val remoteTarget by vm.remoteTarget.collectAsStateWithLifecycle()
@@ -159,6 +160,7 @@ fun PlayerScreen(vm: AppViewModel, page: PlayerPage, onPage: (PlayerPage) -> Uni
                 latest = { ArtSlides.of(vm.snapshot.value, vm.playerCovers.value) },
                 playing = snap.anchor.playing,
                 previousRestarts = vm::previousRestarts,
+                canGoBack = !riding,
                 full = full,
                 card = card,
                 shrink = shrink,

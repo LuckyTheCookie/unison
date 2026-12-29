@@ -3,9 +3,6 @@ package fr.lulu.unison
 import fr.lulu.unison.model.JoinInfo
 import fr.lulu.unison.model.Member
 import fr.lulu.unison.model.TransportKind
-import fr.lulu.unison.net.ClientTransport
-import fr.lulu.unison.net.Connection
-import fr.lulu.unison.net.HostTransport
 import fr.lulu.unison.net.NearbyName
 import fr.lulu.unison.net.NearbyPerson
 import fr.lulu.unison.net.TransportException
@@ -13,11 +10,9 @@ import fr.lulu.unison.session.ClientSession
 import fr.lulu.unison.session.HostSession
 import fr.lulu.unison.session.JoinRequest
 import fr.lulu.unison.session.JoinRequests
-import fr.lulu.unison.session.Msg
 import fr.lulu.unison.session.TrustedGuests
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -31,24 +26,6 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class NearbyTest {
-    /** Deux téléphones reliés en mémoire. */
-    private class Pipe(override val id: String, val mine: Channel<Msg>, val theirs: Channel<Msg>) : Connection {
-        override val incoming = mine
-        override suspend fun send(msg: Msg) { theirs.trySend(msg) }
-        override suspend fun close() { mine.close(); theirs.close() }
-    }
-
-    private class Air : HostTransport, ClientTransport {
-        override val connections = Channel<Connection>(Channel.UNLIMITED)
-        override suspend fun start(): Pair<String?, Int?> = null to null
-        override suspend fun stop() { connections.close() }
-        override suspend fun connect(info: JoinInfo, myName: String): Connection {
-            val a = Channel<Msg>(Channel.UNLIMITED); val b = Channel<Msg>(Channel.UNLIMITED)
-            connections.send(Pipe("h", a, b))
-            return Pipe("c", b, a)
-        }
-    }
-
     private class Memory : TrustedGuests {
         val prints = mutableSetOf<String>()
         override suspend fun knows(print: String) = print in prints

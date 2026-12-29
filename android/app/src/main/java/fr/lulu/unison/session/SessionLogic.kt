@@ -28,6 +28,7 @@ class SessionLogic(
         cmd is Cmd.BlindEnd -> if (isHost(s, by)) blind.end(s) else s
         // Pendant une partie, la musique est celle du jeu : on ne touche plus à la file ni à la lecture.
         s.blind != null -> s
+        s.car && !isHost(s, by) -> passengerCmd(s, cmd, by)?.let { applyQueue(s, it, by) } ?: s
         else -> applyQueue(s, cmd, by)
     }
 

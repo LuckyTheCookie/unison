@@ -92,6 +92,8 @@ data class SessionSnapshot(
     val round: List<QueueItem> = emptyList(),
     /** Partie de blind test en cours ; tant qu'elle existe, elle pilote le lecteur et la file ne bouge plus. */
     val blind: BlindGame? = null,
+    /** La file est celle d'une voiture : les invités sont des passagers (voir passengerCmd). Tenu à jour par l'hôte. */
+    val car: Boolean = false,
     val version: Long = 0,
 ) {
     /** L'état tel que les invités le voient : le blind test ne leur livre pas encore ses réponses. */

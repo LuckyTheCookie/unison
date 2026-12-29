@@ -12,6 +12,7 @@ object WireText {
     const val OUTDATED = "Mets Unison à jour pour rejoindre cette session"
     const val SAME_ID = "Cet appareil a le même identifiant que l'hôte"
     const val DECLINED = "Demande refusée"
+    const val REMOVED = "Tu ne fais plus partie de cette session"
     const val IMPOSTOR_PROMPT = "Qui entend un autre morceau ? Discutez puis votez."
 
     /** Envoyée par le PC à la place de [OUTDATED]. */
@@ -23,6 +24,7 @@ object WireText {
         OUTDATED -> tr(R.string.wire_outdated)
         SAME_ID -> tr(R.string.wire_same_id)
         DECLINED -> tr(R.string.wire_declined)
+        REMOVED -> tr(R.string.wire_removed)
         IMPOSTOR_PROMPT -> tr(R.string.wire_impostor_prompt)
         PC_OUTDATED -> tr(R.string.wire_pc_outdated)
         else -> text

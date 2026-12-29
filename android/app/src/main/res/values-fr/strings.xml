@@ -1363,4 +1363,34 @@
         <item quantity="one">%1$s téléphone entre directement</item>
         <item quantity="other">%1$s téléphones entrent directement</item>
     </plurals>
+
+    <!-- Dans la voiture de quelqu’un -->
+    <string name="youre_in_someones_car">Tu es dans la voiture de %1$s</string>
+    <string name="riding_with">Avec %1$s</string>
+    <string name="add_a_track">Ajouter un titre</string>
+    <string name="add_my_first_favorites">Ajouter mes %1$s premiers favoris</string>
+    <string name="skip_to_next">Passer au suivant</string>
+    <string name="with_headphones_for_example">Avec des écouteurs, par exemple</string>
+    <string name="leave_the_car">Quitter la voiture</string>
+    <string name="leave_someones_car">Quitter la voiture de %1$s ?</string>
+    <string name="leave_the_car_detail">Tes titres restent dans la file. Tu retrouves ta musique et le son de ton téléphone.</string>
+    <string name="only_the_cars_phone">Seul le téléphone de la voiture peut le faire</string>
+    <string name="added_by_you">Ajouté par toi</string>
+    <string name="added_by">Ajouté par %1$s</string>
+    <string name="wire_removed">Tu ne fais plus partie de cette session</string>
+    <string name="remove_person">Retirer %1$s</string>
+    <string name="remove_person_question">Retirer %1$s ?</string>
+    <string name="remove_person_detail">Ses titres restent dans la file. Le QR code permet de revenir.</string>
+    <string name="car_invite_title">À scanner avec Unison</string>
+    <string name="car_invite_detail">Rejoins la voiture de %1$s</string>
+    <string name="car_invite_needs_phone">À l’arrêt, ouvre « Écouter ensemble » sur ton téléphone et active « Voir qui est à côté »</string>
+    <string name="car_invite_not_yours">Cette file est celle de quelqu’un d’autre</string>
+    <plurals name="n_passengers">
+        <item quantity="one">%1$s passager</item>
+        <item quantity="other">%1$s passagers</item>
+    </plurals>
+    <plurals name="n_tracks_added">
+        <item quantity="one">%1$s titre ajouté</item>
+        <item quantity="other">%1$s titres ajoutés</item>
+    </plurals>
 </resources>

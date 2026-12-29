@@ -53,19 +53,29 @@ class PlaybackService : MediaLibraryService() {
         showHeart()
     }
 
-    /** Le cœur à côté des boutons de lecture, plein quand le titre en cours est un favori. */
+    /** À côté des boutons de lecture : le cœur, plein quand le titre en cours est un favori, et « Inviter » en voiture. */
     private fun showHeart() {
         val graph = (application as UnisonApp).graph
         scope.launch {
-            combine(graph.sessions.snapshot, graph.library.favoriteIds, Texts.locale) { s, favorites, locale ->
+            combine(graph.sessions.snapshot, graph.library.favoriteIds, Texts.locale, graph.car.connected, graph.sessions.riding) { s, favorites, locale, car, riding ->
                 // Rien pendant un blind test : le cœur dirait si le titre mystère est un favori.
                 val track = s.anchor.item?.track?.id?.takeIf { s.blind == null }
-                Triple(track, track in favorites, locale)
-            }.distinctUntilChanged().collect { (track, favorite, _) ->
-                session?.setMediaButtonPreferences(if (track == null) emptyList() else listOf(heart(favorite)))
+                Buttons(track, track in favorites, invite = car && !riding && track != null, locale)
+            }.distinctUntilChanged().collect { b ->
+                session?.setMediaButtonPreferences(if (b.track == null) emptyList() else listOfNotNull(heart(b.favorite), if (b.invite) invite() else null))
             }
         }
     }
+
+    private data class Buttons(val track: String?, val favorite: Boolean, val invite: Boolean, val locale: Any)
+
+    /** Seulement avec Android Auto : montre le QR code sur l'écran de la voiture. */
+    private fun invite() = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+        .setCustomIconResId(R.drawable.ic_user_add_line)
+        .setDisplayName(tr(R.string.invite))
+        .setSessionCommand(CarCallback.INVITE)
+        .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+        .build()
 
     private fun heart(on: Boolean) = CommandButton.Builder(if (on) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
         .setDisplayName(tr(if (on) R.string.remove_from_favorites else R.string.add_to_favorites))

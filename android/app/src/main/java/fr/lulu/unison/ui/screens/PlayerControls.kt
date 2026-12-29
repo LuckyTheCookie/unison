@@ -81,6 +81,7 @@ import fr.lulu.unison.source.QualityLabel
 import fr.lulu.unison.source.QualityTier
 import fr.lulu.unison.ui.AppViewModel
 import fr.lulu.unison.ui.LocalReduceMotion
+import fr.lulu.unison.ui.components.GlassButton
 import fr.lulu.unison.ui.components.Glyph
 import fr.lulu.unison.ui.components.IconBtn
 import fr.lulu.unison.ui.components.PlayPauseButton
@@ -156,7 +157,8 @@ fun SeekBar(vm: AppViewModel, modifier: Modifier = Modifier) {
         if (LocalReduceMotion.current) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "bar",
     )
-    val enabled = duration > 0
+    val riding by vm.riding.collectAsStateWithLifecycle()
+    val enabled = duration > 0 && !riding
     val haptics = LocalHapticFeedback.current
     // Crans haptiques : au début du glisser et en touchant le début ou la fin du titre.
     var atEdge by remember { mutableStateOf(false) }
@@ -172,11 +174,11 @@ fun SeekBar(vm: AppViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().height(28.dp)
                 .semantics {
                     contentDescription = tr(R.string.position_in_track)
-                    if (enabled) {
+                    if (duration > 0) {
                         val at = (second * 1000).coerceIn(0, duration)
                         stateDescription = tr(R.string.of, formatTime(at), formatTime(duration))
                         progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..duration.toFloat())
-                        setProgress { vm.send(Cmd.Seek(it.toLong().coerceIn(0, duration))); true }
+                        if (enabled) setProgress { vm.send(Cmd.Seek(it.toLong().coerceIn(0, duration))); true }
                     }
                 }
                 .pointerInput(enabled) {
@@ -264,6 +266,14 @@ private fun QualityBadge(tier: QualityTier?, format: String?, upgrading: Boolean
 internal fun Transport(vm: AppViewModel, snap: SessionSnapshot, modifier: Modifier = Modifier) {
     val player by vm.player.collectAsStateWithLifecycle()
     val has = snap.anchor.item != null
+    val riding by vm.riding.collectAsStateWithLifecycle()
+    if (riding) {
+        // Pause, retour, ordre : au téléphone de la voiture. Il ne reste que ce qui marche.
+        Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(76.dp), contentAlignment = Alignment.Center) {
+            GlassButton(stringResource(R.string.skip_to_next), { vm.send(Cmd.Skip) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_next_fill)
+        }
+        return
+    }
     Row(
         modifier.fillMaxWidth().padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,

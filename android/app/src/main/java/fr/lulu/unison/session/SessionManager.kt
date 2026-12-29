@@ -31,7 +31,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -105,6 +108,10 @@ class SessionManager(
                 }
             }
         }
+        // La voiture peut se brancher en cours de route : ceux qui écoutaient déjà deviennent passagers.
+        scope.launch {
+            _guest.flatMapLatest { g -> g?.snapshot?.map { it.car }?.distinctUntilChanged()?.drop(1) ?: emptyFlow() }.collect { if (it) sound.inCar() }
+        }
         // Le service de premier plan garde le lien réseau en vie tant qu'on est à plusieurs.
         scope.launch {
             combine(joinInfo, guest) { info, g -> info != null || g != null }.distinctUntilChanged().collect { on ->
@@ -115,7 +122,26 @@ class SessionManager(
         }
     }
 
-    fun send(cmd: Cmd) = _active.value.send(cmd)
+    /**
+     * Passager d'une voiture, une pause (écouteurs débranchés, appel, notification) ne coupe que le son d'ici : la
+     * musique est celle de la voiture.
+     */
+    fun send(cmd: Cmd) {
+        if (cmd == Cmd.Pause && riding.value) setListenHere(false) else _active.value.send(cmd)
+    }
+
+    /** Vrai chez un passager : la file rejointe est celle d'une voiture. */
+    val riding: StateFlow<Boolean> =
+        _guest.flatMapLatest { g -> g?.snapshot?.map { it.car } ?: flowOf(false) }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    private val sound = PassengerSound({ _listenHere.value }, ::setListenHere)
+
+    private fun enter(session: ClientSession) {
+        // Avant de suivre sa file : pas une seconde de musique ne doit sortir d'un téléphone de passager.
+        if (session.snapshot.value.car) sound.inCar()
+        _guest.value = session
+        _active.value = session
+    }
 
     fun hostNow(): Long = _active.value.hostNow()
 
@@ -188,8 +214,7 @@ class SessionManager(
         val p = prefs.current()
         val transport = if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient()
         val session = ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color))
-        _guest.value = session
-        _active.value = session
+        enter(session)
     }
 
     /**
@@ -210,8 +235,7 @@ class SessionManager(
         leaveGuest()
         local.unshare()
         local.send(Cmd.Pause)
-        _guest.value = session
-        _active.value = session
+        enter(session)
     }
 
     /** Quitte la session en cours (invité) ou referme l'invitation (hôte) ; on retrouve sa file. */
@@ -237,6 +261,7 @@ class SessionManager(
         val g = _guest.value ?: return
         _active.value = local
         _guest.value = null
+        sound.left()
         g.leave()
     }
 
@@ -245,7 +270,7 @@ class SessionManager(
         val s = ProtocolJson.decodeFromString(SessionSnapshot.serializer(), queueFile.readText())
         // On reprend là où on s'était arrêté, en pause.
         val position = s.anchor.positionMs
-        s.copy(anchor = s.anchor.copy(positionMs = position, hostTimeMs = 0, playing = false), members = emptyList(), blind = null)
+        s.copy(anchor = s.anchor.copy(positionMs = position, hostTimeMs = 0, playing = false), members = emptyList(), blind = null, car = false)
     }.getOrElse { SessionSnapshot() }
 
     @Synchronized
@@ -254,7 +279,7 @@ class SessionManager(
         if (s.blind != null) return
         runCatching {
             val a = s.anchor
-            val paused = s.copy(anchor = a.copy(positionMs = a.positionAt(System.currentTimeMillis()), hostTimeMs = 0, playing = false), members = emptyList(), blind = null)
+            val paused = s.copy(anchor = a.copy(positionMs = a.positionAt(System.currentTimeMillis()), hostTimeMs = 0, playing = false), members = emptyList(), blind = null, car = false)
             val tmp = File(queueFile.parentFile, queueFile.name + ".tmp")
             tmp.writeText(ProtocolJson.encodeToString(SessionSnapshot.serializer(), paused))
             tmp.renameTo(queueFile)
