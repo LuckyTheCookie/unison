@@ -1,5 +1,5 @@
 ---
-import { t, homePath, type Locale } from '../../i18n';
+import { t, privacyPath, homePath, type Locale } from '../../i18n';
 import { links } from '../../data/site';
 import Rings from '../Rings.astro';
 
@@ -16,7 +16,7 @@ const year = new Date().getFullYear();
     <ul class="flex flex-wrap gap-x-7">
       <li><a class="link block py-2.5" href={links.repo}>{d.source}</a></li>
       <li><a class="link block py-2.5" href={links.license}>{d.license}</a></li>
-      <li><a class="link block py-2.5" href={locale === 'fr' ? '/confidentialite/' : '/en/privacy/'}>{d.privacy}</a></li>
+      <li><a class="link block py-2.5" href={privacyPath(locale)}>{d.privacy}</a></li>
     </ul>
     <a class="btn btn-ghost" href={`${homePath(locale)}#top`} data-to-top>{d.top}</a>
   </div>

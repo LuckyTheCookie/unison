@@ -1,0 +1,243 @@
+---
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import { Image } from 'astro:assets';
+import { t, type Locale } from '../../i18n';
+import { shapes, type ShapeName } from '../../data/shapes';
+import Phone from '../Phone.astro';
+import Shape from '../Shape.astro';
+import playerOrange from '../../assets/screens/material-player-orange.jpg';
+import playerRed from '../../assets/screens/material-player-red.jpg';
+import blindtest from '../../assets/screens/material-blindtest.jpg';
+import libraryOrange from '../../assets/screens/material-library-orange.jpg';
+import libraryRed from '../../assets/screens/material-library-red.jpg';
+import passenger from '../../assets/screens/car-passenger.jpg';
+import toxicity from '../../assets/covers/toxicity.jpg';
+import prima from '../../assets/covers/prima.jpg';
+import lalisa from '../../assets/covers/lalisa.jpg';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const d = t(locale).material;
+const covers: { name: string; cover: ImageMetadata; shape: ShapeName; color: string; deep: string }[] = [
+  { name: 'Toxicity, System Of A Down', cover: toxicity, shape: 'cookie', color: '#ffad4f', deep: '#ff8a00' },
+  { name: 'Ain’t In LA, ADÉLA', cover: prima, shape: 'flower', color: '#ff8c92', deep: '#ff5c69' },
+  { name: 'MONEY, LISA', cover: lalisa, shape: 'clover', color: '#b38bff', deep: '#8b57ff' },
+];
+const back = [libraryOrange, libraryRed, passenger];
+const front = [playerOrange, playerRed, blindtest];
+---
+
+<!-- What the theme does: pick a cover, and it floods the section and both phones with its colour. On large screens the
+     scroll plays the three covers in turn (initMaterial in motion.ts). Without JavaScript the first one stays. -->
+<section id="material" class="material ink" data-material>
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
+    {
+      covers.map((c) => (
+        <clipPath id={`cover-${c.shape}`} clipPathUnits="objectBoundingBox">
+          <path d={shapes[c.shape]} transform="scale(0.0013888889)" />
+        </clipPath>
+      ))
+    }
+  </svg>
+  <div class="hold" data-material-hold>
+    <Shape name="cookie" class="flood" data-flood />
+    <div class="shell layout">
+      <div class="copy">
+        <h2>{d.title}</h2>
+        <p class="lead">{d.lead}</p>
+        <div class="picker" role="group" aria-label={d.pick}>
+          {
+            covers.map((c, i) => (
+              <button type="button" disabled data-cover data-color={c.color} data-deep={c.deep} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={c.name}>
+                <Shape name={c.shape} class="halo" />
+                <span style={`clip-path:url(#cover-${c.shape})`}>
+                  <Image src={c.cover} alt="" width={160} height={160} />
+                </span>
+              </button>
+            ))
+          }
+        </div>
+        <p class="choice">{d.choice}</p>
+      </div>
+      <div class="stage">
+        <Shape name="flower" class="backdrop" data-backdrop />
+        <div class="device back">
+          {back.map((src, i) => <div class="layer" data-layer={i}><Phone src={src} alt="" /></div>)}
+        </div>
+        <div class="device front">
+          {front.map((src, i) => <div class="layer" data-layer={i}><Phone src={src} alt={d.screens[i]} /></div>)}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .material {
+    background: var(--color-orange);
+  }
+  .hold {
+    position: relative;
+    overflow: hidden;
+    padding-top: clamp(5rem, 10vw, 8rem);
+  }
+  .hold :global(.flood) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* Drawn once at this size, then only scaled by the GPU. */
+    width: 64rem;
+    max-width: none;
+    visibility: hidden;
+    will-change: transform;
+  }
+  .layout {
+    position: relative;
+    display: grid;
+    gap: 3.5rem 2rem;
+  }
+  h2 {
+    font-family: 'Bricolage Grotesque Variable', var(--font-display);
+    font-size: clamp(4rem, 19vw, 6.5rem);
+    line-height: 0.84;
+    letter-spacing: -0.055em;
+  }
+  .copy .lead {
+    margin-top: 1.8rem;
+    max-width: 30rem;
+  }
+  .choice {
+    max-width: 28rem;
+  }
+  .picker {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1.6rem 0 1.4rem -0.6rem;
+  }
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 6.8rem;
+    aspect-ratio: 1;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out);
+  }
+  button:disabled {
+    cursor: default;
+  }
+  button:active {
+    transform: scale(0.94);
+  }
+  button span {
+    position: relative;
+    width: 68%;
+    transition: width 280ms var(--ease-out);
+  }
+  button img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  button :global(.halo) {
+    position: absolute;
+    inset: 0;
+    transform: scale(0.6) rotate(-40deg);
+    transition: transform 280ms var(--ease-out);
+  }
+  [aria-pressed='true'] span {
+    width: 78%;
+  }
+  [aria-pressed='true'] :global(.halo) {
+    transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover span {
+      width: 78%;
+    }
+  }
+
+  /* The phones run past the bottom edge. */
+  .stage {
+    --w: min(58vw, 17rem);
+    position: relative;
+    height: calc(var(--w) * 1.75);
+  }
+  .device {
+    position: absolute;
+    width: var(--w);
+  }
+  .front {
+    right: 4%;
+    top: 0;
+  }
+  .back {
+    left: 2%;
+    top: 22%;
+    width: calc(var(--w) * 0.82);
+  }
+  .layer {
+    overflow: hidden;
+  }
+  .layer,
+  .layer :global(.phone) {
+    will-change: transform;
+  }
+  .layer:not(:first-child) {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+  .stage :global(.backdrop) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--w) * 2.15);
+    max-width: none;
+    margin: calc(var(--w) * -1.05) 0 0 calc(var(--w) * -1.05);
+    color: #ff8a00;
+    will-change: transform;
+  }
+  /* Keep in step with DESKTOP in motion.ts. */
+  @media (min-width: 860px) and (min-height: 560px) {
+    .hold {
+      height: 100vh;
+      min-height: 35rem;
+      max-height: 68rem;
+      padding-top: 0;
+    }
+    .layout {
+      grid-template-columns: 1.08fr 1fr;
+      height: 100%;
+    }
+    .copy {
+      align-self: center;
+      padding-block: 2rem;
+    }
+    h2 {
+      font-size: min(9.4vw, 18vh, 9.2rem);
+    }
+    .stage {
+      --w: min(23vw, 43vh, 21.5rem);
+      height: 100%;
+    }
+    .front {
+      top: 13%;
+      right: 2%;
+    }
+    .back {
+      top: 34%;
+      left: 0;
+    }
+    :global(html.js-motion) .material {
+      height: 380vh;
+    }
+    :global(html.js-motion) .hold {
+      position: sticky;
+      top: 0;
+      max-height: none;
+    }
+  }
+</style>

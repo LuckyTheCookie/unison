@@ -7,7 +7,8 @@ landing page for Supabase account emails. Served at **https://unison.lthb.fr**.
 
 - Astro 7 (static output), Tailwind CSS 4 (`@tailwindcss/vite`), GSAP 3 (ScrollTrigger), Lenis.
 - Package manager: **bun**. Never mix in npm/pnpm lockfiles.
-- i18n: French is the default locale at `/`, English lives at `/en/`. Every user-facing string goes through
+- i18n: English is the default at `/`, French lives at `/fr/`, reached only through the FR link: no language detection
+  outside the auth pages. `.htaccess` redirects the former `/en/` addresses. Every user-facing string goes through
   `src/i18n/{fr,en}.ts`; never hard-code copy in components.
 
 ## Commands
@@ -31,7 +32,7 @@ src/
   data/              site.ts (links), release.ts (every file of the latest release, fetched at build time)
   i18n/              fr.ts, en.ts, index.ts
   layouts/Base.astro head, SEO, JSON-LD, motion bootstrap
-  pages/             index.astro, en/index.astro, confidentialite.astro, en/privacy.astro,
+  pages/             index.astro, fr/index.astro, privacy.astro, confidentialite.astro,
                      auth/confirm.astro, auth/reset.astro, 404.astro
   data/privacy.ts    privacy policy text (GDPR), both languages; bump `updated` on any change
   scripts/motion.ts  all GSAP/Lenis code
@@ -67,9 +68,12 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
 | `--color-sky` | `#7FD8FF` | right ring, home field, downloads, confirmed account |
 | `--color-violet` | `#B36BFF` | library field, new password |
 | `--color-lavender` | `#E9DCFF` | feature cards |
+| `--color-orange` | `#FFAD4F` | Material field, first cover |
+| `--color-coral` | `#FF8C92` | Material field, second cover; car section |
 | `--color-paper` | `#FFFFFF` | text on dark fields |
 
-- Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only.
+- Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only,
+  **Bricolage Grotesque** (the typeface of the app's Material theme) for the title of the Material section only.
 - Text on rose, sky, violet and lavender is always night, never white.
 - The memorable thing is the stage. The hero deals five phones in front of the giant rings; on large screens the
   fan rises and opens into a row, the side phones leave, and the middle one glides to the spot shared by the three
@@ -81,9 +85,18 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
 - The lyrics section is the app's player with its lyrics open: cover and controls on the left, left-aligned lyrics on
   the right, white karaoke with a glow. On large screens the scroll plays the song and the light changes with each
   line. Lines are buttons that jump to their moment, enabled by `initLyrics`; the glow colours must stay dark enough
-  for white text. The song, its lyrics and its cover (`assets/cover.jpg`) are made for the site: never use real lyrics.
+  for white text. Each line tells
+  something the lyrics really do, over two screens of scroll at most: no invented song, and never real lyrics. The cover
+  (`assets/cover.jpg`) is made for the site.
 - The desktop section shows the real app (`desktop-home.jpg`, `desktop-player.jpg`, 1440x900 at 2x scaled to 2400 px),
   captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
+- The Material section shows what the theme does: a picked cover floods the section and both phones with its color
+  (three light fields, night text on all of them). The scroll plays the covers on large screens, a tap does elsewhere.
+- Large shapes that scale or turn are swapped for bitmaps (`toBitmap` in `motion.ts`): Firefox redraws an SVG on the
+  processor whenever its scale changes. Measure motion in Firefox as well as Chrome.
+- The car section is a road at night. Its sun is car mode's play button and starts or stops the drive.
+- The Material and car sections say "version 4": nothing there is available before that release. Their screenshots are
+  1080x2400 captures of the app with a clean status bar.
 - Listening together is one feature among others: it comes late on the page.
 - Below 860 px, with reduced motion or without JavaScript, nothing is pinned and everything is visible.
 - Motion: one page-load sequence (rings and phones); everything after that follows the scroll or the pointer.
@@ -116,7 +129,7 @@ Read the matching `SKILL.md` before working on that area:
   App Link target (`assetlinks.json`), so the app may open directly.
 - `/auth/reset/` sets a new password with `PUT /auth/v1/user` using the recovery session, kept in memory only.
 - Never log or send the fragment anywhere; clear it from the address bar with `history.replaceState` once read.
-- `/confidentialite/` and `/en/privacy/` are the privacy policy the app links to before sign-up. Keep them true to
+- `/confidentialite/` and `/privacy/` are the privacy policy. The apps link to `/confidentialite/`: never move it. Keep them true to
   what the app and the database actually do.
 
 ## Deploy (o2switch, behind Cloudflare)

@@ -19,7 +19,7 @@ export const en: Dict = {
     langSwitch: 'FR',
   },
   hero: {
-    headline: ['Same song.', 'Same second.'],
+    headline: ['You’re late,', 'Unison never is.'],
     lead: 'Unison is a free, open-source music player for your phone and your computer. Listen alone, or with your friends at the same instant.',
     primary: 'Download Unison',
     secondary: 'See the code',
@@ -48,13 +48,31 @@ export const en: Dict = {
   lyrics: {
     song: 'Same second',
     title: 'Lyrics, word by word',
-    lines: ['We put the same song', 'on three phones,', 'and for once', 'nobody is late.', 'Even the neighbour upstairs', 'knows the chorus.'],
+    lines: ['Each word lights up as you hear it.', 'Tap a line, the music goes there.', 'And in a blind test, find the missing word.'],
   },
   desktop: {
     title: 'On your computer, too.',
     lead: 'A real app for Linux and Windows, with your keyboard’s media keys and your current track on Discord.',
     cta: 'Choose my version',
     screen: 'The Unison desktop app',
+  },
+  material: {
+    title: 'Unison goes Material.',
+    lead: 'Version 4 brings a second look to the Android app, built on Material 3 Expressive. Every cover repaints it: pick one.',
+    choice: 'The Unison look isn’t going anywhere: you pick the one you prefer, and switch whenever you like.',
+    pick: 'Pick a cover',
+    screens: ['The player in orange, matching its cover', 'The player in red, matching its cover', 'A blind test question in purple'],
+  },
+  car: {
+    drive: 'Start or stop the drive',
+    title: 'And it’s coming along for the ride.',
+    lead: 'Version 4 also adds car mode on Android: a black screen that stays on, the cover, and buttons you can’t miss.',
+    points: [
+      { t: 'Ask out loud', d: 'Tap the microphone and name a track, an artist or a playlist.' },
+      { t: 'Passengers pick too', d: 'They scan a QR code and add their tracks from their own phones.' },
+      { t: 'Android Auto', d: 'Find your library on your car’s screen. There is one setting to turn on the first time, and Unison walks you through it.' },
+    ],
+    screens: ['Car mode, with large playback buttons', 'A passenger’s phone, with the queue of Léa’s car'],
   },
   features: {
     title: 'And everything else.',

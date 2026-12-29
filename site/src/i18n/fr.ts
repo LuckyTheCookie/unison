@@ -17,7 +17,7 @@ export const fr = {
     langSwitch: 'EN',
   },
   hero: {
-    headline: ['Même musique.', 'Même seconde.'],
+    headline: ['Tu es en retard,', 'Unison jamais.'],
     lead: 'Unison est un lecteur de musique libre et gratuit, pour ton téléphone et ton ordinateur. Écoute seul, ou avec tes amis au même instant.',
     primary: 'Télécharger Unison',
     secondary: 'Voir le code',
@@ -46,13 +46,31 @@ export const fr = {
   lyrics: {
     song: 'Même seconde',
     title: 'Les paroles, mot par mot',
-    lines: ['On a mis la même chanson', 'sur trois téléphones,', 'et pour une fois', 'personne n’est en retard.', 'Même le voisin du dessus', 'connaît le refrain.'],
+    lines: ['Chaque mot s’allume quand tu l’entends.', 'Touche une ligne, la musique y va.', 'Et au blind test, trouve le mot qui manque.'],
   },
   desktop: {
     title: 'Sur ton ordinateur aussi.',
     lead: 'Une vraie appli pour Linux et Windows, avec les touches multimédia de ton clavier et ton titre en cours sur Discord.',
     cta: 'Choisir ma version',
     screen: 'L’appli Unison sur ordinateur',
+  },
+  material: {
+    title: 'Unison passe à Material.',
+    lead: 'La version 4 apporte un second style à l’appli Android, construit avec Material 3 Expressive. Chaque pochette la repeint : choisis-en une.',
+    choice: 'Le style Unison reste là : tu choisis celui que tu préfères, et tu changes quand tu veux.',
+    pick: 'Choisis une pochette',
+    screens: ['Le lecteur en orange, assorti à sa pochette', 'Le lecteur en rouge, assorti à sa pochette', 'Une question de blind test en violet'],
+  },
+  car: {
+    drive: 'Démarrer ou arrêter la route',
+    title: 'Et il monte en voiture.',
+    lead: 'La version 4 ajoute aussi un mode voiture sur Android : un écran noir qui reste allumé, la pochette, et des boutons impossibles à rater.',
+    points: [
+      { t: 'Demande à voix haute', d: 'Touche le micro et dis un titre, un artiste ou une playlist.' },
+      { t: 'Les passagers choisissent aussi', d: 'Ils scannent un QR code et ajoutent leurs titres depuis leur téléphone.' },
+      { t: 'Android Auto', d: 'Retrouve ta bibliothèque sur l’écran de ta voiture. Il y a un réglage à activer la première fois, et Unison te guide.' },
+    ],
+    screens: ['Le mode voiture, avec de grands boutons de lecture', 'Le téléphone d’un passager, avec la file de la voiture de Léa'],
   },
   features: {
     title: 'Et tout le reste.',

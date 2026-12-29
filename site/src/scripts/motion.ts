@@ -5,7 +5,7 @@ import Lenis from 'lenis';
 gsap.registerPlugin(ScrollTrigger);
 
 const EASE = 'expo.out';
-// Keep in step with the media queries in Stage.astro, Lyrics.astro and Desktop.astro.
+// Keep in step with the media queries in Stage, Lyrics, Desktop and Material.astro.
 const DESKTOP = '(min-width: 860px) and (min-height: 560px)';
 let lenis: Lenis | null = null;
 
@@ -14,7 +14,7 @@ export function initMotion() {
   initMenu();
   bindToTop();
   // .js-motion is only set when the visitor allows motion (see Base.astro).
-  if (!document.documentElement.classList.contains('js-motion')) return;
+  if (!document.documentElement.classList.contains('js-motion')) return initMaterial(false);
 
   // Smooth scroll driven by GSAP's ticker so ScrollTrigger reads the same frame.
   lenis = new Lenis({ lerp: 0.1, anchors: true, autoRaf: false });
@@ -27,6 +27,8 @@ export function initMotion() {
   initStage();
   initLyrics();
   initDesktop();
+  initMaterial(true);
+  initCar();
   initCards();
   initTogether();
   initFooter();
@@ -281,6 +283,150 @@ function initDesktop() {
   mm.add(`not all and ${DESKTOP}`, () => {
     gsap.fromTo('[data-window-player]', { yPercent: 102, y: 0 }, { yPercent: 0, ease: 'power1.inOut', scrollTrigger: scrub(stand, 'center 70%', 'center 38%') });
   });
+}
+
+/* Swaps a drawn shape for a bitmap of it. Firefox redraws an SVG on the processor each time its scale changes, which
+   drops frames on big shapes; a canvas is one texture that the GPU moves. Returns the element and a way to repaint it. */
+function toBitmap(svg: SVGElement, width = svg.clientWidth * Math.min(devicePixelRatio, 2)) {
+  const canvas = document.createElement('canvas');
+  const path = new Path2D(svg.querySelector('path')!.getAttribute('d')!);
+  canvas.width = canvas.height = Math.ceil(width);
+  canvas.className = svg.getAttribute('class') ?? '';
+  canvas.setAttribute('aria-hidden', 'true');
+  const paint = (color: string) => {
+    const c = canvas.getContext('2d')!;
+    c.setTransform(canvas.width / 720, 0, 0, canvas.width / 720, 0, 0);
+    c.clearRect(0, 0, 720, 720);
+    c.fillStyle = color;
+    c.fill(path);
+  };
+  paint(getComputedStyle(svg).color);
+  svg.replaceWith(canvas);
+  return { canvas, paint };
+}
+
+/* Picking a cover floods the section and the phones with its colour, with transforms only: anything else would repaint
+   most of the screen on every frame. Works without motion too, minus the flood. */
+function initMaterial(motion: boolean) {
+  const section = document.querySelector<HTMLElement>('[data-material]');
+  const hold = section?.querySelector<HTMLElement>('[data-material-hold]');
+  const floodShape = section?.querySelector<SVGElement>('[data-flood]');
+  const backdropShape = section?.querySelector<SVGElement>('[data-backdrop]');
+  if (!section || !hold || !floodShape || !backdropShape) return;
+  const { canvas: flood, paint: paintFlood } = toBitmap(floodShape, 1024);
+  const { canvas: backdrop, paint: paintBackdrop } = toBitmap(backdropShape);
+  const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-cover]')];
+  const layers = [...section.querySelectorAll<HTMLElement>('[data-layer]')];
+  let current = 0;
+  let wanted = 0;
+  let running = false;
+
+  // A cover asked for during a change waits for its end: cutting it short makes the colours jump on a fast scroll.
+  const show = (next: number) => {
+    wanted = next;
+    if (next === current || running) return;
+    const button = buttons[next];
+    const color = button.dataset.color!;
+    const incoming = layers.filter((l) => Number(l.dataset.layer) === next);
+    const settle = () => {
+      section.style.backgroundColor = color;
+      gsap.set(flood, { visibility: 'hidden' });
+      layers.forEach((l) => gsap.set(l, { visibility: incoming.includes(l) ? 'visible' : 'hidden', zIndex: 0 }));
+      gsap.set([...incoming, ...incoming.map((l) => l.firstElementChild)], { xPercent: 0 });
+    };
+    current = next;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === next)));
+    const tint = () => paintBackdrop(button.dataset.deep!);
+    if (!motion) {
+      tint();
+      return settle();
+    }
+
+    const box = hold.getBoundingClientRect();
+    const from = button.getBoundingClientRect();
+    const x = from.left - box.left + from.width / 2;
+    const y = from.top - box.top + from.height / 2;
+    // The notches of the shape reach 90% of its radius: they must clear the farthest corner.
+    const size = (2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))) / 0.86;
+    const drawn = flood.clientWidth;
+    gsap.set(flood, { x: x - drawn / 2, y: y - drawn / 2, visibility: 'visible' });
+    paintFlood(color);
+    gsap.set(incoming, { visibility: 'visible', zIndex: 1 });
+    running = true;
+    gsap
+      .timeline({
+        onComplete: () => {
+          settle();
+          running = false;
+          show(wanted);
+        },
+      })
+      .fromTo(flood, { scale: from.width / drawn, rotation: -80 }, { scale: size / drawn, rotation: 0, duration: 0.8, ease: 'power2.inOut' }, 0)
+      .call(tint, undefined, 0.38)
+      // A wipe made of two opposite moves: the layer uncovers while its phone stays still.
+      .fromTo(incoming, { xPercent: -100 }, { xPercent: 0, duration: 0.5, ease: 'power1.inOut', stagger: 0.06 }, 0.24)
+      .fromTo(incoming.map((l) => l.firstElementChild), { xPercent: 100 }, { xPercent: 0, duration: 0.5, ease: 'power1.inOut', stagger: 0.06 }, 0.24);
+  };
+
+  let pick = show;
+  buttons.forEach((b, i) => {
+    b.disabled = false;
+    b.addEventListener('click', () => pick(i));
+  });
+  if (!motion) return;
+
+  // Decoded ahead, so that no screen is decoded in the middle of its first wipe.
+  ScrollTrigger.create({
+    trigger: section,
+    start: 'top 200%',
+    once: true,
+    onEnter: () => section.querySelectorAll<HTMLImageElement>('[data-layer] img').forEach((img) => {
+      img.loading = 'eager';
+      img.decode().catch(() => {});
+    }),
+  });
+  gsap.fromTo(backdrop, { rotation: -50 }, { rotation: 130, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.matchMedia().add(DESKTOP, () => {
+    let jumping = false;
+    const st = ScrollTrigger.create({
+      trigger: section,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => void (jumping || show(Math.min(buttons.length - 1, Math.floor(self.progress * buttons.length)))),
+    });
+    // The scroll owns the cover here, so a click also moves the page to that cover's part.
+    pick = (i) => {
+      show(i);
+      jumping = true;
+      lenis?.scrollTo(st.start + ((st.end - st.start) * (i + 0.5)) / buttons.length, { duration: 0.8, lock: true, onComplete: () => void (jumping = false) });
+    };
+    return () => void (pick = show);
+  });
+}
+
+/* The drive: the road runs while the section is on screen, until the sun is pressed. */
+function initCar() {
+  const section = document.querySelector<HTMLElement>('[data-car]');
+  const sun = section?.querySelector<HTMLButtonElement>('[data-drive]');
+  if (!section || !sun) return;
+  let visible = false;
+  let driving = true;
+  const update = () => {
+    section.toggleAttribute('data-driving', visible && driving);
+    sun.setAttribute('aria-pressed', String(driving));
+  };
+  sun.disabled = false;
+  sun.addEventListener('click', () => {
+    driving = !driving;
+    update();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(section);
+  update();
+  gsap.fromTo(toBitmap(section.querySelector<SVGElement>('[data-sun]')!).canvas, { rotation: -120 }, { rotation: 60, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
+  gsap.fromTo(sun, { yPercent: 42 }, { yPercent: 0, ease: 'none', scrollTrigger: scrub(section, 'top 70%', 'top 5%') });
 }
 
 /* Each card plays its own small drawing. */

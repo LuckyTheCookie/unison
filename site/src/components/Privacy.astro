@@ -9,7 +9,7 @@ interface Props {
 }
 const { locale } = Astro.props;
 const d = privacy[locale];
-const other = locale === 'fr' ? { href: '/en/privacy/', label: 'Read in English', lang: 'en' } : { href: '/confidentialite/', label: 'Lire en français', lang: 'fr' };
+const other = locale === 'fr' ? { href: '/privacy/', label: 'Read in English', lang: 'en' } : { href: '/confidentialite/', label: 'Lire en français', lang: 'fr' };
 const date = new Date(updated).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 ---
 

@@ -1,0 +1,12 @@
+---
+import { shapes, type ShapeName } from '../data/shapes';
+
+// A Material 3 Expressive shape of the app. Purely decorative.
+interface Props {
+  name: ShapeName;
+  class?: string;
+}
+const { name, class: className, ...rest } = Astro.props;
+---
+
+<svg viewBox="0 0 720 720" fill="currentColor" class={className} aria-hidden="true" {...rest}><path d={shapes[name]}></path></svg>
