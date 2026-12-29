@@ -1,5 +1,9 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.layout.size
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -106,6 +110,7 @@ private fun Quiz(card: WrappedCard, onClose: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(WrappedPalette.Quiz)
+        if (expressive) WrappedShapes(stage.ordinal + index, WrappedPalette.Quiz)
         when (stage) {
             Stage.Intro -> Sparkles(Modifier.fillMaxSize(), seed = 11)
             Stage.Result -> if (score * 2 >= questions.size) Confetti()
@@ -202,7 +207,7 @@ private fun QuestionPage(
         q.options.forEachIndexed { i, option ->
             Reveal(150 + i * 90, rise = 22.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 QuizOption(
-                    option,
+                    option, 'A' + i,
                     when {
                         !answered -> OptionState.Idle
                         i == q.answer -> OptionState.Right
@@ -232,7 +237,7 @@ private enum class OptionState { Idle, Right, Wrong, Dim }
 
 /** Une réponse : elle verdit en rebondissant si c'est la bonne, rougit en tremblant si c'est une erreur. */
 @Composable
-private fun QuizOption(text: String, state: OptionState, onClick: () -> Unit) {
+private fun QuizOption(text: String, letter: Char, state: OptionState, onClick: () -> Unit) {
     val reduce = LocalReduceMotion.current
     val shake = remember { Animatable(0f) }
     val pop = remember { Animatable(1f) }
@@ -256,14 +261,20 @@ private fun QuizOption(text: String, state: OptionState, onClick: () -> Unit) {
         OptionState.Dim -> Color.White.copy(alpha = 0.06f)
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 58.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (expressive) 74.dp else 58.dp)
             .graphicsLayer { translationX = shake.value * density; scaleX = pop.value; scaleY = pop.value }
-            .clip(Radius.Item).background(fill)
+            .clip(if (expressive) Radius.Panel else Radius.Item).background(fill)
             .pressable(enabled = state == OptionState.Idle, scale = 0.98f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = Type.Row, color = if (state == OptionState.Dim) Color.White.copy(alpha = 0.5f) else Color.White, modifier = Modifier.weight(1f))
+        if (expressive) {
+            Box(Modifier.size(44.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(Color.White.copy(alpha = if (state == OptionState.Dim) 0.4f else 1f)), contentAlignment = Alignment.Center) {
+                Text("$letter", style = Type.Heading, color = Color(0xFF1A1A6B))
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        Text(text, style = if (expressive) Type.Title else Type.Row, color = if (state == OptionState.Dim) Color.White.copy(alpha = 0.5f) else Color.White, modifier = Modifier.weight(1f))
         when (state) {
             OptionState.Right -> Glyph(R.drawable.ic_check_line, tint = Color.White, size = 22.dp)
             OptionState.Wrong -> Glyph(R.drawable.ic_close_line, tint = Color.White, size = 22.dp)
@@ -278,7 +289,7 @@ private fun ResultPage(card: WrappedCard, score: Int, total: Int, onReplay: () -
         Reveal(0) { Text(stringResource(R.string.your_score), style = WrappedType.Lead, color = WrappedSoft) }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            CountUp(score.toLong(), WrappedType.Display.copy(fontSize = 96.sp), delayMs = 300, durationMs = 900)
+            CountUp(score.toLong(), WrappedType.Display.copy(fontSize = if (expressive) 160.sp else 96.sp, lineHeight = if (expressive) 164.sp else 68.sp), delayMs = 300, durationMs = 900)
             Spacer(Modifier.width(6.dp))
             Reveal(500) { Text("/ $total", style = WrappedType.Big, color = WrappedSoft, modifier = Modifier.padding(bottom = 12.dp)) }
         }

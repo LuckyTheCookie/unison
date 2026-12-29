@@ -1,5 +1,14 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import fr.lulu.unison.ui.components.shapeFor
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.rememberSpin
+import fr.lulu.unison.ui.components.MorphingShape
+import fr.lulu.unison.ui.theme.expressive
 import fr.lulu.unison.ui.components.Page
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
@@ -155,13 +164,16 @@ fun WrappedListScreen(vm: AppViewModel) {
 private fun WrappedCardRow(e: WrappedEntry, onClick: () -> Unit) {
     val colors = gradientFor(e.period)
     Box(
-        Modifier.fillMaxWidth().height(if (e.period.isYear) 112.dp else 84.dp).clip(Radius.Panel)
+        Modifier.fillMaxWidth().height(if (e.period.isYear) (if (expressive) 148.dp else 112.dp) else if (expressive) 104.dp else 84.dp).clip(Radius.Panel)
             .background(Brush.linearGradient(if (e.ready) colors else colors.map { it.copy(alpha = 0.45f) }))
             .pressable(scale = 0.98f, onClick = onClick),
     ) {
+        if (expressive) Box(Modifier.align(Alignment.CenterEnd).size(0.dp)) {
+            Box(Modifier.offset(x = (-60).dp).requiredSize(190.dp).clip(shapeFor(e.period.key).toShape()).background(Color.White.copy(alpha = 0.18f)))
+        }
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title(e.period), style = if (e.period.isYear) Type.Section else Type.Title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title(e.period), style = if (e.period.isYear) (if (expressive) Type.Hero else Type.Section) else if (expressive) Type.Section else Type.Title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
                         !e.ready && e.period.isYear -> stringResource(R.string.preview_the_full_wrapped_arrives_on)
@@ -270,6 +282,7 @@ private fun Story(w: Wrapped, vm: AppViewModel) {
         },
     ) {
         AuroraBackground(palette(slide))
+        if (expressive) WrappedShapes(index, palette(slide))
         AnimatedContent(
             targetState = index,
             modifier = Modifier.fillMaxSize(),
@@ -355,7 +368,7 @@ private fun IntroSlide(w: Wrapped) {
 private fun MinutesSlide(w: Wrapped) {
     Kicker(stringResource(R.string.in_you_listened_to, w.period.short))
     Spacer(Modifier.height(10.dp))
-    CountUp(w.minutes, WrappedType.Display.copy(fontSize = 72.sp))
+    CountUp(w.minutes, if (expressive) WrappedType.Display.copy(fontSize = 104.sp, lineHeight = 108.sp) else WrappedType.Display.copy(fontSize = 72.sp))
     Reveal(700) { Text(stringResource(R.string.minutes_of_music), style = WrappedType.Mid, color = Color.White, textAlign = Centered) }
     Spacer(Modifier.height(22.dp))
     Reveal(2_100) { Text(WrappedStats.funFact(w.minutes), style = WrappedType.Lead, color = WrappedSoft, textAlign = Centered) }
@@ -375,8 +388,14 @@ private fun TopArtistSlide(w: Wrapped) {
     Spacer(Modifier.height(22.dp))
     Reveal(300) {
         Box(contentAlignment = Alignment.Center) {
-            SpinningRing(236.dp, listOf(Color(0xFFFF9F43), Color(0xFFFF4FA3), Color(0xFFFFD93D)))
-            Cover(a.cover, 200.dp, shape = CircleShape)
+            if (expressive) {
+                val spin = rememberSpin(true, periodMs = 20_000)
+                MorphingShape(MaterialShapes.VerySunny, { Color(0xFFFF9F43) }, Modifier.size(300.dp)) { spin.value }
+                Cover(a.cover, 224.dp, shape = imageShape(a.name))
+            } else {
+                SpinningRing(236.dp, listOf(Color(0xFFFF9F43), Color(0xFFFF4FA3), Color(0xFFFFD93D)))
+                Cover(a.cover, 200.dp, shape = CircleShape)
+            }
         }
     }
     Spacer(Modifier.height(24.dp))
@@ -393,7 +412,7 @@ private fun ArtistsSlide(w: Wrapped) {
         Reveal(250 + i * 220, rise = 36.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", style = WrappedType.Big, color = if (i == 0) Color.White else WrappedSoft, modifier = Modifier.width(44.dp))
-                Cover(a.cover, 56.dp, shape = CircleShape)
+                Cover(a.cover, if (expressive) 68.dp else 56.dp, shape = if (expressive) imageShape(a.name) else CircleShape)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = Type.Title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -409,7 +428,7 @@ private fun TopTrackSlide(w: Wrapped) {
     val t = w.topTracks.first()
     Kicker(stringResource(R.string.the_track_you_couldnt_let_go_of))
     Spacer(Modifier.height(22.dp))
-    Reveal(300) { Cover(t.track.cover, 230.dp, shape = RoundedCornerShape(20.dp)) }
+    Reveal(300) { Cover(t.track.cover, if (expressive) 280.dp else 230.dp, shape = if (expressive) MaterialShapes.Cookie7Sided.toShape() else RoundedCornerShape(20.dp)) }
     Spacer(Modifier.height(22.dp))
     Reveal(800) { Text(t.track.title, style = WrappedType.Mid, color = Color.White, textAlign = Centered, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     Reveal(1_000) { Text(t.track.artist, style = WrappedType.Lead, color = WrappedSoft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -430,7 +449,7 @@ private fun TracksSlide(w: Wrapped) {
         Reveal(250 + i * 220, rise = 36.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", style = WrappedType.Big, color = if (i == 0) Color.White else WrappedSoft, modifier = Modifier.width(44.dp))
-                Cover(t.track.cover, 56.dp, shape = RoundedCornerShape(10.dp))
+                Cover(t.track.cover, if (expressive) 68.dp else 56.dp, shape = if (expressive) imageShape(t.track.id) else RoundedCornerShape(10.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t.track.title, style = Type.Title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -481,7 +500,7 @@ private fun DaysSlide(w: Wrapped) {
 private fun DiscoverSlide(w: Wrapped) {
     Kicker(stringResource(R.string.your_curiosity_led_you_to))
     Spacer(Modifier.height(10.dp))
-    CountUp(w.newArtists.toLong(), WrappedType.Display.copy(fontSize = 84.sp))
+    CountUp(w.newArtists.toLong(), if (expressive) WrappedType.Display.copy(fontSize = 148.sp, lineHeight = 150.sp) else WrappedType.Display.copy(fontSize = 84.sp))
     Reveal(700) { Text(trn(R.plurals.n_new_artists, w.newArtists), style = WrappedType.Mid, color = Color.White) }
     Spacer(Modifier.height(18.dp))
     Reveal(1_900) { Text(trn(R.plurals.n_out_of_artists_you_listened_to, w.distinctArtists, w.period.during), style = WrappedType.Lead, color = WrappedSoft, textAlign = Centered) }
@@ -525,7 +544,7 @@ private fun FinalSlide(w: Wrapped, onQuiz: () -> Unit, onShare: () -> Unit, onCl
             Text(stringResource(R.string.my_wrapped_of_period, w.period.label), style = Type.Label, color = WrappedSoft)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Cover(a.cover, 64.dp, shape = CircleShape)
+                Cover(a.cover, if (expressive) 80.dp else 64.dp, shape = if (expressive) imageShape(a.name) else CircleShape)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = Type.Title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
