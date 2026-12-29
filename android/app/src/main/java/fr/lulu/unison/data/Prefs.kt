@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
+import fr.lulu.unison.session.JoinRequests
+import fr.lulu.unison.session.TrustedGuests
 import fr.lulu.unison.youtube.Quality
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -66,7 +68,7 @@ object RecentSearches {
 }
 
 /** Profil (nom et couleur vus par les autres) et réglages de l'app. */
-class Prefs(private val context: Context) {
+class Prefs(private val context: Context) : TrustedGuests {
     /** Ancien emplacement de l'identifiant : effacé à la première occasion (il partait avec les sauvegardes). */
     private val kId = stringPreferencesKey("device_id")
 
@@ -79,6 +81,21 @@ class Prefs(private val context: Context) {
         runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
             ?: UUID.randomUUID().toString().take(12).also { id -> runCatching { file.writeText(id) } }
     }
+
+    /** Propre à ce téléphone et jamais montré : il en tire une clé par hôte (voir [JoinRequests.keyFor]). */
+    val guestSecret: String by lazy {
+        val file = File(context.noBackupFilesDir, "guest_secret")
+        runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: (UUID.randomUUID().toString() + UUID.randomUUID()).also { s -> runCatching { file.writeText(s) } }
+    }
+
+    private val kTrusted = stringSetPreferencesKey("trusted_guests")
+    override suspend fun knows(print: String) = print in context.store.data.first()[kTrusted].orEmpty()
+    override suspend fun trust(print: String) { context.store.edit { it[kTrusted] = it[kTrusted].orEmpty() + print } }
+    /** Nombre de téléphones qui entrent sans demander. */
+    val trustedGuests: Flow<Int> = context.store.data.map { it[kTrusted].orEmpty().size }.distinctUntilChanged()
+    suspend fun forgetTrustedGuests() { context.store.edit { it.remove(kTrusted) } }
+
     private val kName = stringPreferencesKey("name")
     private val kColor = intPreferencesKey("color")
     private val kQuality = stringPreferencesKey("quality")

@@ -160,7 +160,9 @@ import fr.lulu.unison.ui.screens.SmartPlaylistScreen
 import fr.lulu.unison.ui.screens.SettingsPage
 import fr.lulu.unison.ui.screens.SettingsPageScreen
 import fr.lulu.unison.ui.screens.BlindTestScreen
+import fr.lulu.unison.ui.screens.JoinRequestDialog
 import fr.lulu.unison.ui.screens.TogetherScreen
+import fr.lulu.unison.ui.screens.nearbyPermissions
 import fr.lulu.unison.ui.screens.TrackMenu
 import fr.lulu.unison.ui.screens.UpdateCard
 import fr.lulu.unison.ui.screens.WrappedListScreen
@@ -241,13 +243,6 @@ class MainActivity : ComponentActivity() {
 
 private const val SPLASH_MAX_MS = 2_000L
 
-private val nearbyPermissions = arrayOf(
-    Manifest.permission.BLUETOOTH_SCAN,
-    Manifest.permission.BLUETOOTH_ADVERTISE,
-    Manifest.permission.BLUETOOTH_CONNECT,
-    Manifest.permission.NEARBY_WIFI_DEVICES,
-)
-
 private enum class Tab(val route: String, @param:StringRes val label: Int, val line: Int, val fill: Int) {
     Home("home", R.string.tab_home, R.drawable.ic_home_line, R.drawable.ic_home_fill),
     Search("search", R.string.tab_search, R.drawable.ic_search_line, R.drawable.ic_search_fill),
@@ -277,6 +272,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     val current by vm.currentItem.collectAsStateWithLifecycle()
     val blind by vm.blind.collectAsStateWithLifecycle()
     val inCar by vm.inCar.collectAsStateWithLifecycle()
+    val joinRequests by vm.joinRequests.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val update by vm.updateState.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -511,6 +507,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                     }
                 }
             }
+            joinRequests.firstOrNull()?.let { r -> JoinRequestDialog(r, inCar) { accept, always -> vm.answerRequest(r.id, accept, always) } }
             // Une partie de blind test prend tout l'écran, pour tout le monde dans la session.
             // En voiture, on quitte seulement son écran : la partie des autres continue.
             if (!inCar) blind?.let { BlindTestScreen(it, vm) }

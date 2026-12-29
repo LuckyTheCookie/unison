@@ -79,10 +79,16 @@ sealed interface Cmd {
 @Serializable
 sealed interface Msg {
     @Serializable @SerialName("hello")
-    data class Hello(val deviceId: String, val name: String, val color: Int, val secret: String, val v: Int = 1) : Msg
+    data class Hello(val deviceId: String, val name: String, val color: Int, val secret: String, val v: Int = 1,
+        /** Demande à entrer sans le secret du QR code (à proximité) : l'hôte doit accepter. */
+        val ask: Boolean = false,
+        /** Fait reconnaître ce téléphone par un hôte qui l'a déjà accepté (voir [JoinRequests]). */
+        val key: String = "") : Msg
 
     @Serializable @SerialName("welcome")
-    data class Welcome(val memberId: String, val snapshot: SessionSnapshot) : Msg
+    data class Welcome(val memberId: String, val snapshot: SessionSnapshot,
+        /** Donné à qui est entré sur demande, pour revenir tout seul après une coupure. */
+        val secret: String = "") : Msg
 
     @Serializable @SerialName("rejected")
     data class Rejected(val reason: String) : Msg

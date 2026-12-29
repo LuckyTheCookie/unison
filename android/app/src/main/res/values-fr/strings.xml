@@ -1329,4 +1329,38 @@
     <string name="car_nothing_yet">Rien à lire pour l’instant. Ajoute quelques favoris.</string>
     <string name="car_nothing_downloaded">Pas de réseau, et rien n’est téléchargé.</string>
     <string name="car_cant_play">Impossible de lire ça pour l’instant.</string>
+
+    <!-- Personnes à proximité -->
+    <string name="wire_declined">Demande refusée</string>
+    <string name="see_whos_nearby">Voir qui est à côté</string>
+    <string name="see_whos_nearby_detail">Unison cherche les personnes qui ont ouvert leur file, seulement quand cette page est affichée.</string>
+    <string name="nobody_yet">Personne pour l’instant</string>
+    <string name="nobody_yet_detail">L’autre personne doit ouvrir « Écouter ensemble » dans Unison, puis inviter « Sans Wi-Fi ».</string>
+    <string name="nearby_search_failed">Impossible de chercher autour de toi</string>
+    <string name="tap_someone_to_join">Touche une personne pour lui demander de rejoindre.</string>
+    <string name="nearby_you">Toi</string>
+    <string name="nearby_in_car">En voiture</string>
+    <string name="nearby_open_queue">File ouverte</string>
+    <string name="waiting_for_person">En attente de %1$s</string>
+    <string name="waiting_for_person_detail">Une demande s’affiche sur son téléphone.</string>
+    <string name="scan_the_cars_qr">Scanner le QR de la voiture</string>
+    <string name="wants_to_get_in">%1$s veut monter</string>
+    <string name="wants_to_listen_with_you">%1$s veut écouter avec toi</string>
+    <string name="join_request_car_detail">Ajouter des titres et passer au suivant</string>
+    <string name="join_request_detail">La même musique, la même file</string>
+    <string name="let_in_directly_next_time">Laisser %1$s entrer directement la prochaine fois</string>
+    <string name="accept">Accepter</string>
+    <string name="decline">Refuser</string>
+    <string name="phones_let_in_detail">Ils entrent sans demander quand tu invites sans Wi-Fi.</string>
+    <string name="forget">Oublier</string>
+    <string name="join_requests">Demandes pour rejoindre</string>
+    <string name="open_unison_to_answer">Ouvre Unison pour répondre</string>
+    <plurals name="n_people_nearby">
+        <item quantity="one">%1$s personne à proximité</item>
+        <item quantity="other">%1$s personnes à proximité</item>
+    </plurals>
+    <plurals name="n_phones_let_in">
+        <item quantity="one">%1$s téléphone entre directement</item>
+        <item quantity="other">%1$s téléphones entrent directement</item>
+    </plurals>
 </resources>

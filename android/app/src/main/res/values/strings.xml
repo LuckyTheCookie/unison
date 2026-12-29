@@ -1330,4 +1330,38 @@
     <string name="car_nothing_yet">Nothing to play yet. Add a few favorites.</string>
     <string name="car_nothing_downloaded">No network, and nothing is downloaded.</string>
     <string name="car_cant_play">This can’t play right now.</string>
+
+    <!-- Personnes à proximité -->
+    <string name="wire_declined">Request declined</string>
+    <string name="see_whos_nearby">See who’s nearby</string>
+    <string name="see_whos_nearby_detail">Unison looks for people who opened their queue, only while this page is showing.</string>
+    <string name="nobody_yet">Nobody yet</string>
+    <string name="nobody_yet_detail">Ask them to open Unison, then “Listen together”, and invite “Without Wi-Fi”.</string>
+    <string name="nearby_search_failed">Couldn’t look around</string>
+    <string name="tap_someone_to_join">Tap someone to ask to join.</string>
+    <string name="nearby_you">You</string>
+    <string name="nearby_in_car">In the car</string>
+    <string name="nearby_open_queue">Open queue</string>
+    <string name="waiting_for_person">Waiting for %1$s</string>
+    <string name="waiting_for_person_detail">A request shows up on their phone.</string>
+    <string name="scan_the_cars_qr">Scan the car’s QR code</string>
+    <string name="wants_to_get_in">%1$s wants to get in</string>
+    <string name="wants_to_listen_with_you">%1$s wants to listen with you</string>
+    <string name="join_request_car_detail">Add tracks and skip to the next one</string>
+    <string name="join_request_detail">Same music, same queue</string>
+    <string name="let_in_directly_next_time">Let %1$s in directly next time</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+    <string name="phones_let_in_detail">They join without asking when you invite without Wi-Fi.</string>
+    <string name="forget">Forget</string>
+    <string name="join_requests">Join requests</string>
+    <string name="open_unison_to_answer">Open Unison to answer</string>
+    <plurals name="n_people_nearby">
+        <item quantity="one">%1$s person nearby</item>
+        <item quantity="other">%1$s people nearby</item>
+    </plurals>
+    <plurals name="n_phones_let_in">
+        <item quantity="one">%1$s phone comes in directly</item>
+        <item quantity="other">%1$s phones come in directly</item>
+    </plurals>
 </resources>

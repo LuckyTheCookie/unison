@@ -342,7 +342,7 @@ class AppGraph(private val app: Application) {
         autoQueue.start()
         widgets.start()
         car.start()
-        scope.launch { car.active.collect { sessions.local.setInCar(it) } }
+        scope.launch { car.active.collect { sessions.setInCar(it) } }
         // Compte : les autres appareils voient ce qui joue ici et peuvent le piloter. À plusieurs ou en blind test, le
         // téléphone ne se montre pas : la musique n'est pas seulement la sienne.
         // Le canal n'est ouvert que si l'app est à l'écran ou joue : en arrière-plan sans musique, rien ne tourne.

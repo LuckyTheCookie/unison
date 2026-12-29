@@ -282,6 +282,19 @@ private fun ProfilePage(vm: AppViewModel) {
             }
         }
     }
+    val trusted by vm.trustedGuests.collectAsStateWithLifecycle()
+    if (trusted > 0) {
+        Label(stringResource(R.string.listen_together))
+        GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(trn(R.plurals.n_phones_let_in, trusted), style = Type.Row, color = Ink.Primary)
+                    Text(stringResource(R.string.phones_let_in_detail), style = Type.Caption, color = Ink.Tertiary)
+                }
+                GlassButton(stringResource(R.string.forget), { vm.forgetTrustedGuests() })
+            }
+        }
+    }
     if (renaming) TextPrompt(stringResource(R.string.your_name), stringResource(R.string.display_name), initial = p?.name.orEmpty(), confirm = stringResource(R.string.save), onDismiss = { renaming = false }) { name ->
         renaming = false
         vm.saveProfile(name.take(24), p?.color ?: AvatarColors[5])

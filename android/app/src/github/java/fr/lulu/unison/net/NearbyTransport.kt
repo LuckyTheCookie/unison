@@ -1,6 +1,7 @@
 package fr.lulu.unison.net
 
 import android.content.Context
+import android.util.Log
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -22,6 +23,9 @@ import fr.lulu.unison.session.decodeMsg
 import fr.lulu.unison.session.encode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
@@ -70,7 +74,8 @@ private class Router : PayloadCallback() {
 }
 
 /** Hôte sans Wi-Fi : Bluetooth + Wi-Fi Direct via Nearby Connections. */
-class NearbyHost(context: Context, private val endpointName: String) : HostTransport {
+class NearbyHost(context: Context, private val hostName: String, private val sessionId: String, @Volatile private var inCar: Boolean) : HostTransport {
+    @Volatile private var running = false
     private val client = Nearby.getConnectionsClient(context)
     private val router = Router()
     override val connections = Channel<Connection>(Channel.UNLIMITED)
@@ -95,17 +100,30 @@ class NearbyHost(context: Context, private val endpointName: String) : HostTrans
 
     override suspend fun start(): Pair<String?, Int?> {
         try {
-            client.startAdvertising(
-                endpointName, SERVICE_ID, lifecycle,
-                AdvertisingOptions.Builder().setStrategy(STRATEGY).build(),
-            ).await()
+            advertise().await()
+            running = true
         } catch (t: Throwable) {
             throw TransportException(tr(R.string.couldnt_start_no_wi_fi_mode_is), t)
         }
         return null to null
     }
 
+    private fun advertise() = client.startAdvertising(
+        NearbyName.of(hostName, sessionId, inCar), SERVICE_ID, lifecycle,
+        AdvertisingOptions.Builder().setStrategy(STRATEGY).build(),
+    )
+
+    /** Le nom annoncé ne se change pas en route : on annonce de nouveau. Les passagers déjà là restent connectés. */
+    override fun announceCar(inCar: Boolean) {
+        if (inCar == this.inCar) return
+        this.inCar = inCar
+        if (!running) return
+        client.stopAdvertising()
+        advertise().addOnFailureListener { Log.w("UnisonNearby", "annonce", it) }
+    }
+
     override suspend fun stop() {
+        running = false
         client.stopAdvertising()
         client.stopAllEndpoints()
         router.links.values.forEach { it.incoming.close() }
@@ -167,9 +185,30 @@ class NearbyClient(context: Context) : ClientTransport {
     }
 }
 
-/** Nom annoncé par l'hôte : « Prénom|sessionId ». */
-fun nearbyEndpointName(hostName: String, sessionId: String) = "${hostName.take(20)}|$sessionId"
-
-fun nearbyHost(context: Context, hostName: String, sessionId: String): HostTransport = NearbyHost(context, nearbyEndpointName(hostName, sessionId))
+fun nearbyHost(context: Context, hostName: String, sessionId: String, inCar: Boolean): HostTransport = NearbyHost(context, hostName, sessionId, inCar)
 
 fun nearbyClient(context: Context): ClientTransport = NearbyClient(context)
+
+/**
+ * Les personnes à proximité qui ont ouvert leur file, tant que quelqu'un regarde. À arrêter avant de rejoindre : Nearby
+ * n'accepte qu'une recherche à la fois.
+ */
+fun nearbyPeople(context: Context): Flow<List<NearbyPerson>> = callbackFlow {
+    val client = Nearby.getConnectionsClient(context)
+    val found = LinkedHashMap<String, NearbyPerson>()
+    fun publish() { trySend(found.values.distinctBy { it.sessionId }) }
+    val callback = object : EndpointDiscoveryCallback() {
+        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
+            found[endpointId] = NearbyName.parse(info.endpointName) ?: return
+            publish()
+        }
+
+        override fun onEndpointLost(endpointId: String) {
+            if (found.remove(endpointId) != null) publish()
+        }
+    }
+    publish()
+    client.startDiscovery(SERVICE_ID, callback, DiscoveryOptions.Builder().setStrategy(STRATEGY).build())
+        .addOnFailureListener { close(TransportException(tr(R.string.couldnt_start_no_wi_fi_mode_is), it)) }
+    awaitClose { client.stopDiscovery() }
+}
