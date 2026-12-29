@@ -1,5 +1,10 @@
 package fr.lulu.unison
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import fr.lulu.unison.ui.theme.Look
+import fr.lulu.unison.widget.WidgetColors
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.model.PlayAnchor
 import fr.lulu.unison.model.QueueItem
@@ -40,6 +45,16 @@ class WidgetTest {
         assertTrue(mixed.map(WidgetArt::luma).average() <= WidgetArt.MEAN_LUMA + 0.02)
         val black = IntArray(4) { 0xFF000000.toInt() }.also(WidgetArt::darken)
         assertTrue(black.all { it == 0xFF000000.toInt() })
+    }
+
+    /** Material 3 : du texte lisible quelle que soit la pochette ; rien de tout ça dans l'habillage d'Unison. */
+    @Test fun materialColorsStayReadable() {
+        assertNull(WidgetColors.of(Look(material3 = false), 0))
+        fun contrast(a: Int, b: Int) = (Color(a).luminance() to Color(b).luminance()).let { (x, y) -> (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f) }
+        for (hue in 0 until 360 step 15) {
+            val c = WidgetColors.of(Look(material3 = true), Color.hsv(hue.toFloat(), 0.8f, 0.8f).toArgb())!!
+            for ((fill, on) in c.tiles + (c.background to c.text) + (c.decor to c.text) + (c.panel to c.onPanel)) assertTrue("teinte $hue : ${contrast(fill, on)}", contrast(fill, on) >= 4.5f)
+        }
     }
 
     @Test fun blurKeepsAFlatColor() {

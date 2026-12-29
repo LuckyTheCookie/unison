@@ -44,18 +44,19 @@ internal object ListsWidgetViews {
     private const val TILE_WIDTH = 120f
     private const val TILE_HEIGHT = 56f
 
-    fun build(context: Context, tiles: List<ListTile>): RemoteViews {
-        if (tiles.isEmpty()) return grid(context, emptyList(), 1)
+    fun build(context: Context, tiles: List<ListTile>, colors: WidgetColors? = null): RemoteViews {
+        if (tiles.isEmpty()) return grid(context, emptyList(), 1, colors)
         val sizes = LinkedHashMap<SizeF, RemoteViews>()
         for (columns in 1..3) for (rows in 1..4) {
             // Pas de grille plus grande que le nombre de tuiles : elle ne montrerait rien de plus.
             if (columns > tiles.size || (rows - 1) * columns >= tiles.size) continue
-            sizes[SizeF(columns * TILE_WIDTH - 10, rows * TILE_HEIGHT - 6)] = grid(context, tiles.take(columns * rows), columns)
+            sizes[SizeF(columns * TILE_WIDTH - 10, rows * TILE_HEIGHT - 6)] = grid(context, tiles.take(columns * rows), columns, colors)
         }
         return RemoteViews(sizes)
     }
 
-    private fun grid(context: Context, tiles: List<ListTile>, columns: Int) = RemoteViews(context.packageName, R.layout.widget_lists).apply {
+    internal fun grid(context: Context, tiles: List<ListTile>, columns: Int, colors: WidgetColors?) = RemoteViews(context.packageName, if (colors != null) R.layout.widget_m3_lists else R.layout.widget_lists).apply {
+        if (colors != null) { tintBackground(android.R.id.background, colors.panel); setTextColor(R.id.widget_empty, colors.onPanel) }
         setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context))
         setTextViewText(R.id.widget_empty, tr(R.string.widget_lists_empty))
         setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
@@ -63,9 +64,22 @@ internal object ListsWidgetViews {
         for (line in tiles.chunked(columns)) {
             val row = RemoteViews(context.packageName, R.layout.widget_lists_row)
             row.removeAllViews(R.id.widget_tiles)
-            for (tile in line) row.addView(R.id.widget_tiles, view(context, tile))
+            for (tile in line) row.addView(R.id.widget_tiles, if (colors != null) view(context, tile, colors, tiles.indexOf(tile)) else view(context, tile))
             addView(R.id.widget_rows, row)
         }
+    }
+
+    private fun view(context: Context, tile: ListTile, colors: WidgetColors, index: Int) = RemoteViews(context.packageName, R.layout.widget_m3_tile).apply {
+        val (fill, on) = colors.tiles[index % colors.tiles.size]
+        tintBackground(R.id.widget_tile, fill)
+        setImageViewResource(R.id.widget_tile_icon, colors.icon(tile.icon))
+        tintBackground(R.id.widget_tile_icon, on)
+        tintIcon(R.id.widget_tile_icon, fill)
+        setImageViewResource(R.id.widget_tile_ghost, colors.icon(tile.icon))
+        tintIcon(R.id.widget_tile_ghost, on)
+        setTextViewText(R.id.widget_tile_title, tr(tile.title))
+        setTextColor(R.id.widget_tile_title, on)
+        setOnClickPendingIntent(R.id.widget_tile, WidgetActions.intent(context, WidgetActions.PLAY_LIST, tile.key))
     }
 
     private fun view(context: Context, tile: ListTile) = RemoteViews(context.packageName, R.layout.widget_lists_tile).apply {
