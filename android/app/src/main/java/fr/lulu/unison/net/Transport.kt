@@ -8,6 +8,8 @@ import kotlinx.coroutines.channels.ReceiveChannel
 interface Connection {
     val id: String
     val incoming: ReceiveChannel<Msg>
+    /** Propre à ce lien et identique des deux côtés : un intermédiaire en aurait un différent de chaque côté. */
+    val channel: String get() = ""
     suspend fun send(msg: Msg)
     suspend fun close()
 }

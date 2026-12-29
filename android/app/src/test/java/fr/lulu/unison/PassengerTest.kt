@@ -12,6 +12,7 @@ import fr.lulu.unison.session.ClientSession
 import fr.lulu.unison.session.Cmd
 import fr.lulu.unison.session.HostSession
 import fr.lulu.unison.session.LinkStatus
+import fr.lulu.unison.session.Msg
 import fr.lulu.unison.session.PassengerSound
 import fr.lulu.unison.session.ProtocolJson
 import fr.lulu.unison.session.SessionLogic
@@ -124,6 +125,10 @@ class PassengerTest {
         host.remove("sam")
         assertEquals(LinkStatus.Lost("You’re no longer in this session"), withTimeout(5_000) { guest.status.first { it is LinkStatus.Lost } })
         withTimeout(5_000) { host.snapshot.first { !it.shared } }
+        // Une ancienne app PC revient toute seule avec le même code : pas ici.
+        val pc = air.connect(info, "Sam")
+        pc.send(Msg.Hello("sam", "Sam", 2, info.secret, JoinInfo.PROTOCOL))
+        assertTrue(withTimeout(5_000) { pc.incoming.receive() } is Msg.Rejected)
         // Le QR code rouvre la porte.
         withTimeout(5_000) { ClientSession.join(air, info, sam) }
         host.close()

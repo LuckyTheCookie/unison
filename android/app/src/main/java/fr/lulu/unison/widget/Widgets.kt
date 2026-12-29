@@ -1,5 +1,6 @@
 package fr.lulu.unison.widget
 
+import fr.lulu.unison.ui.theme.UNISON_SEED
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
 import fr.lulu.unison.ui.theme.CoverSeed
@@ -40,7 +41,7 @@ class Widgets(
     private val library: Library,
     private val smart: SmartPlaylistStore,
     private val scope: CoroutineScope,
-    look: Flow<Look>,
+    private val look: Flow<Look>,
 ) {
     /** Null dans l'habillage d'Unison. La pochette d'un blind test donnerait la réponse : ses couleurs aussi. */
     private val colors: Flow<WidgetColors?> = combine(
@@ -86,8 +87,11 @@ class Widgets(
     private fun count(widget: Class<*>) = runCatching { manager?.getAppWidgetIds(ComponentName(context, widget))?.size }.getOrNull() ?: 0
 
     /** Android demande un dessin : widget qu'on vient de poser, téléphone redémarré, app mise à jour. */
-    suspend fun drawPlayer() { checkPlaced(); showPlayer(player.first(), colors.first()) }
-    suspend fun drawLists() { checkPlaced(); showLists(tiles.first(), colors.first()) }
+    suspend fun drawPlayer() { checkPlaced(); showPlayer(player.first(), quickColors()) }
+    suspend fun drawLists() { checkPlaced(); showLists(tiles.first(), quickColors()) }
+
+    /** Android attend un dessin : sans réseau, la couleur d'Unison sert le temps que celle de la pochette arrive. */
+    private suspend fun quickColors(): WidgetColors? = withTimeoutOrNull(QUICK_MS) { colors.first() } ?: WidgetColors.of(look.first(), UNISON_SEED)
 
     private fun push(widget: Class<*>, views: RemoteViews) {
         // Le dernier widget a pu être retiré entre-temps.

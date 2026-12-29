@@ -26,8 +26,8 @@ interface TrustedGuests {
 
 /**
  * La porte d'une session ouverte aux personnes à proximité : sans le secret du QR code, il faut l'accord de l'hôte.
- * L'identifiant d'un téléphone est connu de toute la session : seule sa clé, qu'il ne montre qu'à l'hôte, le fait
- * reconnaître la fois d'après.
+ * L'identifiant d'un téléphone est connu de toute la session : seule sa clé le fait reconnaître la fois d'après, une fois
+ * qu'il a prouvé qu'elle est à lui (voir [GuestKey]).
  */
 class JoinRequests(private val trusted: TrustedGuests, private val now: () -> Long = System::currentTimeMillis) {
     private class Waiting(val request: JoinRequest, val answer: CompletableDeferred<Answer>)
@@ -40,10 +40,15 @@ class JoinRequests(private val trusted: TrustedGuests, private val now: () -> Lo
 
     private val refusedAt = HashMap<String, Long>()
 
-    /** Vrai si la personne peut entrer ; attend la réponse de l'hôte s'il le faut. */
-    suspend fun admit(request: JoinRequest, key: String): Boolean {
-        val print = key.takeIf { it.length >= MIN_KEY }?.let(::fingerprint)
-        if (print != null && trusted.knows(print)) return true
+    private fun print(key: String) = key.takeIf { it.length >= MIN_KEY }?.let(::fingerprint)
+
+    /** L'hôte laisse déjà entrer le téléphone à qui appartient cette clé publique. */
+    suspend fun trusts(key: String): Boolean = print(key)?.let { trusted.knows(it) } ?: false
+
+    /** Vrai si la personne peut entrer ; attend la réponse de l'hôte, sauf si elle a [proven] être de confiance. */
+    suspend fun admit(request: JoinRequest, key: String, proven: Boolean = false): Boolean {
+        if (proven) return true
+        val print = print(key)
         val refused = synchronized(refusedAt) { refusedAt[request.id] }
         if (refused != null && now() - refused < QUIET_MS) return false
         val mine = Waiting(request, CompletableDeferred())
@@ -81,8 +86,5 @@ class JoinRequests(private val trusted: TrustedGuests, private val now: () -> Lo
 
         fun fingerprint(text: String): String =
             MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-
-        /** Clé montrée à l'hôte [hostName] : une autre pour chacun, elle ne sert à rien chez quelqu'un d'autre. */
-        fun keyFor(secret: String, hostName: String) = fingerprint("$secret|$hostName")
     }
 }

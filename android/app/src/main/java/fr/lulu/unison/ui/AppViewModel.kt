@@ -1180,6 +1180,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_busy.value is Busy.Opening) return
         _busy.value = Busy.Opening
         viewModelScope.launch {
+            asking?.cancelAndJoin()
             _busy.value = runCatching { sessions.share(kind) }
                 .fold({ Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_open_the_session)) })
         }
@@ -1198,6 +1199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (joinInfo.value?.sessionId == info.sessionId) return
         _busy.value = Busy.Joining(info.hostName)
         viewModelScope.launch {
+            asking?.cancelAndJoin()
             _busy.value = runCatching { sessions.join(info, over) }
                 .fold({ toast(tr(R.string.youre_listening_with, info.hostName)); Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_join_the_session)) })
         }
@@ -1217,6 +1219,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _nearby.value = NearbyUi.Searching()
         nearbyJob = viewModelScope.launch {
             before?.join()
+            // Une demande abandonnée arrête encore sa propre recherche : la nôtre s'éteindrait avec.
+            asking?.join()
             nearbyPeople(getApplication())
                 .catch { _nearby.value = NearbyUi.Failed(it.message ?: tr(R.string.couldnt_start_no_wi_fi_mode_is)) }
                 .collect { _nearby.value = NearbyUi.Searching(it) }
@@ -1229,7 +1233,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun askToJoin(person: NearbyPerson) {
         if (_busy.value != Busy.Idle) return
         _busy.value = Busy.Asking(person)
+        val previous = asking
         asking = viewModelScope.launch {
+            previous?.join()
             // Nearby n'accepte qu'une recherche à la fois : celle de la page s'arrête d'abord.
             nearbyJob?.cancelAndJoin()
             val result = catching { sessions.ask(person) }

@@ -60,6 +60,9 @@ class VoiceRequestTest {
         assertEquals("fav", played("mes favoris").from?.key)
         assertEquals("p:1", played("route des vacances").from?.key)
         assertEquals("p:1", played("ma playlist vacances").from?.key)
+        assertEquals("p:1", played("la playlist vacances").from?.key)
+        // Un simple article ne parle pas d'une playlist : « les vacances » peut être un artiste.
+        assertTrue(ask("les vacances") is VoiceAnswer.Sorry)
         assertEquals("dl", played("hors ligne").from?.key)
         assertEquals("s:month", played("Top du mois").from?.key)
         // Une playlist à soi passe avant le titre du même nom.

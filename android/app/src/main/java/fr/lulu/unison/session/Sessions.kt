@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface LinkStatus {
     data object Connected : LinkStatus
@@ -78,7 +79,7 @@ class HostSession(
     private val _joinInfo = MutableStateFlow<JoinInfo?>(null)
     private var transport: HostTransport? = null
     private var accepting: Job? = null
-    private val removed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val removed = ConcurrentHashMap<String, Long>()
     /** Les personnes à proximité qui demandent à entrer. */
     val requests = JoinRequests(trusted)
 
@@ -230,7 +231,7 @@ class HostSession(
     /** Fait sortir [id]. Le QR code lui rouvre la porte ; à proximité, il faudra redemander, même à un téléphone de confiance. */
     fun remove(id: String) {
         val peer = peers[id] ?: return
-        removed += id
+        removed[id] = System.currentTimeMillis()
         scope.launch { runCatching { peer.send(Msg.Rejected(WireText.REMOVED)) }; runCatching { peer.close() } }
     }
 
@@ -262,6 +263,10 @@ class HostSession(
         // Une copie de l'app garde l'identifiant de l'original : l'accepter remplacerait l'hôte dans la liste.
         if (hello.deviceId == me.id) {
             runCatching { conn.send(Msg.Rejected(WireText.SAME_ID)); conn.close() }; return
+        }
+        // L'app PC revient toute seule après une coupure, renvoi compris : pendant ses essais, la porte reste fermée.
+        if (!asks && !hello.scanned && removed[hello.deviceId]?.let { System.currentTimeMillis() - it < REMOVED_MS } == true) {
+            runCatching { conn.send(Msg.Rejected(WireText.REMOVED)); conn.close() }; return
         }
         if (asks && !admitted(conn, hello)) {
             runCatching { conn.send(Msg.Rejected(WireText.DECLINED)); conn.close() }; return
@@ -295,13 +300,24 @@ class HostSession(
     /** Demande l'accord de l'hôte ; faux aussi si la personne renonce ou s'éloigne en attendant. */
     private suspend fun admitted(conn: Connection, hello: Msg.Hello): Boolean = coroutineScope {
         val name = hello.name.trim().take(24).ifBlank { tr(R.string.guest) }
-        val answer = async { requests.admit(JoinRequest(hello.deviceId, name, hello.color), if (hello.deviceId in removed) "" else hello.key) }
+        val key = if (removed.containsKey(hello.deviceId)) "" else hello.key
+        val proven = proves(conn, key)
+        val answer = async { requests.admit(JoinRequest(hello.deviceId, name, hello.color), key, proven) }
         val gone = launch {
             // Rien n'est attendu de l'autre côté avant la réponse, sauf un départ.
             while (true) if (conn.incoming.receiveCatching().getOrNull().let { it == null || it == Msg.Bye }) break
             answer.cancel()
         }
         try { answer.await() } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); false } finally { gone.cancel() }
+    }
+
+    /** Une clé de confiance ne suffit pas, elle est publique : le téléphone signe une question posée pour l'occasion. */
+    private suspend fun proves(conn: Connection, key: String): Boolean {
+        if (!requests.trusts(key)) return false
+        val nonce = randomToken(32)
+        conn.send(Msg.Challenge(nonce))
+        val proof = withTimeoutOrNull(PROOF_MS) { conn.incoming.receiveCatching().getOrNull() } as? Msg.Proof
+        return proof != null && GuestKey.verify(key, nonce, conn.channel, proof.signature)
     }
 
     suspend fun close() {
@@ -314,6 +330,9 @@ class HostSession(
 
     private companion object {
         const val OVERDUE_WITH_PLAYER_MS = 4_000L
+        const val PROOF_MS = 10_000L
+        /** Les six essais de l'app PC s'étalent sur une vingtaine de secondes. */
+        const val REMOVED_MS = 30_000L
     }
 }
 
@@ -417,15 +436,18 @@ class ClientSession private constructor(
     }
 
     companion object {
-        private suspend fun handshake(t: ClientTransport, info: JoinInfo, me: Member, key: String = ""): Pair<Connection, Msg.Welcome> {
+        private suspend fun handshake(t: ClientTransport, info: JoinInfo, me: Member, key: GuestKey? = null, scanned: Boolean = false): Pair<Connection, Msg.Welcome> {
             val ask = info.secret.isEmpty()
             val c = t.connect(info, me.name)
-            c.send(Msg.Hello(me.id, me.name, me.color, info.secret, JoinInfo.PROTOCOL, ask, if (ask) key else ""))
+            c.send(Msg.Hello(me.id, me.name, me.color, info.secret, JoinInfo.PROTOCOL, ask, if (ask) key?.public.orEmpty() else "", scanned))
             val reply = try {
                 // Sur demande, l'hôte doit d'abord sortir son téléphone et répondre.
                 withTimeout(if (ask) JoinRequests.WAIT_MS + 10_000 else 10_000) {
                     var m = c.incoming.receive()
-                    while (m !is Msg.Welcome && m !is Msg.Rejected) m = c.incoming.receive()
+                    while (m !is Msg.Welcome && m !is Msg.Rejected) {
+                        if (m is Msg.Challenge && ask && key != null) c.send(Msg.Proof(key.sign(m.nonce, c.channel)))
+                        m = c.incoming.receive()
+                    }
                     m
                 }
             } catch (e: CancellationException) {
@@ -443,8 +465,8 @@ class ClientSession private constructor(
             }
         }
 
-        suspend fun join(transport: ClientTransport, info: JoinInfo, me: Member, key: String = ""): ClientSession {
-            val (c, w) = handshake(transport, info, me, key)
+        suspend fun join(transport: ClientTransport, info: JoinInfo, me: Member, key: GuestKey? = null): ClientSession {
+            val (c, w) = handshake(transport, info, me, key, scanned = true)
             return ClientSession(me.copy(id = w.memberId), if (info.secret.isEmpty()) info.copy(secret = w.secret) else info, transport, w, c)
         }
     }

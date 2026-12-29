@@ -30,9 +30,9 @@ class CarWindow(private val activity: ComponentActivity, private val carMode: St
         private set
 
     fun attach() {
-        small = activity.isInPictureInPictureMode
+        resized(activity.isInPictureInPictureMode)
         activity.addOnPictureInPictureModeChangedListener { info ->
-            small = info.isInPictureInPictureMode
+            resized(info.isInPictureInPictureMode)
             // Fermée par sa croix, et non agrandie : on a fini avec le mode voiture.
             if (!small && activity.lifecycle.currentState == Lifecycle.State.CREATED) (activity.application as UnisonApp).graph.car.setCarMode(false)
         }
@@ -42,6 +42,11 @@ class CarWindow(private val activity: ComponentActivity, private val carMode: St
                 runCatching { activity.setPictureInPictureParams(params(on, playing)) }
             }
         }
+    }
+
+    private fun resized(on: Boolean) {
+        small = on
+        (activity.application as UnisonApp).graph.smallWindow.value = on
     }
 
     private fun params(on: Boolean, playing: Boolean) = PictureInPictureParams.Builder()
