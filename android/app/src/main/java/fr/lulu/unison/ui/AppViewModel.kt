@@ -59,6 +59,8 @@ import fr.lulu.unison.library.SavedRow
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.lyrics.Lyrics
 import fr.lulu.unison.model.BlindConfig
+import fr.lulu.unison.playback.Launch
+import fr.lulu.unison.playback.ListLauncher
 import fr.lulu.unison.model.BlindGame
 import fr.lulu.unison.model.JoinInfo
 import fr.lulu.unison.playback.SleepTimer
@@ -242,6 +244,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, SessionSummary.of(snapshot.value))
     val settings = graph.settings
 
+    /** En voiture (Android Auto branché, ou mode voiture ouvert) : pas de blind test. */
+    val inCar: StateFlow<Boolean> = graph.car.active
+
     /** Partie de blind test en cours (ou terminée, classement à l'écran), sinon null. */
     val blind: StateFlow<BlindGame?> = snapshot.map { it.blind }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, snapshot.value.blind)
@@ -252,6 +257,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var preparingLyrics: kotlinx.coroutines.Job? = null
     fun startBlindTest(chosen: List<Track>, config: BlindConfig) {
         preparingLyrics?.cancel()
+        if (inCar.value) return toast(tr(R.string.no_blind_test_in_the_car))
         // Un fichier de ce téléphone ne peut pas se lire chez les autres joueurs.
         val tracks = if (sessions.snapshot.value.shared) chosen.filterNot { LocalTrackId.isLocal(it.id) } else chosen
         if (config.impostor && (sessions.snapshot.value.members.size < 3 || config.rounds < 2)) {
@@ -263,7 +269,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toast(tr(R.string.preparing_the_lyrics))
         preparingLyrics = viewModelScope.launch {
             val questions = fr.lulu.unison.session.lyricQuestions(tracks, config) { track -> runCatching { graph.lyrics.lyricsFor(track) }.getOrNull() }
-            if (sessions.snapshot.value.sessionId != session) return@launch
+            if (sessions.snapshot.value.sessionId != session || inCar.value) return@launch
             if (questions.isEmpty()) toast(tr(R.string.no_usable_lyrics_in_this_selection))
             else send(Cmd.BlindStart(tracks, config, questions))
         }
@@ -454,12 +460,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * à plusieurs, on l'ajoute à la file commune plutôt que de couper ce que tout le monde écoute.
      */
     fun play(tracks: List<Track>, index: Int = 0, from: PlayContext? = null) {
-        val track = tracks.getOrNull(index) ?: return
-        if (snapshot.value.shared && snapshot.value.anchor.item != null) {
-            send(Cmd.AddTrack(track)); toast(tr(R.string.added_to_queue))
-        } else {
-            launchedFrom(from, tracks, chosen = track.id)
-            send(Cmd.PlayTracks(tracks, index))
+        when (graph.launcher.launch(Launch(tracks, index, from))) {
+            ListLauncher.Outcome.QUEUED -> toast(tr(R.string.added_to_queue))
+            // Une playlist encore en chargement ne doit pas remplacer ce qu'on vient de lancer.
+            ListLauncher.Outcome.STARTED -> startingCollection?.cancel()
+            ListLauncher.Outcome.REFUSED -> Unit
         }
     }
 
@@ -480,8 +485,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun playAll(tracks: List<Track>, shuffle: Boolean = false, from: PlayContext? = null) {
         if (tracks.isEmpty()) return
-        launchedFrom(from, tracks)
-        send(Cmd.PlayTracks(tracks, 0, shuffle = shuffle))
+        startingCollection?.cancel()
+        graph.launcher.launch(Launch(tracks, 0, from, whole = true, shuffle = shuffle))
     }
 
     fun toggleShuffle() {

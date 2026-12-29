@@ -21,6 +21,10 @@ import fr.lulu.unison.artists.Subscriptions
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.importer.DeezerLists
 import fr.lulu.unison.importer.Importer
+import fr.lulu.unison.auto.CarLibrary
+import fr.lulu.unison.auto.CarSource
+import fr.lulu.unison.auto.CarState
+import fr.lulu.unison.library.DownloadState
 import fr.lulu.unison.library.Library
 import fr.lulu.unison.library.LocalMusic
 import fr.lulu.unison.library.MediaStoreAudio
@@ -33,6 +37,7 @@ import fr.lulu.unison.offline.Downloads
 import fr.lulu.unison.lyrics.LyricsRepository
 import fr.lulu.unison.playback.AutoQueue
 import fr.lulu.unison.playback.ListenCounter
+import fr.lulu.unison.playback.ListLauncher
 import fr.lulu.unison.playback.PlaybackController
 import fr.lulu.unison.session.SessionManager
 import fr.lulu.unison.source.ImportedSource
@@ -50,6 +55,7 @@ import fr.lulu.unison.account.LibrarySync
 import fr.lulu.unison.account.Remote
 import fr.lulu.unison.library.LocalTrackId
 import fr.lulu.unison.model.SessionSnapshot
+import fr.lulu.unison.model.Track
 import fr.lulu.unison.session.RemoteSession
 import fr.lulu.unison.account.Resume
 import fr.lulu.unison.session.Cmd
@@ -236,6 +242,9 @@ class AppGraph(private val app: Application) {
     val connectivity = Connectivity(app)
     val downloads = Downloads(app, mediaHttp, resolver, library, lyrics, prefs, mediaDb, scope)
     val playback = PlaybackController(app, sessions, resolver, prefs, mediaHttp, mediaDb, downloads, connectivity, localMusic, streamGuard)
+    /** Lance une liste, avec la même règle depuis l'app, les widgets et la voiture. */
+    val launcher = ListLauncher(sessions, nowPlaying, scope) { remote.release(); sessions.stopControl() }
+    val car = CarState(app, scope)
     private val apkInstaller = ApkInstaller(app)
     val updates = UpdateManager(app, http, apkInstaller)
     val microG = MicroGInstaller(app, http, apkInstaller)
@@ -264,6 +273,17 @@ class AppGraph(private val app: Application) {
     /** Playlists composées toutes seules d'après les écoutes. */
     val smartPlaylists = SmartPlaylistStore(library, wrapped, hiddenRecommendations, hiddenArtists)
 
+    /** Ce qu'Android Auto affiche. */
+    val carLibrary = CarLibrary(object : CarSource {
+        override suspend fun favorites() = library.favorites.first()
+        override suspend fun playlists() = library.playlists.first()
+        override suspend fun playlistTracks(pid: Long) = library.playlistTracks(pid).first().map { it.track.toTrack() }
+        override suspend fun recent() = library.history.first()
+        override suspend fun downloads() = library.allDownloads().filter { it.state == DownloadState.DONE }.map { it.track.toTrack() }
+        override suspend fun smart() = smartPlaylists.load()
+        override fun playable(track: Track) = connectivity.online.value || downloads.isComplete(track.id) || localMusic.uri(track.id) != null
+    })
+
     val widgets = Widgets(app, sessions, library, smartPlaylists, scope)
 
     private val autoQueue = AutoQueue(sessions.local, catalog, scope, subscriptions, { hidden.value }, { hiddenArtistNames.value }, connectivity.online) { settings.value.preferMyArtists }
@@ -289,6 +309,8 @@ class AppGraph(private val app: Application) {
         startLocalMusic()
         autoQueue.start()
         widgets.start()
+        car.start()
+        scope.launch { car.active.collect { sessions.local.setInCar(it) } }
         // Compte : les autres appareils voient ce qui joue ici et peuvent le piloter. À plusieurs ou en blind test, le
         // téléphone ne se montre pas : la musique n'est pas seulement la sienne.
         // Le canal n'est ouvert que si l'app est à l'écran ou joue : en arrière-plan sans musique, rien ne tourne.

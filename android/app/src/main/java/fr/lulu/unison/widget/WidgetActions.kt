@@ -11,6 +11,7 @@ import fr.lulu.unison.MainActivity
 import fr.lulu.unison.UnisonApp
 import fr.lulu.unison.library.PlayContext
 import fr.lulu.unison.library.SmartPlaylist
+import fr.lulu.unison.playback.Launch
 import fr.lulu.unison.session.Cmd
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -64,8 +65,7 @@ class WidgetActions : BroadcastReceiver() {
         val kind = SmartPlaylist.of(key)
         val tracks = if (kind != null) smartPlaylists.load()[kind].orEmpty() else if (key == ListTile.FAVORITES) library.favorites.first() else emptyList()
         if (tracks.isEmpty()) return widgets.drawLists()
-        nowPlaying.set(if (kind != null) PlayContext.smart(kind, tracks.first().cover) else PlayContext.Favorites, tracks.map { it.id })
-        sessions.send(Cmd.PlayTracks(tracks))
+        launcher.launch(Launch(tracks, from = if (kind != null) PlayContext.smart(kind, tracks.first().cover) else PlayContext.Favorites, whole = true))
         awaitPlayer()
     }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto : Unison y est une application de musique. -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

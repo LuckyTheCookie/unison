@@ -22,6 +22,7 @@ import fr.lulu.unison.model.Track
 import fr.lulu.unison.account.LocalPlaylist
 import fr.lulu.unison.source.StreamInfo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** Colonnes d'un titre, communes à toutes les tables. */
@@ -582,6 +583,9 @@ class Library(context: Context, private val now: () -> Long = System::currentTim
     // --- Téléchargements ---
 
     val downloads: Flow<List<DownloadRow>> = dao.downloads()
+    /** Les titres entièrement téléchargés ; ne bouge pas pendant qu'un téléchargement avance. */
+    val downloadedIds: Flow<Set<String>> = dao.downloads()
+        .map { rows -> rows.filter { it.state == DownloadState.DONE }.mapTo(HashSet()) { it.track.trackId } as Set<String> }.distinctUntilChanged()
     suspend fun allDownloads(): List<DownloadRow> = dao.allDownloads()
 
     /** Tout ce que contient la bibliothèque, titre par titre et endroit par endroit. */

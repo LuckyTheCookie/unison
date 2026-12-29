@@ -1032,9 +1032,21 @@ class PlaybackController(
         )
 
         override fun getAvailableCommands(): Player.Commands =
-            super.getAvailableCommands().buildUpon().addAll(*extra).build()
+            super.getAvailableCommands().buildUpon().addAll(*extra).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).build()
 
-        override fun isCommandAvailable(command: Int): Boolean = command in extra || super.isCommandAvailable(command)
+        override fun isCommandAvailable(command: Int): Boolean =
+            command in extra || (command != Player.COMMAND_CHANGE_MEDIA_ITEMS && super.isCommandAvailable(command))
+
+        // Ce qui joue se décide dans la session, jamais dans le lecteur : une liste demandée par la voiture passe par
+        // [ListLauncher], et la recopier ici mettrait le lecteur et la file en désaccord.
+        override fun setMediaItem(mediaItem: MediaItem) = Unit
+        override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) = Unit
+        override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) = Unit
+        override fun setMediaItems(mediaItems: List<MediaItem>) = Unit
+        override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) = Unit
+        override fun setMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) = Unit
+        /** Sans titre chargé, préparer le lecteur le ferait passer pour arrivé au bout de la file. */
+        override fun prepare() { if (mediaItemCount > 0) super.prepare() }
 
         override fun hasNextMediaItem() = true
         override fun hasPreviousMediaItem() = true

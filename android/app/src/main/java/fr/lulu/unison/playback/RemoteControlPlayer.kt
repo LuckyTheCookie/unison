@@ -37,13 +37,15 @@ class RemoteControlPlayer(
     override fun getState(): State {
         val s = snapshot.value
         val current = s.anchor.item
-            ?: return State.Builder().setAvailableCommands(Player.Commands.EMPTY).build()
+            ?: return State.Builder().setAvailableCommands(Player.Commands.Builder().add(Player.COMMAND_SET_MEDIA_ITEM).build()).build()
         val previous = s.history.lastOrNull()
         val next = s.queue.firstOrNull()
         val items = listOfNotNull(previous, current, next).map(::data)
         val position = s.anchor.positionAt(now()).coerceAtLeast(0)
         val commands = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE,
+            // Une liste lancée depuis la voiture : le pilotage s'arrête, et c'est le lecteur d'ici qui prend la suite.
+            Player.COMMAND_SET_MEDIA_ITEM,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
             Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
             Player.COMMAND_GET_METADATA,
@@ -80,6 +82,9 @@ class RemoteControlPlayer(
             .setIsSeekable(true)
             .build()
     }
+
+    override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> =
+        Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         send(if (playWhenReady) Cmd.Resume else Cmd.Pause)

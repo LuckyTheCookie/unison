@@ -1318,4 +1318,10 @@
     <string name="survival_info">Three lives. Wrong answers and timeouts cost a life. Each round gets shorter.</string>
     <string name="which_album">Which album?</string>
     <string name="spectator_out">Eliminated · spectating</string>
+
+    <!-- auto/ : Android Auto et mode voiture -->
+    <string name="car_tab_offline">Offline</string>
+    <string name="car_for_you">For you</string>
+    <string name="car_shuffle">Shuffle</string>
+    <string name="no_blind_test_in_the_car">No blind test in the car</string>
 </resources>
