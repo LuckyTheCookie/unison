@@ -1,5 +1,19 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.layout.size
+import fr.lulu.unison.ui.components.SegmentRow
+import fr.lulu.unison.ui.components.rememberSpin
+import fr.lulu.unison.ui.components.MorphingShape
+import fr.lulu.unison.ui.components.PanelCut
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.SEGMENT_GAP
+import fr.lulu.unison.ui.components.Spot
+import fr.lulu.unison.ui.components.WavyBar
+import fr.lulu.unison.ui.components.Choices
+import androidx.compose.material3.MaterialTheme
+import fr.lulu.unison.ui.theme.expressive
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
 import fr.lulu.unison.ui.components.SheetGroup
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -82,7 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val Good = Color(0xFF4CD27A)
+private val Good get() = if (expressive) Color(0xFF8CE8AC) else Color(0xFF4CD27A)
 
 /**
  * Réglages d'un blind test sur [tracks] (une playlist) : nombre de manches et durée de l'extrait.
@@ -130,7 +144,7 @@ fun BlindSetupSheet(tracks: List<Track>, vm: AppViewModel, onDismiss: () -> Unit
                     BlindMode.Artists -> stringResource(R.string.find_the_artist_among_four_choices_one)
                     BlindMode.Titles -> stringResource(R.string.find_the_track_among_four_choices_the)
                 },
-                style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 6.dp),
+                style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 6.dp, bottom = if (expressive) 12.dp else 0.dp),
             )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BlindMode.entries.forEach { m -> Chip(stringResource(m.label), mode == m, { mode = m }) }
@@ -149,7 +163,7 @@ fun BlindSetupSheet(tracks: List<Track>, vm: AppViewModel, onDismiss: () -> Unit
                 }
                 Text(stringResource(R.string.clip_length), style = Type.Label, color = Ink.Tertiary, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 20, 30).forEach { s -> Chip("$s s", clip == s, { clip = s }) }
+                    if (expressive) Choices(listOf(10, 20, 30), clip, { "$it s" }, { clip = it }) else listOf(10, 20, 30).forEach { s -> Chip("$s s", clip == s, { clip = s }) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -297,7 +311,8 @@ private fun GuessPhase(game: BlindGame, me: String, now: Long, memberCount: Int,
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.ready), style = Type.Heading, color = Ink.Secondary)
-                    Text(((countdown + 999) / 1000).toString(), style = Type.Hero.copy(fontSize = 96.sp), color = Ink.Primary)
+                    if (expressive) Countdown(((countdown + 999) / 1000).toInt())
+                    else Text(((countdown + 999) / 1000).toString(), style = Type.Hero.copy(fontSize = 96.sp), color = Ink.Primary)
                     if (notice != null) Text(notice, style = Type.Body, color = Ink.Secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
                 }
             }
@@ -305,7 +320,8 @@ private fun GuessPhase(game: BlindGame, me: String, now: Long, memberCount: Int,
         }
         val total = game.durationMs.coerceAtLeast(1)
         val left = (game.deadlineMs - now).coerceIn(0, total)
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
+        if (expressive) WavyBar(left.toFloat() / total, color = if (left < 5_000) Ink.Danger else Ink.Accent)
+        else Box(Modifier.fillMaxWidth().height(6.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
             Box(Modifier.fillMaxWidth(left.toFloat() / total).height(6.dp).clip(Radius.Pill).background(if (left < 5_000) Ink.Danger else Ink.Accent))
         }
         Spacer(Modifier.height(6.dp))
@@ -328,7 +344,7 @@ private fun GuessPhase(game: BlindGame, me: String, now: Long, memberCount: Int,
                     renderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "art").asComposeRenderEffect()
                 })
             }
-            else -> Glyph(R.drawable.ic_headphone_fill, tint = Ink.Accent, size = 56.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            else -> if (expressive) Listening(Modifier.align(Alignment.CenterHorizontally)) else Glyph(R.drawable.ic_headphone_fill, tint = Ink.Accent, size = 56.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
         Text(
             if (game.config.challenge == "pixel") stringResource(R.string.which_album) else WireText.localized(round.prompt).ifEmpty { if (game.config.artistOnly) stringResource(R.string.whos_singing) else stringResource(R.string.whats_this_track) }, style = if (round.prompt.isEmpty()) Type.Hero else Type.Heading, color = Ink.Primary, textAlign = TextAlign.Center,
@@ -353,12 +369,13 @@ private fun GuessPhase(game: BlindGame, me: String, now: Long, memberCount: Int,
             }
         } else Column(Modifier.weight(5f, fill = false).verticalScroll(rememberScrollState())) {
             round.choices.forEachIndexed { i, label ->
-                ChoiceButton(
+                if (expressive) AnswerBlock(label, i, Spot.of(i, round.choices.size), picked = mine?.choice == i, answered = mine != null, enabled = mine == null && !game.out(me)) { onAnswer(i) }
+                else ChoiceButton(
                     label = label, letter = 'A' + i,
                     background = if (mine?.choice == i) Ink.Accent.copy(alpha = 0.35f) else Ink.Fill,
                     enabled = mine == null && !game.out(me),
                 ) { onAnswer(i) }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (expressive) SEGMENT_GAP else 10.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -374,7 +391,7 @@ private fun RevealPhase(game: BlindGame, me: String, now: Long) {
         Spacer(Modifier.height(8.dp))
         if (round.prompt.isNotEmpty()) Text(round.choices.getOrNull(round.correct).orEmpty(), style = Type.Heading, color = Good)
         if (game.config.challenge == "pixel") Text(round.track.album, style = Type.Heading, color = Good)
-        Cover(round.track.cover, 200.dp, shape = Radius.Art)
+        Cover(round.track.cover, if (expressive) 240.dp else 200.dp, shape = if (expressive) imageShape(round.track.id) else Radius.Art)
         Text(round.track.title, style = Type.Heading, color = Ink.Primary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(round.track.artist, style = Type.Title, color = Ink.Secondary, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(14.dp))
@@ -384,7 +401,7 @@ private fun RevealPhase(game: BlindGame, me: String, now: Long) {
                 won -> stringResource(R.string.points_gained, mine.points)
                 else -> stringResource(R.string.wrong_answer)
             },
-            style = Type.Heading, color = if (won) Good else if (mine == null) Ink.Tertiary else Ink.Danger,
+            style = if (expressive) Type.Hero else Type.Heading, color = if (won) Good else if (mine == null) Ink.Tertiary else Ink.Danger,
         )
         if (won && mine != null) Text(stringResource(R.string.in_seconds_precise, "%.1f".format(Texts.locale.value, mine.elapsedMs / 1000.0)), style = Type.Caption, color = Ink.Tertiary)
         // La série ne rapporte rien : elle est là pour le plaisir de la voir grandir.
@@ -456,6 +473,7 @@ private fun DonePhase(game: BlindGame, me: String, isHost: Boolean, vm: AppViewM
 private fun Podium(top: List<BlindScore>, me: String) {
     // Ordre d'affichage : 2e, 1er, 3e.
     val order = listOfNotNull(top.getOrNull(1)?.let { 2 to it }, top.getOrNull(0)?.let { 1 to it }, top.getOrNull(2)?.let { 3 to it })
+    if (expressive) return ExpressivePodium(order, me)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
         order.forEach { (place, s) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -478,9 +496,10 @@ private fun Scoreboard(game: BlindGame, me: String, limit: Int, gained: Map<Stri
     val ranking = game.ranking
     GlassPanel(Modifier.fillMaxWidth()) {
         ranking.take(limit).forEachIndexed { i, s ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (expressive && i > 0) PanelCut()
+            Row(Modifier.fillMaxWidth().heightIn(min = if (expressive) 68.dp else 54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", style = Type.Title, color = if (i == 0) Ink.Accent else Ink.Tertiary, modifier = Modifier.width(26.dp))
-                Avatar(s.name, s.color, size = 32.dp)
+                Avatar(s.name, s.color, size = if (expressive) 46.dp else 32.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.name + if (s.memberId == me) stringResource(R.string.you_suffix) else "", style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -571,5 +590,71 @@ private fun ChoiceButton(label: String, letter: Char, background: Color, enabled
     ) {
         Text(letter.toString(), style = Type.Title, color = Ink.Tertiary, modifier = Modifier.width(28.dp))
         Text(label, style = Type.Row, color = Ink.Primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// --- Material 3 Expressive ---
+
+/** Compte à rebours : le chiffre géant, dans une forme différente à chaque seconde. */
+@Composable
+private fun Countdown(seconds: Int) {
+    val c = MaterialTheme.colorScheme
+    val shapes = remember { listOf(MaterialShapes.Sunny, MaterialShapes.Cookie9Sided, MaterialShapes.Flower, MaterialShapes.SoftBurst) }
+    val spin = rememberSpin(true, periodMs = 12_000)
+    Box(Modifier.padding(top = 16.dp).size(280.dp), contentAlignment = Alignment.Center) {
+        MorphingShape(shapes[Math.floorMod(seconds, shapes.size)], { c.primary }, Modifier.matchParentSize()) { spin.value }
+        Text("$seconds", style = Type.Hero.copy(fontSize = 140.sp, lineHeight = 150.sp), color = c.onPrimary)
+    }
+}
+
+/** Pendant l'extrait : un casque sur une forme qui tourne. */
+@Composable
+private fun Listening(modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val spin = rememberSpin(true, periodMs = 16_000)
+    Box(modifier.size(148.dp), contentAlignment = Alignment.Center) {
+        MorphingShape(MaterialShapes.Cookie12Sided, { c.primaryContainer }, Modifier.matchParentSize()) { spin.value }
+        Glyph(R.drawable.ic_headphone_fill, tint = c.onPrimaryContainer, size = 64.dp)
+    }
+}
+
+/** Une réponse : un gros bloc de sa couleur. Une fois répondu, les autres s'éteignent. */
+@Composable
+private fun AnswerBlock(label: String, index: Int, spot: Spot, picked: Boolean, answered: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val (fill, on) = when {
+        picked -> c.primary to c.onPrimary
+        answered -> c.surfaceContainerHigh to c.onSurfaceVariant
+        else -> listOf(c.primaryContainer to c.onPrimaryContainer, c.secondaryContainer to c.onSecondaryContainer, c.tertiaryContainer to c.onTertiaryContainer, c.surfaceContainerHighest to c.onSurface)[index % 4]
+    }
+    SegmentRow(spot, color = fill, onClick = onClick, enabled = enabled, minHeight = 76.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+        Box(Modifier.size(48.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(on), contentAlignment = Alignment.Center) { Text("${'A' + index}", style = Type.Heading, color = fill) }
+        Spacer(Modifier.width(16.dp))
+        Text(label, style = Type.Title, color = on, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Le podium : trois marches de couleurs, la photo de chacun posée dessus. */
+@Composable
+private fun ExpressivePodium(order: List<Pair<Int, BlindScore>>, me: String) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP), verticalAlignment = Alignment.Bottom) {
+        order.forEach { (place, s) ->
+            val (fill, on) = when (place) { 1 -> c.primary to c.onPrimary; 2 -> c.secondaryContainer to c.onSecondaryContainer; else -> c.tertiaryContainer to c.onTertiaryContainer }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Avatar(s.name, s.color, size = if (place == 1) 92.dp else 68.dp)
+                Text(
+                    s.name + if (s.memberId == me) stringResource(R.string.you_suffix) else "", style = Type.Row, color = Ink.Primary, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp),
+                )
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = when (place) { 1 -> 168.dp; 2 -> 124.dp; else -> 100.dp }).clip(Radius.Panel).background(fill).padding(10.dp),
+                    Arrangement.Center, Alignment.CenterHorizontally,
+                ) {
+                    Text("$place", style = Type.Hero.copy(fontSize = if (place == 1) 72.sp else 48.sp, lineHeight = if (place == 1) 76.sp else 52.sp), color = on)
+                    Text(stringResource(R.string.points, s.points), style = Type.Label, color = on, maxLines = 1)
+                }
+            }
+        }
     }
 }

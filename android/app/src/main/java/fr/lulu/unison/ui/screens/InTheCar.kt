@@ -1,5 +1,10 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.SEGMENT_GAP
+import fr.lulu.unison.ui.components.Spot
+import fr.lulu.unison.ui.components.SegmentRow
+import fr.lulu.unison.ui.components.ShapedIcon
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +66,7 @@ fun InTheCar(vm: AppViewModel, hostName: String, onAdd: () -> Unit) {
     var leaving by remember { mutableStateOf(false) }
 
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_car_fill, tint = Ink.OnAccent, size = 30.dp) }
+        if (expressive) ShapedIcon(R.drawable.ic_car_fill, 92.dp) else Box(Modifier.size(56.dp).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_car_fill, tint = Ink.OnAccent, size = 30.dp) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.youre_in_someones_car, hostName), style = Type.Heading, color = Ink.Primary)
@@ -90,12 +95,14 @@ fun InTheCar(vm: AppViewModel, hostName: String, onAdd: () -> Unit) {
     }
     if (snap.queue.isNotEmpty()) {
         Text(stringResource(R.string.up_next), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
-        snap.queue.take(NEXT).forEach { item ->
-            Box(Modifier.padding(horizontal = 4.dp, vertical = 7.dp)) {
-                RideRow(item, snap, vm, cover = 46.dp) {
+        val next = snap.queue.take(NEXT)
+        next.forEachIndexed { i, item ->
+            val row = @Composable {
+                RideRow(item, snap, vm, cover = if (expressive) 54.dp else 46.dp) {
                     if (item.addedBy == vm.myId) IconBtn(R.drawable.ic_close_line, stringResource(R.string.remove_from_queue), { vm.send(Cmd.Remove(item.uid)) }, tint = Ink.Tertiary)
                 }
             }
+            if (expressive) SegmentRow(Spot.of(i, next.size), Modifier.padding(bottom = SEGMENT_GAP)) { row() } else Box(Modifier.padding(horizontal = 4.dp, vertical = 7.dp)) { row() }
         }
     }
     Spacer(Modifier.height(20.dp))
