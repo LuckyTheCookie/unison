@@ -93,4 +93,21 @@ class VoiceRequestTest {
         assertEquals(listOf(citron), played("citron givré").tracks)
         assertEquals(listOf(citron), played("mes favoris").tracks)
     }
+
+    /** Le micro du mode voiture rend la phrase entière. */
+    @Test fun onlyWhatIsAskedIsKept() {
+        fun check(said: String, asked: String) = org.junit.Assert.assertEquals(said, asked, VoiceRequest.asked(said))
+        check("Mets Nora Velt sur Unison", "Nora Velt")
+        check("mets-moi Vitres baissées", "Vitres baissées")
+        check("Mets moi ma playlist vacances.", "ma playlist vacances")
+        check("Écoute Plein sud", "Plein sud")
+        check("play Start Me Up on Unison", "Start Me Up")
+        check("listen to Marée basse", "Marée basse")
+        check("Moi Lolita", "Moi Lolita")
+        check("À l'unisson", "À l'unisson")
+        check("Unison", "Unison")
+        check("mets de la musique", "")
+        check("play some music", "")
+        check("", "")
+    }
 }

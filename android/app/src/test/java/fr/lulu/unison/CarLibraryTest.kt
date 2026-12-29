@@ -69,6 +69,19 @@ class CarLibraryTest {
         assertTrue(library.launch(playlist[1].id)!!.shuffle)
     }
 
+    @Test fun sixShortcutsThatAllPlay() = runBlocking {
+        val lists = (1L..8L).associateWith { listOf(track("p$it")) }
+        val library = CarLibrary(Memory(listOf(track("f")), lists, downloaded = listOf(track("d")), smart = mapOf(SmartPlaylist.entries[0] to listOf(track("s")))))
+        val rows = library.shortcuts()
+        assertEquals(listOf("Favoris", "Liste 1", "Liste 2", "Liste 3", "Liste 4", "Hors ligne"), rows.map { it.title })
+        assertTrue(rows.all { library.launch(it.id)?.whole == true })
+        // Peu de playlists : les sélections toutes faites complètent.
+        val few = CarLibrary(Memory(listOf(track("f")), smart = mapOf(SmartPlaylist.entries[0] to listOf(track("s")))))
+        assertEquals(2, few.shortcuts().size)
+        assertEquals("s", few.launch(few.shortcuts()[1].id)!!.tracks.single().id)
+        assertTrue(CarLibrary(Memory()).shortcuts().isEmpty())
+    }
+
     @Test fun aRowStaysRightWhenTheListChanges() = runBlocking {
         // Un identifiant de source peut contenir tous les caractères, « / » compris.
         val odd = track("src:https://a.b/c::d/1")

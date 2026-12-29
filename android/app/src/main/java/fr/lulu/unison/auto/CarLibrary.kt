@@ -79,6 +79,20 @@ class CarLibrary(private val source: CarSource) {
         return listOfNotNull(parent, PLAYLISTS, HOME).firstNotNullOfOrNull { p -> children(p)?.firstOrNull { it.id == id } }
     }
 
+    /**
+     * Les six raccourcis du mode voiture. Une playlist y revient d'abord, avec les favoris et ce qui est téléchargé ; les
+     * sélections composées toutes seules complètent. [launch] sait lancer chacun.
+     */
+    suspend fun shortcuts(): List<CarRow> {
+        suspend fun whole(list: String, title: String): CarRow? =
+            load(list)?.tracks?.firstOrNull()?.let { CarRow(ALL + list, title, cover = it.cover) }
+        val lists = playlists().map { it.copy(id = ALL + it.id, opens = false) }
+        val fixed = listOfNotNull(whole(FAVORITES, tr(R.string.favorites)), whole(OFFLINE, tr(R.string.car_tab_offline)))
+        val smart = home().filter { it.id.startsWith(SMART) }.map { it.copy(id = ALL + it.id) }
+        val first = lists.take(SHORTCUTS - fixed.size)
+        return (fixed.take(1) + first + fixed.drop(1) + smart).take(SHORTCUTS)
+    }
+
     /** Ce que lance la ligne [id] : la liste entière, même si seuls les premiers titres étaient affichés. */
     suspend fun launch(id: String): Launch? {
         if (id.startsWith(TRACK)) {
@@ -167,6 +181,7 @@ class CarLibrary(private val source: CarSource) {
         /** Au-delà, une liste n'est pas lisible en conduisant ; toute la liste est quand même lancée. */
         const val MAX_ROWS = 100
         const val MAX_RECENT = 12
+        const val SHORTCUTS = 6
     }
 }
 
