@@ -1,5 +1,8 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.ShapedIcon
+import fr.lulu.unison.ui.components.Choices
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.foundation.background
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
@@ -145,7 +148,7 @@ private fun SignInForm(
     val ready = !busy && '@' in email && password.length >= 6
     var visible by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
+        if (expressive) ShapedIcon(R.drawable.ic_user_fill, 112.dp) else Box(
             Modifier.size(64.dp).clip(CircleShape).background(Ink.Accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(Symbols.of(R.drawable.ic_user_fill)), null, Modifier.size(30.dp), tint = Ink.Accent) }
@@ -158,7 +161,8 @@ private fun SignInForm(
             style = Type.Caption, color = Ink.Tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp),
         )
         Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth().clip(Radius.Control).background(Ink.Fill).padding(3.dp)) {
+        if (expressive) Choices(listOf(false, true), creating, { stringResource(if (it) R.string.create_account else R.string.sign_in_tab) }, onMode)
+        else Row(Modifier.fillMaxWidth().clip(Radius.Control).background(Ink.Fill).padding(3.dp)) {
             ModeTab(stringResource(R.string.sign_in_tab), !creating, Modifier.weight(1f)) { onMode(false) }
             ModeTab(stringResource(R.string.create_account), creating, Modifier.weight(1f)) { onMode(true) }
         }
@@ -209,7 +213,7 @@ private fun Field(
     val border by animateColorAsState(if (focused) Ink.Accent.copy(alpha = 0.8f) else Ink.Hairline, label = "bordure")
     val password = type == KeyboardType.Password
     Row(
-        Modifier.fillMaxWidth().height(54.dp).clip(Radius.Item).background(Ink.Fill).border(1.dp, border, Radius.Item).padding(start = 14.dp, end = if (onReveal != null) 4.dp else 14.dp),
+        (if (expressive) Modifier.fillMaxWidth().field(54.dp, Radius.Item).border(2.dp, if (focused) Ink.Accent else Color.Transparent, Radius.Pill) else Modifier.fillMaxWidth().height(54.dp).clip(Radius.Item).background(Ink.Fill).border(1.dp, border, Radius.Item)).padding(start = if (expressive) 20.dp else 14.dp, end = if (onReveal != null) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(Symbols.of(icon)), null, Modifier.size(20.dp), tint = if (focused) Ink.Accent else Ink.Tertiary)

@@ -1,5 +1,13 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.ShapedIcon
+import fr.lulu.unison.ui.components.WavyBar
+import fr.lulu.unison.ui.components.Choices
+import fr.lulu.unison.ui.components.RowIcon
+import fr.lulu.unison.ui.components.ColorChoice
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import fr.lulu.unison.ui.components.PanelCut
 import fr.lulu.unison.ui.components.Page
 import androidx.compose.material3.ExposedDropdownMenu
@@ -147,7 +155,8 @@ fun SettingsScreen(vm: AppViewModel) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.Gutter).padding(bottom = LocalBottomInset.current + 24.dp)) {
             val p = profile
             if (BuildConfig.FOSS) FossCard()
-            Row(
+            if (expressive) ProfileCard(p?.name.orEmpty(), p?.color ?: AvatarColors[5]) { nav.settingsPage(SettingsPage.Profile.route) }
+            else Row(
                 Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Fill).border(0.5.dp, Ink.Hairline, Radius.Panel)
                     .pressable(scale = 0.985f) { nav.settingsPage(SettingsPage.Profile.route) }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -286,9 +295,10 @@ private fun ProfilePage(vm: AppViewModel) {
     }
     Label(stringResource(R.string.color))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (expressive) 2.dp else 10.dp)) {
             AvatarColors.forEach { c ->
                 val selected = p?.color == c
+                if (expressive) return@forEach ColorChoice(Color(c), selected, { p?.let { vm.saveProfile(it.name, c) } }, Modifier.weight(1f, fill = false))
                 Box(
                     Modifier.size(34.dp).clip(CircleShape).background(Color(c))
                         .then(if (selected) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
@@ -323,9 +333,7 @@ private fun PlaybackPage(vm: AppViewModel) {
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         Text(stringResource(R.string.audio_quality), style = Type.Row, color = Ink.Primary)
         Text(stringResource(R.string.data_saver_uses_about_three_times_less), style = Type.Caption, color = Ink.Tertiary)
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Quality.entries.forEach { q -> Chip(q.label, settings.quality == q, onClick = { vm.setQuality(q) }) }
-        }
+        Choices(Quality.entries, settings.quality, { it.label }, vm::setQuality, Modifier.padding(top = 10.dp))
         Divider()
         SwitchRow(stringResource(R.string.normalize_volume), stringResource(R.string.brings_tracks_that_are_too_loud_down), settings.normalizeVolume) { vm.setNormalize(!settings.normalizeVolume) }
         Divider()
@@ -333,9 +341,7 @@ private fun PlaybackPage(vm: AppViewModel) {
             vm.setBassBoost(!settings.bassBoostOn)
         }
         if (settings.bassBoostOn) {
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..5).forEach { level -> Chip("$level", settings.bassLevel == level, onClick = { vm.setBassLevel(level) }) }
-            }
+            Choices((1..5).toList(), settings.bassLevel, { "$it" }, vm::setBassLevel, Modifier.padding(top = 10.dp))
         }
     }
     Label(stringResource(R.string.radio))
@@ -360,9 +366,7 @@ private fun StoragePage(vm: AppViewModel) {
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         Text(stringResource(R.string.tracks_kept_on_the_phone), style = Type.Row, color = Ink.Primary)
         Text(stringResource(R.string.a_track_youve_already_listened_to_plays), style = Type.Caption, color = Ink.Tertiary)
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(256, 512, 1024, 2048).forEach { mb -> Chip(cacheLabel(mb), settings.cacheMb == mb, onClick = { vm.setCacheMb(mb) }) }
-        }
+        Choices(listOf(256, 512, 1024, 2048), settings.cacheMb, { cacheLabel(it) }, vm::setCacheMb, Modifier.padding(top = 10.dp))
     }
 }
 
@@ -677,6 +681,26 @@ private fun <T> Dropdown(label: String, options: List<T>, chosen: T, name: @Comp
 private fun cacheLabel(mb: Int) = if (mb >= 1024) tr(R.string.size_gb, mb / 1024) else tr(R.string.size_mb, mb)
 
 /** Ligne de l'accueil des réglages : icône, titre, résumé de ce qui est choisi, chevron. */
+/** Le profil, en grande carte pleine en tête des réglages. */
+@Composable
+private fun ProfileCard(name: String, color: Int, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(Radius.Panel).background(scheme.primaryContainer).pressable(scale = 0.98f, onClick = onClick).padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.matchParentSize().clip(MaterialShapes.Sunny.toShape()).background(scheme.onPrimaryContainer))
+            Avatar(name, color, size = 72.dp)
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = Type.Hero, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.your_name_and_color_when_listening), style = Type.Label, color = scheme.onPrimaryContainer)
+        }
+    }
+}
+
 @Composable
 private fun PageRow(page: SettingsPage, @DrawableRes icon: Int, summary: String) {
     val nav = LocalNav.current
@@ -689,7 +713,7 @@ private fun LinkRow(@DrawableRes icon: Int, title: String, summary: String, onCl
         Modifier.fillMaxWidth().pressable(scale = 0.985f, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(Radius.Control).background(Ink.FillStrong), contentAlignment = Alignment.Center) {
+        if (expressive) RowIcon(icon, title) else Box(Modifier.size(38.dp).clip(Radius.Control).background(Ink.FillStrong), contentAlignment = Alignment.Center) {
             Glyph(icon, tint = Ink.Primary, size = 20.dp)
         }
         Spacer(Modifier.width(14.dp))
@@ -732,9 +756,13 @@ fun UpdateState.isActionable() = this is UpdateState.Available || this is Update
 fun UpdateCard(state: UpdateState, onDownload: (Release) -> Unit, onGrantPermission: () -> Unit, onLater: () -> Unit, onCancel: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pressable(scale = 1f) {}.padding(28.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Panel).border(0.5.dp, Ink.Hairline, Radius.Panel).padding(24.dp),
+            Modifier.fillMaxWidth().clip(Radius.Panel).background(Ink.Panel).then(if (expressive) Modifier else Modifier.border(0.5.dp, Ink.Hairline, Radius.Panel)).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (expressive) {
+                ShapedIcon(if (state is UpdateState.Failed) R.drawable.ic_info_line else R.drawable.ic_download_line, 88.dp)
+                Spacer(Modifier.height(18.dp))
+            }
             when (state) {
                 is UpdateState.Available -> {
                     Text(stringResource(R.string.new_version_available), style = Type.Heading, color = Ink.Primary, textAlign = TextAlign.Center)
@@ -751,7 +779,8 @@ fun UpdateCard(state: UpdateState, onDownload: (Release) -> Unit, onGrantPermiss
                 }
                 is UpdateState.Downloading -> {
                     Text(stringResource(R.string.downloading), style = Type.Heading, color = Ink.Primary)
-                    Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Ink.FillStrong)) {
+                    if (expressive) WavyBar(state.progress ?: 0.08f, Modifier.padding(top = 18.dp))
+                    else Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Ink.FillStrong)) {
                         Box(Modifier.fillMaxWidth(state.progress ?: 0.08f).height(6.dp).clip(RoundedCornerShape(50)).background(Color.White))
                     }
                     Text(state.progress?.let { stringResource(R.string.percent, (it * 100).toInt()) } ?: stringResource(R.string.connecting_to_github), style = Type.Caption, color = Ink.Secondary, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))

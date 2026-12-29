@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.PanelCut
+import fr.lulu.unison.ui.theme.expressive
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -87,7 +89,8 @@ internal fun CarPage(vm: AppViewModel) {
                 Text(stringResource(R.string.no_paired_device), style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(16.dp))
                 GlassButton(stringResource(R.string.open_android_settings), { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             }
-            devices.forEach { d ->
+            devices.forEachIndexed { i, d ->
+                if (expressive && i > 0) PanelCut()
                 val chosen = d.address in suggestion.cars
                 Row(
                     Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Checkbox; selected = chosen }

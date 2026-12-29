@@ -1,5 +1,10 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.WavyBar
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.ui.res.stringResource
 import fr.lulu.unison.BuildConfig
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -204,16 +209,18 @@ internal fun ConnectButtons(vm: AppViewModel, onUseLink: (() -> Unit)? = null) {
 internal fun ConnectStep(number: Int, title: String, detail: String, done: Boolean, now: Boolean, progress: Float? = null) {
     Row(Modifier.fillMaxWidth().alpha(if (done || now) 1f else 0.55f).padding(vertical = 12.dp)) {
         Box(
-            Modifier.size(32.dp).clip(CircleShape).background(if (done) Ink.Accent else if (now) Color.White else Ink.FillStrong),
+            Modifier.size(if (expressive) 44.dp else 32.dp).clip(if (!expressive) CircleShape else if (done) MaterialShapes.Cookie9Sided.toShape() else if (now) MaterialShapes.Sunny.toShape() else CircleShape)
+                .background(if (done) Ink.Accent else if (now) (if (expressive) MaterialTheme.colorScheme.primaryContainer else Color.White) else Ink.FillStrong),
             contentAlignment = Alignment.Center,
         ) {
             if (done) Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 20.dp)
-            else Text("$number", style = Type.Label, color = if (now) Color.Black else Ink.Primary)
+            else Text("$number", style = Type.Label, color = if (now) (if (expressive) MaterialTheme.colorScheme.onPrimaryContainer else Color.Black) else Ink.Primary)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, style = Type.Heading, color = Ink.Primary)
             Text(detail, style = Type.Body, color = Ink.Secondary)
-            if (progress != null) Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
+            if (progress != null && expressive) WavyBar(progress, Modifier.padding(top = 10.dp))
+            else if (progress != null) Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(6.dp).clip(Radius.Pill).background(Ink.Accent))
             }
         }

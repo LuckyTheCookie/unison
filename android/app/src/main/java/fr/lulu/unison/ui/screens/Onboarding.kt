@@ -1,5 +1,12 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.Choices
+import fr.lulu.unison.ui.components.RowIcon
+import fr.lulu.unison.ui.components.ColorChoice
+import fr.lulu.unison.ui.components.WavyBar
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -180,7 +187,8 @@ private fun StepBar(flow: OnboardingFlow, step: OnboardingStep, action: String, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         UnisonRings(Modifier.width(42.dp).aspectRatio(RINGS_RATIO))
-        Box(
+        if (expressive) WavyBar(index.toFloat() / steps.size, Modifier.weight(1f).padding(horizontal = 14.dp).semantics { contentDescription = tr(R.string.step_of, index, steps.size) })
+        else Box(
             Modifier.weight(1f).padding(horizontal = 14.dp).height(4.dp).clip(Radius.Pill).background(Ink.FillStrong)
                 .semantics { contentDescription = tr(R.string.step_of, index, steps.size) },
         ) { Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(Radius.Pill).background(Ink.Accent)) }
@@ -198,7 +206,7 @@ internal fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = 
 @Composable
 private fun Heading(title: String, detail: String, centered: Boolean = false) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
-    Text(title, style = Type.Hero, color = Ink.Primary, textAlign = align, modifier = Modifier.fillMaxWidth())
+    Text(title, style = if (expressive) Type.Hero.copy(fontSize = Type.Hero.fontSize * 1.18f, lineHeight = Type.Hero.lineHeight * 1.18f) else Type.Hero, color = Ink.Primary, textAlign = align, modifier = Modifier.fillMaxWidth())
     Text(detail, style = Type.Row, color = Ink.Secondary, textAlign = align, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
 }
 
@@ -333,7 +341,7 @@ private fun ProfileStep(vm: AppViewModel, onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = Space.Gutter)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(12.dp))
-            Avatar(name, color, size = 92.dp)
+            Avatar(name, color, size = if (expressive) 132.dp else 92.dp)
             Spacer(Modifier.height(16.dp))
             Heading(stringResource(R.string.is_this_you), stringResource(R.string.your_friends_will_see_this_name_when), centered = true)
             FieldLabel(stringResource(R.string.your_name))
@@ -341,6 +349,9 @@ private fun ProfileStep(vm: AppViewModel, onNext: () -> Unit) {
             FieldLabel(stringResource(R.string.your_color))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 AvatarColors.forEachIndexed { i, c ->
+                    if (expressive) return@forEachIndexed ColorChoice(
+                        Color(c), c == color, { color = c }, Modifier.weight(1f, fill = false).semantics { role = Role.RadioButton; selected = c == color; contentDescription = tr(R.string.color_number, i + 1) },
+                    )
                     Box(
                         Modifier.weight(1f, fill = false).padding(2.dp).size(36.dp).clip(CircleShape).background(Color(c))
                             .then(if (c == color) Modifier.border(3.dp, Ink.Canvas, CircleShape).border(1.5.dp, Color.White, CircleShape) else Modifier)
@@ -350,9 +361,7 @@ private fun ProfileStep(vm: AppViewModel, onNext: () -> Unit) {
                 }
             }
             FieldLabel(stringResource(R.string.sound_quality))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Quality.entries.forEach { q -> Chip(q.label, settings.quality == q, onClick = { vm.setQuality(q) }) }
-            }
+            Choices(Quality.entries, settings.quality, { it.label }, vm::setQuality, Modifier.fillMaxWidth())
             Spacer(Modifier.height(16.dp))
         }
         PrimaryButton(stringResource(R.string.continue_button), done, Modifier.fillMaxWidth().padding(vertical = 12.dp))
@@ -465,7 +474,7 @@ private fun SourceCard(icon: Int, tint: Color, title: String, detail: String, on
         Modifier.fillMaxWidth().padding(bottom = 12.dp).pressable(scale = 0.98f, onClick = onClick).clip(Radius.Panel).background(Ink.FillHover).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(Radius.Item).background(tint), contentAlignment = Alignment.Center) { Glyph(icon, tint = Color.White, size = 24.dp) }
+        if (expressive) RowIcon(icon, title, 60.dp) else Box(Modifier.size(44.dp).clip(Radius.Item).background(tint), contentAlignment = Alignment.Center) { Glyph(icon, tint = Color.White, size = 24.dp) }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(title, style = Type.Heading, color = Ink.Primary)
             Text(detail, style = Type.Body, color = Ink.Secondary)
@@ -525,7 +534,7 @@ private fun ImportLine(state: ImportUi) {
         else -> return
     }
     Text(text, style = Type.Caption, color = Ink.Secondary, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-    Box(Modifier.fillMaxWidth().height(3.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
+    if (expressive) WavyBar(fraction) else Box(Modifier.fillMaxWidth().height(3.dp).clip(Radius.Pill).background(Ink.FillStrong)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(3.dp).clip(Radius.Pill).background(Ink.Accent))
     }
 }
@@ -600,8 +609,10 @@ private fun ArtistChoice(artist: ArtistItem, chosen: Boolean, onToggle: () -> Un
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Cover(artist.thumbnail, size, shape = CircleShape)
-            if (chosen) Box(
+            val shape = if (expressive && chosen) MaterialShapes.Cookie9Sided.toShape() else CircleShape
+            Cover(artist.thumbnail, size, shape = shape)
+            if (chosen && expressive) Box(Modifier.size(size).clip(shape).background(Ink.Accent.copy(alpha = 0.82f)), contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 44.dp) }
+            else if (chosen) Box(
                 Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).border(2.5.dp, Ink.Accent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Glyph(R.drawable.ic_check_line, tint = Color.White, size = 34.dp) }
@@ -675,7 +686,7 @@ private fun Orbit(artists: List<ArtistItem>, clock: () -> Float) {
                     translationX = cos(angle) * radius.toPx() * p
                     translationY = sin(angle) * radius.toPx() * p
                 },
-            ) { Cover(a.thumbnail, 64.dp, shape = CircleShape) }
+            ) { Cover(a.thumbnail, if (expressive) 76.dp else 64.dp, shape = if (expressive) imageShape(a.title) else CircleShape) }
         }
     }
 }
