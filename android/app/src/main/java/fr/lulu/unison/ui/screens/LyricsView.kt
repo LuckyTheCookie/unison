@@ -1,5 +1,12 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.asComposePath
+import androidx.graphics.shapes.toPath
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import fr.lulu.unison.ui.theme.expressive
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -399,10 +406,37 @@ private fun DrawScope.eraseUnsung(l: TextLayoutResult, sung: Float, rise: Float,
     }
 }
 
+/** Le même passage en Material : trois formes qui tournent en s'allumant. Tout se calcule au dessin. */
+@Composable
+private fun InterludeShapes(startMs: Long, nextMs: Long?, clock: State<Long>, active: Boolean, modifier: Modifier) {
+    val reduce = LocalReduceMotion.current
+    val colors = MaterialTheme.colorScheme.let { listOf(it.primary, it.tertiary, it.secondary) }
+    val paths = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Flower).map { it.toPath().asComposePath() } }
+    Box(modifier.height(52.dp).drawWithContent {
+        val side = 34.dp.toPx()
+        val t = if (active) clock.value else Long.MIN_VALUE / 4
+        val length = ((nextMs ?: (startMs + 4_000)) - startMs).coerceAtLeast(1)
+        val p = ((t - startMs).toFloat() / length).coerceIn(0f, 1f)
+        val fade = if (active) 1f - ((p - 0.9f) / 0.1f).coerceIn(0f, 1f) else 1f
+        val turn = if (active && !reduce) (t % 6_000) / 6_000f * 360f else 0f
+        paths.forEachIndexed { k, path ->
+            val lit = ((p * 3f) - k).coerceIn(0f, 1f)
+            val grown = side * (0.6f + 0.4f * lit) * fade.coerceAtLeast(0.4f)
+            translate(side / 2 + k * side * 1.35f, size.height / 2) {
+                rotate(if (k % 2 == 0) turn else -turn, Offset.Zero) {
+                    // Les formes de Material tiennent dans un carré de 1 sur 1.
+                    scale(grown, grown, Offset.Zero) { translate(-0.5f, -0.5f) { drawPath(path, colors[k], alpha = (0.3f + 0.7f * lit) * fade) } }
+                }
+            }
+        }
+    })
+}
+
 /** Passage instrumental : trois points qui s'allument l'un après l'autre en respirant, jusqu'à la ligne suivante. */
 @Composable
 private fun InterludeDots(startMs: Long, nextMs: Long?, clock: State<Long>, active: Boolean, modifier: Modifier) {
     val reduce = LocalReduceMotion.current
+    if (expressive) return InterludeShapes(startMs, nextMs, clock, active, modifier)
     val dot: Dp = 9.dp
     Box(modifier.height(34.dp).drawWithContent {
         val r = dot.toPx() / 2

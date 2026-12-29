@@ -1,5 +1,9 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import fr.lulu.unison.ui.components.PanelCut
+import fr.lulu.unison.ui.components.RowIcon
+import fr.lulu.unison.ui.theme.expressive
 import fr.lulu.unison.ui.components.Page
 import android.Manifest
 import android.content.Intent
@@ -172,7 +176,7 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                     if (vm.isHost) {
                         val qr = remember(info) { qrBitmap(info.toUri()).asImageBitmap() }
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.padding(top = 8.dp).size(232.dp).clip(Radius.Panel).background(Color.White).padding(14.dp)) {
+                            Box(Modifier.padding(top = 8.dp).size(if (expressive) 272.dp else 232.dp).clip(Radius.Panel).background(Color.White).padding(14.dp)) {
                                 Image(qr, stringResource(R.string.session_qr_code), Modifier.fillMaxSize())
                             }
                             Spacer(Modifier.height(14.dp))
@@ -217,9 +221,10 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                     }
                     Text(if (inCar && vm.isHost && snap.shared) trn(R.plurals.n_passengers, snap.members.size - 1) else trn(R.plurals.n_people, snap.members.size), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                     GlassPanel(Modifier.fillMaxWidth()) {
-                        snap.members.forEach { m ->
-                            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(m.name, m.color)
+                        snap.members.forEachIndexed { i, m ->
+                            if (expressive && i > 0) PanelCut()
+                            Row(Modifier.fillMaxWidth().heightIn(min = if (expressive) 72.dp else 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(m.name, m.color, size = if (expressive) 50.dp else 36.dp)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(m.name + if (m.id == vm.myId) stringResource(R.string.you_suffix) else "", style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -296,7 +301,7 @@ internal fun ChoiceCard(icon: Int, title: String, detail: String, enabled: Boole
         Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).clip(Radius.Panel).background(Ink.Fill).pressable(enabled, scale = 0.985f, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(Radius.Item).background(Ink.FillHover), contentAlignment = Alignment.Center) { Glyph(icon, size = 22.dp) }
+        if (expressive) RowIcon(icon, title, 64.dp) else Box(Modifier.size(44.dp).clip(Radius.Item).background(Ink.FillHover), contentAlignment = Alignment.Center) { Glyph(icon, size = 22.dp) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Type.Title, color = Ink.Primary)
