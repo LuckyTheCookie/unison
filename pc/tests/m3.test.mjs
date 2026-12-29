@@ -73,3 +73,14 @@ test("no component shares its name with a module, which Windows cannot tell apar
     seen.set(key, file);
   }
 });
+
+test("a cover always gives the same colour", () => {
+  // Beaucoup de teintes proches : c'est là que le regroupement hésite.
+  let n = 7;
+  const next = () => (n = (n * 48271) % 2147483647) % 256;
+  const rgb = Uint8Array.from({ length: 96 * 96 * 3 }, (_, i) => (next() + (i % 3) * 20) >> 1);
+  const random = Math.random;
+  const seeds = new Set(Array.from({ length: 6 }, () => seedOf(rgb)));
+  assert.equal(seeds.size, 1);
+  assert.equal(Math.random, random);
+});
