@@ -7,7 +7,8 @@ landing page for Supabase account emails. Served at **https://unison.lthb.fr**.
 
 - Astro 7 (static output), Tailwind CSS 4 (`@tailwindcss/vite`), GSAP 3 (ScrollTrigger), Lenis.
 - Package manager: **bun**. Never mix in npm/pnpm lockfiles.
-- i18n: French is the default locale at `/`, English lives at `/en/`. Every user-facing string goes through
+- i18n: English is the default at `/`, French lives at `/fr/`, reached only through the FR link: no language detection
+  outside the auth pages. `.htaccess` redirects the former `/en/` addresses. Every user-facing string goes through
   `src/i18n/{fr,en}.ts`; never hard-code copy in components.
 
 ## Commands
@@ -31,7 +32,7 @@ src/
   data/              site.ts (links), release.ts (every file of the latest release, fetched at build time)
   i18n/              fr.ts, en.ts, index.ts
   layouts/Base.astro head, SEO, JSON-LD, motion bootstrap
-  pages/             index.astro, en/index.astro, confidentialite.astro, en/privacy.astro,
+  pages/             index.astro, fr/index.astro, privacy.astro, confidentialite.astro,
                      auth/confirm.astro, auth/reset.astro, 404.astro
   data/privacy.ts    privacy policy text (GDPR), both languages; bump `updated` on any change
   scripts/motion.ts  all GSAP/Lenis code
@@ -124,7 +125,7 @@ Read the matching `SKILL.md` before working on that area:
   App Link target (`assetlinks.json`), so the app may open directly.
 - `/auth/reset/` sets a new password with `PUT /auth/v1/user` using the recovery session, kept in memory only.
 - Never log or send the fragment anywhere; clear it from the address bar with `history.replaceState` once read.
-- `/confidentialite/` and `/en/privacy/` are the privacy policy the app links to before sign-up. Keep them true to
+- `/confidentialite/` and `/privacy/` are the privacy policy. The apps link to `/confidentialite/`: never move it. Keep them true to
   what the app and the database actually do.
 
 ## Deploy (o2switch, behind Cloudflare)

@@ -4,6 +4,10 @@ RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.unison\.lthb\.fr$ [NC]
 RewriteRule ^ https://unison.lthb.fr%{REQUEST_URI} [L,R=301]
 
+# English moved to the root.
+RewriteRule ^en/privacy/?$ /privacy/ [L,R=301]
+RewriteRule ^en(/.*)?$ / [L,R=301]
+
 Options -Indexes
 ErrorDocument 404 /404.html
 

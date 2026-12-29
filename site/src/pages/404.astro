@@ -2,17 +2,17 @@
 import Base from '../layouts/Base.astro';
 import { t } from '../i18n';
 
-const d = t('fr').notFound;
-const e = t('en').notFound;
+const d = t('en').notFound;
+const e = t('fr').notFound;
 ---
 
-<Base locale="fr" title="404, Unison" noindex>
+<Base locale="en" title="404, Unison" noindex>
   <section class="ink flex min-h-[100svh] flex-col justify-center bg-rose pt-[var(--header-h)] pb-16">
     <div class="shell">
       <p class="font-display text-[clamp(6rem,24vw,20rem)] leading-[0.85] font-extrabold tracking-[-0.06em]">404</p>
       <h1 class="title mt-8">{d.title}</h1>
       <p class="lead mt-4">{d.lead}</p>
-      <p class="mt-2" lang="en">{e.title} {e.lead}</p>
+      <p class="mt-2" lang="fr">{e.title} {e.lead}</p>
       <a href="/" class="btn btn-dark mt-10">{d.back}</a>
     </div>
   </section>

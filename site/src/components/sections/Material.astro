@@ -87,8 +87,11 @@ const front = [playerOrange, playerRed, blindtest];
     position: absolute;
     top: 0;
     left: 0;
+    /* Drawn once at this size, then only scaled by the GPU. */
+    width: 64rem;
     max-width: none;
     visibility: hidden;
+    will-change: transform;
   }
   .layout {
     position: relative;
@@ -175,6 +178,13 @@ const front = [playerOrange, playerRed, blindtest];
     top: 22%;
     width: calc(var(--w) * 0.82);
   }
+  .layer {
+    overflow: hidden;
+  }
+  .layer,
+  .layer :global(.phone) {
+    will-change: transform;
+  }
   .layer:not(:first-child) {
     position: absolute;
     inset: 0;
@@ -188,7 +198,7 @@ const front = [playerOrange, playerRed, blindtest];
     max-width: none;
     margin: calc(var(--w) * -1.05) 0 0 calc(var(--w) * -1.05);
     color: #ff8a00;
-    transition: color 500ms ease;
+    will-change: transform;
   }
   [data-tint='1'] :global(.backdrop) {
     color: #ff5c69;

@@ -285,7 +285,8 @@ function initDesktop() {
   });
 }
 
-/* Picking a cover floods the section and the phones with its colour. Works without motion too, minus the flood. */
+/* Picking a cover floods the section and the phones with its colour, with transforms only: anything else would repaint
+   most of the screen on every frame. Works without motion too, minus the flood. */
 function initMaterial(motion: boolean) {
   const section = document.querySelector<HTMLElement>('[data-material]');
   const hold = section?.querySelector<HTMLElement>('[data-material-hold]');
@@ -305,12 +306,16 @@ function initMaterial(motion: boolean) {
     const settle = () => {
       section.style.backgroundColor = color;
       gsap.set(flood, { visibility: 'hidden' });
-      layers.forEach((l) => gsap.set(l, { visibility: incoming.includes(l) ? 'visible' : 'hidden', zIndex: 0, clipPath: 'none' }));
+      layers.forEach((l) => gsap.set(l, { visibility: incoming.includes(l) ? 'visible' : 'hidden', zIndex: 0 }));
+      gsap.set([...incoming, ...incoming.map((l) => l.firstElementChild)], { xPercent: 0 });
     };
     current = next;
-    section.dataset.tint = String(next);
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === next)));
-    if (!motion) return settle();
+    const tint = () => void (section.dataset.tint = String(next));
+    if (!motion) {
+      tint();
+      return settle();
+    }
 
     const box = hold.getBoundingClientRect();
     const from = button.getBoundingClientRect();
@@ -318,12 +323,16 @@ function initMaterial(motion: boolean) {
     const y = from.top - box.top + from.height / 2;
     // The notches of the shape reach 90% of its radius: they must clear the farthest corner.
     const size = (2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))) / 0.86;
-    gsap.set(flood, { width: size, height: size, x: x - size / 2, y: y - size / 2, color, visibility: 'visible' });
+    const drawn = flood.clientWidth;
+    gsap.set(flood, { x: x - drawn / 2, y: y - drawn / 2, color, visibility: 'visible' });
     gsap.set(incoming, { visibility: 'visible', zIndex: 1 });
     running = gsap
       .timeline({ onComplete: settle })
-      .fromTo(flood, { scale: from.width / size, rotation: -80 }, { scale: 1, rotation: 0, duration: 0.95, ease: 'power2.inOut' }, 0)
-      .fromTo(incoming, { clipPath: 'circle(0% at 0% 62%)' }, { clipPath: 'circle(150% at 0% 62%)', duration: 0.7, ease: 'power1.inOut', stagger: 0.08 }, 0.3);
+      .fromTo(flood, { scale: from.width / drawn, rotation: -80 }, { scale: size / drawn, rotation: 0, duration: 0.95, ease: 'power2.inOut' }, 0)
+      .call(tint, undefined, 0.45)
+      // A wipe made of two opposite moves: the layer uncovers while its phone stays still.
+      .fromTo(incoming, { xPercent: -100 }, { xPercent: 0, duration: 0.6, ease: 'power1.inOut', stagger: 0.08 }, 0.3)
+      .fromTo(incoming.map((l) => l.firstElementChild), { xPercent: 100 }, { xPercent: 0, duration: 0.6, ease: 'power1.inOut', stagger: 0.08 }, 0.3);
   };
 
   let pick = show;
@@ -333,6 +342,16 @@ function initMaterial(motion: boolean) {
   });
   if (!motion) return;
 
+  // Decoded ahead, so that no screen is decoded in the middle of its first wipe.
+  ScrollTrigger.create({
+    trigger: section,
+    start: 'top 200%',
+    once: true,
+    onEnter: () => section.querySelectorAll<HTMLImageElement>('[data-layer] img').forEach((img) => {
+      img.loading = 'eager';
+      img.decode().catch(() => {});
+    }),
+  });
   gsap.fromTo('[data-backdrop]', { rotation: -50 }, { rotation: 130, ease: 'none', scrollTrigger: scrub(section, 'top bottom', 'bottom top') });
   gsap.matchMedia().add(DESKTOP, () => {
     let jumping = false;
