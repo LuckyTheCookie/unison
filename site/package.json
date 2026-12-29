@@ -10,6 +10,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@fontsource-variable/fredoka": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@fontsource-variable/montserrat": "^6.0.0",

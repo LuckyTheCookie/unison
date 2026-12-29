@@ -54,6 +54,22 @@ export const fr = {
     cta: 'Choisir ma version',
     screen: 'L’appli Unison sur ordinateur',
   },
+  material: {
+    title: 'Unison passe à Material.',
+    lead: 'La version 4 apporte un second style à l’appli Android, construit avec Material 3 Expressive. La pochette en cours donne sa couleur à tous les écrans.',
+    choice: 'Le style Unison reste là : tu choisis celui que tu préfères, et tu changes quand tu veux.',
+    screens: ['La page d’un album en orange, sa pochette découpée en étoile', 'Le lecteur en rouge, assorti à sa pochette', 'Une question de blind test en violet'],
+  },
+  car: {
+    title: 'Et il monte en voiture.',
+    lead: 'La version 4 ajoute aussi un mode voiture sur Android : un écran noir qui reste allumé, la pochette, et des boutons impossibles à rater.',
+    points: [
+      { t: 'Demande à voix haute', d: 'Touche le micro et dis un titre, un artiste ou une playlist.' },
+      { t: 'Les passagers choisissent aussi', d: 'Ils scannent un QR code et ajoutent leurs titres depuis leur téléphone.' },
+      { t: 'Android Auto', d: 'Retrouve ta bibliothèque sur l’écran de ta voiture. Il y a un réglage à activer la première fois, et Unison te guide.' },
+    ],
+    screens: ['Le mode voiture, avec de grands boutons de lecture', 'Le téléphone d’un passager, avec la file de la voiture de Léa'],
+  },
   features: {
     title: 'Et tout le reste.',
     wrapped: { t: 'Un Wrapped chaque mois', d: 'Tes écoutes racontées en stories, avec un quiz à envoyer à tes amis.' },

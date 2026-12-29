@@ -67,9 +67,12 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
 | `--color-sky` | `#7FD8FF` | right ring, home field, downloads, confirmed account |
 | `--color-violet` | `#B36BFF` | library field, new password |
 | `--color-lavender` | `#E9DCFF` | feature cards |
+| `--color-orange` | `#FFAD4F` | Material title and shape |
+| `--color-coral` | `#FF8C92` | Material shape, car mode field |
 | `--color-paper` | `#FFFFFF` | text on dark fields |
 
-- Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only.
+- Type: **Montserrat** for titles, buttons and labels, **Inter** for text, **Fredoka** for the wordmark only,
+  **Bricolage Grotesque** (the typeface of the app's Material theme) for the title of the Material section only.
 - Text on rose, sky, violet and lavender is always night, never white.
 - The memorable thing is the stage. The hero deals five phones in front of the giant rings; on large screens the
   fan rises and opens into a row, the side phones leave, and the middle one glides to the spot shared by the three
@@ -84,6 +87,8 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
   for white text. The song, its lyrics and its cover (`assets/cover.jpg`) are made for the site: never use real lyrics.
 - The desktop section shows the real app (`desktop-home.jpg`, `desktop-player.jpg`, 1440x900 at 2x scaled to 2400 px),
   captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
+- The Material and car sections say "version 4": nothing there is available before that release. Their screenshots are
+  1080x2400 captures of the app with a clean status bar.
 - Listening together is one feature among others: it comes late on the page.
 - Below 860 px, with reduced motion or without JavaScript, nothing is pinned and everything is visible.
 - Motion: one page-load sequence (rings and phones); everything after that follows the scroll or the pointer.

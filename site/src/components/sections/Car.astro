@@ -1,0 +1,60 @@
+---
+import { t, type Locale } from '../../i18n';
+import Phone from '../Phone.astro';
+import car from '../../assets/screens/car-mode.jpg';
+import passenger from '../../assets/screens/car-passenger.jpg';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const d = t(locale).car;
+---
+
+<section id="voiture" class="band ink bg-coral overflow-hidden">
+  <div class="shell layout">
+    <div class="pair">
+      <div class="driver"><Phone src={car} alt={d.screens[0]} /></div>
+      <div class="passenger"><Phone src={passenger} alt={d.screens[1]} /></div>
+    </div>
+    <div>
+      <h2 class="title">{d.title}</h2>
+      <p class="lead mt-6">{d.lead}</p>
+      <ul class="mt-10 grid gap-7">
+        {
+          d.points.map((p) => (
+            <li>
+              <h3 class="subtitle">{p.t}</h3>
+              <p class="mt-2 max-w-[34rem]">{p.d}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .layout {
+    display: grid;
+    gap: 3.5rem clamp(3rem, 7vw, 7rem);
+    align-items: center;
+  }
+  .pair {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: clamp(0.8rem, 2vw, 1.8rem);
+  }
+  .driver {
+    width: min(54%, 21rem);
+  }
+  .passenger {
+    width: min(42%, 16.5rem);
+  }
+  @media (min-width: 860px) {
+    .layout {
+      grid-template-columns: 1.1fr 1fr;
+    }
+  }
+</style>

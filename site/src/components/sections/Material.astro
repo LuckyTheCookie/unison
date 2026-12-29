@@ -1,0 +1,105 @@
+---
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import { t, type Locale } from '../../i18n';
+import Phone from '../Phone.astro';
+import Shape from '../Shape.astro';
+import album from '../../assets/screens/material-album.jpg';
+import player from '../../assets/screens/material-player.jpg';
+import blindtest from '../../assets/screens/material-blindtest.jpg';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const d = t(locale).material;
+---
+
+<!-- Each phone stands on a shape of the colour its cover gave the app. The title uses the theme's own typeface. -->
+<section id="material" class="material">
+  <div class="shell copy">
+    <h2>{d.title}</h2>
+    <div class="grid gap-4">
+      <p class="lead">{d.lead}</p>
+      <p class="lead">{d.choice}</p>
+    </div>
+  </div>
+  <div class="row" data-material>
+    <div class="spot album"><Shape name="flower" class="shape" /><Phone src={album} alt={d.screens[0]} /></div>
+    <div class="spot player"><Shape name="cookie" class="shape" /><Phone src={player} alt={d.screens[1]} /></div>
+    <div class="spot blind"><Shape name="clover" class="shape" /><Phone src={blindtest} alt={d.screens[2]} /></div>
+  </div>
+</section>
+
+<style>
+  .material {
+    overflow: hidden;
+    padding-top: clamp(5rem, 10vw, 9.5rem);
+    background: var(--color-night);
+  }
+  .copy {
+    display: grid;
+    gap: 1.8rem 4rem;
+    align-items: end;
+  }
+  h2 {
+    font-family: 'Bricolage Grotesque Variable', var(--font-display);
+    font-size: clamp(3.3rem, 9.6vw, 9.5rem);
+    line-height: 0.88;
+    letter-spacing: -0.045em;
+    color: var(--color-orange);
+  }
+  /* The phones run past the bottom edge of the section. */
+  .row {
+    display: flex;
+    justify-content: center;
+    height: clamp(25rem, 118vw, 32rem);
+    margin-top: clamp(4rem, 7vw, 6.5rem);
+  }
+  .spot {
+    --w: 13rem;
+    position: relative;
+    flex: none;
+    width: var(--w);
+    margin-top: 5rem;
+  }
+  .spot :global(.phone) {
+    position: relative;
+  }
+  .spot :global(.shape) {
+    position: absolute;
+    top: -14%;
+    left: 50%;
+    width: 158%;
+    max-width: none;
+    margin-left: -79%;
+  }
+  .player {
+    --w: 15.5rem;
+    z-index: 1;
+    margin: 0 -3.5rem;
+    color: var(--color-coral);
+  }
+  .album {
+    color: var(--color-orange);
+  }
+  .blind {
+    color: #b38bff;
+  }
+  @media (min-width: 860px) {
+    .copy {
+      grid-template-columns: 1.35fr 1fr;
+    }
+    .row {
+      gap: clamp(3rem, 8vw, 9rem);
+      height: min(47vw, 43rem);
+    }
+    .spot {
+      --w: min(21vw, 19rem);
+      margin-top: 7rem;
+    }
+    .player {
+      --w: min(24vw, 22rem);
+      margin: 0;
+    }
+  }
+</style>

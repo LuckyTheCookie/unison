@@ -56,6 +56,22 @@ export const en: Dict = {
     cta: 'Choose my version',
     screen: 'The Unison desktop app',
   },
+  material: {
+    title: 'Unison goes Material.',
+    lead: 'Version 4 brings a second look to the Android app, built on Material 3 Expressive. The cover you’re playing sets the color of every screen.',
+    choice: 'The Unison look isn’t going anywhere: you pick the one you prefer, and switch whenever you like.',
+    screens: ['An album page in orange, its cover cut into a star', 'The player in red, matching its cover', 'A blind test question in purple'],
+  },
+  car: {
+    title: 'And it’s coming along for the ride.',
+    lead: 'Version 4 also adds car mode on Android: a black screen that stays on, the cover, and buttons you can’t miss.',
+    points: [
+      { t: 'Ask out loud', d: 'Tap the microphone and name a track, an artist or a playlist.' },
+      { t: 'Passengers pick too', d: 'They scan a QR code and add their tracks from their own phones.' },
+      { t: 'Android Auto', d: 'Find your library on your car’s screen. There is one setting to turn on the first time, and Unison walks you through it.' },
+    ],
+    screens: ['Car mode, with large playback buttons', 'A passenger’s phone, with the queue of Léa’s car'],
+  },
   features: {
     title: 'And everything else.',
     wrapped: { t: 'A Wrapped every month', d: 'Your listening told as stories, with a quiz to send to your friends.' },

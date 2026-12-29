@@ -27,6 +27,7 @@ export function initMotion() {
   initStage();
   initLyrics();
   initDesktop();
+  initMaterial();
   initCards();
   initTogether();
   initFooter();
@@ -281,6 +282,16 @@ function initDesktop() {
   mm.add(`not all and ${DESKTOP}`, () => {
     gsap.fromTo('[data-window-player]', { yPercent: 102, y: 0 }, { yPercent: 0, ease: 'power1.inOut', scrollTrigger: scrub(stand, 'center 70%', 'center 38%') });
   });
+}
+
+/* The shapes behind the phones turn with the scroll, as they do behind a playing cover in the app. */
+function initMaterial() {
+  if (!document.querySelector('[data-material]')) return;
+  gsap.fromTo(
+    '[data-material] [data-shape]',
+    { rotation: (i) => (i % 2 ? 60 : -60), scale: 0.8 },
+    { rotation: 0, scale: 1, ease: 'none', scrollTrigger: scrub('[data-material]', 'top bottom', 'bottom bottom') },
+  );
 }
 
 /* Each card plays its own small drawing. */
