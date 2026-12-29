@@ -372,6 +372,7 @@ class ClientSession private constructor(
 ) : SessionHandle {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val clock = ClockSync()
+    private val logic = SessionLogic(now = { clock.hostNow() })
     private val state = MutableStateFlow(welcome.snapshot)
     private val _status = MutableStateFlow<LinkStatus>(LinkStatus.Connected)
     private var leaving = false
@@ -435,8 +436,17 @@ class ClientSession private constructor(
     }
 
     override fun send(cmd: Cmd) {
+        if (_status.value != LinkStatus.Connected) {
+            // L'hôte n'entend plus rien : pause et lecture agissent ici, le reste est perdu.
+            if (cmd == Cmd.Pause || cmd == Cmd.Resume) state.update { offline(it, cmd) }
+            return
+        }
         scope.launch { runCatching { conn.send(Msg.Command(cmd)) } }
     }
+
+    /** Seule l'ancre change, même en blind test : à version égale, le prochain état de l'hôte l'emporte. */
+    private fun offline(s: SessionSnapshot, cmd: Cmd): SessionSnapshot =
+        if (s.anchor.item == null) s else s.copy(anchor = logic.apply(s.copy(blind = null), cmd, me.id).anchor)
 
     suspend fun leave() {
         leaving = true

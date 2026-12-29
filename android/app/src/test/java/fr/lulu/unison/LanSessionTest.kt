@@ -104,6 +104,34 @@ class LanSessionTest {
         host.close()
     }
 
+    @Test fun aGuestCanPauseWhileTheLinkIsDown() = runBlocking {
+        val transport = LanHost()
+        val (ip, port) = transport.start()
+        val info = JoinInfo("sess7777", "s3cret", "Hôte", TransportKind.LAN, ip, port)
+        val host = HostSession(Member("host", "Hôte", 1, isHost = true))
+        host.send(Cmd.AddTrack(track("a", "Premier")))
+        host.send(Cmd.AddTrack(track("b", "Deuxième")))
+        host.share(transport, info)
+        val guest = ClientSession.join(LanClient(), info, Member("g1", "Léa", 2))
+        withTimeout(5_000) { host.snapshot.first { it.members.size == 2 } }
+        transport.stop() // coupure sans adieu
+        withTimeout(5_000) { guest.status.first { it is LinkStatus.Reconnecting } }
+
+        val before = guest.snapshot.value
+        assertTrue(before.anchor.playing)
+        guest.send(Cmd.Pause)
+        val paused = guest.snapshot.value
+        assertTrue(!paused.anchor.playing)
+        assertEquals(before.version, paused.version) // le prochain état de l'hôte reste accepté
+        guest.send(Cmd.Skip)
+        assertEquals(paused, guest.snapshot.value)
+        guest.send(Cmd.Resume)
+        assertTrue(guest.snapshot.value.anchor.playing)
+        assertEquals(before.version, guest.snapshot.value.version)
+        guest.leave()
+        host.close()
+    }
+
     @Test fun wrongSecretAndOldVersionAreRejected() = runBlocking {
         val transport = LanHost()
         val (ip, port) = transport.start()
