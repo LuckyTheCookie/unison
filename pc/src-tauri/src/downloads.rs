@@ -53,8 +53,10 @@ impl Manager {
     }
 
     pub fn enqueue(&self, spawn: impl FnOnce(std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>), notify: impl Fn(Progress) + Send + Sync + 'static, lib: Arc<Library>, resolver: Resolver, yt: InnerTube, track: Track) {
-        if self.path(&track.id).exists() {
-            let _ = lib.upsert_download(&track, ds::DONE, 0, 0, 140);
+        let path = self.path(&track.id);
+        if path.exists() {
+            let size = std::fs::metadata(&path).map(|m| m.len() as i64).unwrap_or(0);
+            let _ = lib.upsert_download(&track, ds::DONE, size, size, 140);
             return;
         }
         let _ = lib.upsert_download(&track, ds::QUEUED, 0, 0, 0);
