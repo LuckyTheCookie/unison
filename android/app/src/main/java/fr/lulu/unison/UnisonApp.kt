@@ -85,6 +85,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -241,6 +242,8 @@ class AppGraph(private val app: Application) {
     val foreground: StateFlow<Boolean> = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
         .map { it.isAtLeast(Lifecycle.State.STARTED) }
         .stateIn(scope, SharingStarted.Eagerly, false)
+    /** L'app n'est à l'écran que dans sa petite fenêtre du mode voiture : trop petite pour y répondre à quoi que ce soit. */
+    val smallWindow = MutableStateFlow(false)
     /** D'où vient la file en cours (playlist, album…), pour l'historique et l'accueil. */
     val nowPlaying = NowPlayingContext(File(app.noBackupFilesDir, "now-playing.json"))
     val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics"))
@@ -306,7 +309,7 @@ class AppGraph(private val app: Application) {
         carSource,
         catalog = { q -> withContext(Dispatchers.IO) { catalog.search(q, SearchFilter.SONGS) }.filterIsInstance<SongItem>().map { it.track } },
         online = { connectivity.online.value },
-        canResume = { sessions.snapshot.value.let { it.anchor.item != null || it.queue.isNotEmpty() } },
+        canResume = { sessions.hereSnapshot.let { it.anchor.item != null || it.queue.isNotEmpty() } },
     )
 
     /** Le titre peut se lire maintenant : réseau présent, titre téléchargé ou fichier du téléphone. */
@@ -316,7 +319,7 @@ class AppGraph(private val app: Application) {
     suspend fun playSaid(said: String): String? {
         when (val answer = voice.answer(said)) {
             is VoiceAnswer.Play -> launcher.launch(answer.what, here = true)
-            VoiceAnswer.Resume -> sessions.send(Cmd.Resume)
+            VoiceAnswer.Resume -> { launcher.here(); sessions.send(Cmd.Resume) }
             is VoiceAnswer.Sorry -> return answer.message
         }
         return null

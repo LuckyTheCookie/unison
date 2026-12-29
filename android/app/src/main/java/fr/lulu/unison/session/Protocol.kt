@@ -82,8 +82,10 @@ sealed interface Msg {
     data class Hello(val deviceId: String, val name: String, val color: Int, val secret: String, val v: Int = 1,
         /** Demande à entrer sans le secret du QR code (à proximité) : l'hôte doit accepter. */
         val ask: Boolean = false,
-        /** Fait reconnaître ce téléphone par un hôte qui l'a déjà accepté (voir [JoinRequests]). */
-        val key: String = "") : Msg
+        /** Clé publique, fait reconnaître ce téléphone par un hôte qui l'a déjà accepté (voir [GuestKey]). */
+        val key: String = "",
+        /** Quelqu'un vient de scanner le code ou de demander ; faux quand l'app revient toute seule après une coupure. */
+        val scanned: Boolean = false) : Msg
 
     @Serializable @SerialName("welcome")
     data class Welcome(val memberId: String, val snapshot: SessionSnapshot,
@@ -92,6 +94,13 @@ sealed interface Msg {
 
     @Serializable @SerialName("rejected")
     data class Rejected(val reason: String) : Msg
+
+    /** L'hôte connaît cette clé publique : que le téléphone prouve qu'elle est à lui. */
+    @Serializable @SerialName("challenge")
+    data class Challenge(val nonce: String) : Msg
+
+    @Serializable @SerialName("proof")
+    data class Proof(val signature: String) : Msg
 
     @Serializable @SerialName("state")
     data class State(val snapshot: SessionSnapshot) : Msg

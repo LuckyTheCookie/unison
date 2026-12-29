@@ -127,8 +127,21 @@ class SessionManager(
      * musique est celle de la voiture.
      */
     fun send(cmd: Cmd) {
-        if (cmd == Cmd.Pause && riding.value) setListenHere(false) else _active.value.send(cmd)
+        when {
+            cmd == Cmd.Pause && riding.value -> {
+                val heard = _listenHere.value
+                setListenHere(false)
+                if (heard) muted = true
+            }
+            // « Lecture » au casque rend ce que la pause a coupé, et rien d'autre : le son du passager reste son choix.
+            cmd == Cmd.Resume && muted && riding.value -> setListenHere(true)
+            else -> _active.value.send(cmd)
+        }
     }
+
+    /** Le son d'ici a été coupé par une pause, chez un passager. */
+    @Volatile
+    private var muted = false
 
     /** Vrai chez un passager : la file rejointe est celle d'une voiture. */
     val riding: StateFlow<Boolean> =
@@ -148,9 +161,13 @@ class SessionManager(
     val isHost: Boolean get() = _active.value.isHost
 
     fun setListenHere(value: Boolean) {
+        muted = false
         _listenHere.value = value
         local.localPlayback = value
     }
+
+    /** La file de ce téléphone, ou de la session où il est : jamais celle d'un appareil qu'on pilote. */
+    val hereSnapshot: SessionSnapshot get() = (if (controlling) local else _active.value).snapshot.value
 
     /** Vrai pendant qu'on pilote un autre appareil (voir [control]). */
     val controlling: Boolean get() = _active.value is RemoteSession
@@ -216,23 +233,32 @@ class SessionManager(
 
     /**
      * Demande à entrer chez une personne à proximité, sans son QR code. Rien ne change ici tant qu'elle n'a pas
-     * accepté : ni la musique, ni la file.
+     * accepté : ni la musique, ni la file. L'attente se fait hors du verrou : on peut quitter ou inviter entre-temps.
      */
-    suspend fun ask(person: NearbyPerson) = gate.withLock {
+    suspend fun ask(person: NearbyPerson) {
         val p = prefs.current()
         val info = JoinInfo(person.sessionId, "", person.name, TransportKind.NEARBY)
         val transport = nearbyClient(context)
         val session = try {
-            ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color), JoinRequests.keyFor(prefs.guestSecret, person.name))
+            ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color), withContext(Dispatchers.IO) { prefs.guestKey })
         } catch (e: Throwable) {
             withContext(NonCancellable) { runCatching { transport.shutdown() } }
             throw e
         }
-        stopControl()
-        leaveGuest()
-        local.unshare()
-        local.send(Cmd.Pause)
-        enter(session)
+        var entered = false
+        try {
+            gate.withLock {
+                stopControl()
+                leaveGuest()
+                local.unshare()
+                local.send(Cmd.Pause)
+                enter(session)
+                entered = true
+            }
+        } finally {
+            // On a renoncé juste après la réponse : l'hôte ne doit pas garder un invité fantôme.
+            if (!entered) session.leave()
+        }
     }
 
     /** Quitte la session en cours (invité) ou referme l'invitation (hôte) ; on retrouve sa file. */
@@ -280,12 +306,6 @@ class SessionManager(
         }
     }
 
-    private fun randomToken(len: Int): String {
-        val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
-        val r = SecureRandom()
-        return (1..len).map { alphabet[r.nextInt(alphabet.length)] }.joinToString("")
-    }
-
     companion object {
         private const val TAG = "UnisonSession"
         private const val PERSIST_PLAYING_MS = 15_000L
@@ -308,4 +328,11 @@ class SessionManager(
         fun playsLocally(shared: Boolean, blindTest: Boolean, guest: Boolean, listenHere: Boolean, controlling: Boolean = false) =
             !shared && !blindTest && !guest && (listenHere || controlling)
     }
+}
+
+/** Une suite de lettres et de chiffres impossible à deviner. */
+internal fun randomToken(len: Int): String {
+    val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
+    val r = SecureRandom()
+    return (1..len).map { alphabet[r.nextInt(alphabet.length)] }.joinToString("")
 }

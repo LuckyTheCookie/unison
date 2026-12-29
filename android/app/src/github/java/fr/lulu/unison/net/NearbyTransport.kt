@@ -22,7 +22,10 @@ import fr.lulu.unison.model.JoinInfo
 import fr.lulu.unison.session.Msg
 import fr.lulu.unison.session.decodeMsg
 import fr.lulu.unison.session.encode
+import java.util.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +50,7 @@ private fun unpack(bytes: ByteArray): Msg? =
 private class NearbyConnection(
     private val client: ConnectionsClient,
     private val endpointId: String,
+    override val channel: String,
 ) : Connection {
     override val id: String = endpointId
     override val incoming = Channel<Msg>(Channel.UNLIMITED)
@@ -55,11 +59,16 @@ private class NearbyConnection(
         runCatching { client.sendPayload(endpointId, Payload.fromBytes(pack(msg))).await() }
     }
 
-    override suspend fun close() {
+    override suspend fun close() = cut()
+
+    fun cut() {
         client.disconnectFromEndpoint(endpointId)
         incoming.close()
     }
 }
+
+/** Le jeton que Nearby tire de l'échange de clés de ce lien. */
+private fun ConnectionInfo.channel(): String = Base64.getEncoder().encodeToString(rawAuthenticationToken)
 
 /** Réception des paquets, routés vers la bonne connexion. */
 private class Router : PayloadCallback() {
@@ -84,7 +93,7 @@ class NearbyHost(context: Context, private val hostName: String, private val ses
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
             // L'authentification réelle se fait avec le secret du QR code (message Hello).
-            router.links[endpointId] = NearbyConnection(client, endpointId)
+            router.links[endpointId] = NearbyConnection(client, endpointId, info.channel())
             client.acceptConnection(endpointId, router)
         }
 
@@ -128,8 +137,8 @@ class NearbyHost(context: Context, private val hostName: String, private val ses
     override suspend fun stop() {
         running = false
         client.stopAdvertising()
-        client.stopAllEndpoints()
-        router.links.values.forEach { it.incoming.close() }
+        // Seulement les siens : le même Nearby peut déjà tenir le lien vers la session qu'on rejoint.
+        router.links.values.forEach { it.cut() }
         router.links.clear()
         connections.close()
     }
@@ -145,7 +154,8 @@ class NearbyClient(context: Context) : ClientTransport {
 
         val lifecycle = object : ConnectionLifecycleCallback() {
             override fun onConnectionInitiated(endpointId: String, ci: ConnectionInfo) {
-                router.links[endpointId] = NearbyConnection(client, endpointId)
+                if (closed) { client.rejectConnection(endpointId); return }
+                router.links[endpointId] = NearbyConnection(client, endpointId, ci.channel())
                 client.acceptConnection(endpointId, router)
             }
 
@@ -178,14 +188,20 @@ class NearbyClient(context: Context) : ClientTransport {
             client.stopDiscovery(); throw t
         } catch (t: Throwable) {
             client.stopDiscovery()
+            // On a renoncé : ce n'est pas un échec. Le délai dépassé, si.
+            if (t is CancellationException && t !is TimeoutCancellationException) throw t
             throw TransportException(tr(R.string.cant_be_found_nearby, info.hostName), t)
         }
     }
 
     override suspend fun shutdown() {
+        closed = true
         client.stopDiscovery()
-        client.stopAllEndpoints()
+        router.links.values.forEach { it.cut() }
+        router.links.clear()
     }
+
+    @Volatile private var closed = false
 }
 
 fun nearbyHost(context: Context, hostName: String, sessionId: String, inCar: Boolean): HostTransport = NearbyHost(context, hostName, sessionId, inCar)

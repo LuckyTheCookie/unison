@@ -2,6 +2,9 @@ package fr.lulu.unison.data
 
 import android.content.Context
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -10,9 +13,15 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
+import fr.lulu.unison.session.GuestKey
 import fr.lulu.unison.session.JoinRequests
 import fr.lulu.unison.session.TrustedGuests
 import fr.lulu.unison.youtube.Quality
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -83,6 +92,8 @@ object RecentSearches {
 }
 
 /** Profil (nom et couleur vus par les autres) et réglages de l'app. */
+private const val GUEST_KEY = "unison_guest"
+
 class Prefs(private val context: Context) : TrustedGuests {
     /** Ancien emplacement de l'identifiant : effacé à la première occasion (il partait avec les sauvegardes). */
     private val kId = stringPreferencesKey("device_id")
@@ -97,11 +108,19 @@ class Prefs(private val context: Context) : TrustedGuests {
             ?: UUID.randomUUID().toString().take(12).also { id -> runCatching { file.writeText(id) } }
     }
 
-    /** Propre à ce téléphone et jamais montré : il en tire une clé par hôte (voir [JoinRequests.keyFor]). */
-    val guestSecret: String by lazy {
-        val file = File(context.noBackupFilesDir, "guest_secret")
-        runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: (UUID.randomUUID().toString() + UUID.randomUUID()).also { s -> runCatching { file.writeText(s) } }
+    /** Fait reconnaître ce téléphone par ceux qui l'ont déjà laissé entrer. La clé privée ne sort pas du coffre d'Android ; sans lui, on redemande. */
+    val guestKey: GuestKey? by lazy {
+        runCatching {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (!store.containsAlias(GUEST_KEY)) KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").run {
+                initialize(
+                    KeyGenParameterSpec.Builder(GUEST_KEY, KeyProperties.PURPOSE_SIGN)
+                        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256).build(),
+                )
+                generateKeyPair()
+            }
+            GuestKey(Base64.getEncoder().encodeToString(store.getCertificate(GUEST_KEY).publicKey.encoded), store.getKey(GUEST_KEY, null) as PrivateKey)
+        }.onFailure { Log.w("UnisonPrefs", "clé d'invité", it) }.getOrNull()
     }
 
     private val kTrusted = stringSetPreferencesKey("trusted_guests")

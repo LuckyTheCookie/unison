@@ -38,10 +38,10 @@ class SessionService : LifecycleService() {
 
         val graph = (application as UnisonApp).graph
         val manager = graph.sessions
-        // Une demande arrive pendant que l'app n'est pas à l'écran : une notification la signale. Android Auto ne
+        // Une demande arrive pendant que l'app n'est pas à l'écran, ou réduite à sa petite fenêtre : une notification la signale. Android Auto ne
         // montre que les messages et la navigation, elle reste donc sur le téléphone.
         lifecycleScope.launch {
-            combine(manager.local.requests.list, graph.foreground) { list, shown -> list.firstOrNull().takeIf { !shown } }.distinctUntilChanged().collect { r ->
+            combine(manager.local.requests.list, graph.foreground, graph.smallWindow) { list, shown, small -> list.firstOrNull().takeIf { !shown || small } }.distinctUntilChanged().collect { r ->
                 if (r == null) nm.cancel(REQUEST_ID)
                 else {
                     nm.createNotificationChannel(NotificationChannel(REQUESTS, tr(R.string.join_requests), NotificationManager.IMPORTANCE_HIGH))

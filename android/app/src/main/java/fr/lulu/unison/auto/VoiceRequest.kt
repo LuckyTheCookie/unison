@@ -88,7 +88,7 @@ class VoiceRequest(
         if (called(tr(R.string.your_mix)) || name in MIX_WORDS) whole(source.mix(), PlayContext.mark("mix", tr(R.string.your_mix)))?.let { return it }
         source.homeMixes().firstOrNull { called(it.title) }?.let { m -> whole(m.tracks, PlayContext.mark(m.key, m.title))?.let { return it } }
         val lists = source.playlists()
-        val asked = q != name
+        val asked = q.split(' ').takeWhile { it in LIST_WORDS }.any { it == "playlist" || it == "liste" }
         val playlist = lists.firstOrNull { called(it.name) }
             // « Ma playlist vacances » trouve « Route des vacances » ; sans le mot « playlist », ce serait trop deviner.
             ?: if (asked) lists.firstOrNull { p -> LibrarySearch.normalize(p.name).split(' ').containsAll(name.split(' ')) } else null

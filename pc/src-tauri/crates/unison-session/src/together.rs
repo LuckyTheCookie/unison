@@ -394,6 +394,7 @@ async fn guest_loop(
     mut stream: WsStream,
 ) {
     let mut attempt = 0u32;
+    let mut removed = false;
     loop {
         let mut ping = tokio::time::interval(PING_EVERY);
         let mut heard = Instant::now();
@@ -420,7 +421,9 @@ async fn guest_loop(
                             Some(Msg::Pong { client_time, host_time }) => {
                                 c.st.lock().unwrap().clock.add_sample(client_time, host_time, system_now());
                             }
-                            Some(Msg::Bye) | Some(Msg::Rejected { .. }) => break true,
+                            // Renvoyé par l'hôte : revenir tout seul lui rendrait un invité qu'il vient de retirer.
+                            Some(Msg::Rejected { .. }) => { removed = true; break true }
+                            Some(Msg::Bye) => break true,
                             _ => {}
                         },
                         Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break true,
@@ -434,8 +437,8 @@ async fn guest_loop(
         }
         // Connexion perdue : jusqu'à 6 tentatives, avec une attente qui s'allonge.
         let mut ok = false;
-        set_status(&c, Status::Joining);
-        while attempt < 6 {
+        if !removed { set_status(&c, Status::Joining); }
+        while attempt < 6 && !removed {
             attempt += 1;
             tokio::select! {
                 _ = stop.changed() => return,
@@ -606,6 +609,35 @@ mod tests {
             assert!(server.await.unwrap(), "l'invité n'a pas tenté de revenir");
             assert!(!guest.dispatch(Cmd::Skip), "annoncé comme parti alors que la connexion est perdue");
             leave(&guest);
+        });
+    }
+
+    /// Retiré par l'hôte : l'invité ne revient pas tout seul.
+    #[test]
+    fn removed_guest_stays_out() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let guest = host(&rt);
+        rt.block_on(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let info = JoinInfo { session_id: "s".into(), secret: "k".into(), host_name: "H".into(), transport: TransportKind::Lan, host: Some("127.0.0.1".into()), port: Some(port) };
+            let uri = info.to_uri();
+            let server = tokio::spawn(async move {
+                let (s, _) = listener.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(s).await.unwrap();
+                ws.next().await.unwrap().unwrap();
+                let welcome = Msg::Welcome { member_id: "host-dev".into(), snapshot: SessionSnapshot::default() };
+                ws.send(Message::Text(welcome.encode().into())).await.unwrap();
+                for _ in 0..8 {
+                    let Some(Ok(Message::Text(t))) = ws.next().await else { panic!() };
+                    let Some(Msg::Ping { client_time }) = Msg::decode(t.as_str()) else { panic!() };
+                    ws.send(Message::Text(Msg::Pong { client_time, host_time: client_time }.encode().into())).await.unwrap();
+                }
+                ws.send(Message::Text(Msg::Rejected { reason: "removed".into() }.encode().into())).await.unwrap();
+                tokio::time::timeout(Duration::from_secs(4), listener.accept()).await.is_err()
+            });
+            join(&guest, &uri).await.unwrap();
+            assert!(server.await.unwrap(), "l'invité retiré est revenu");
         });
     }
 }

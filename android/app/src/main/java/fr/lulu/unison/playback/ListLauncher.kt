@@ -30,10 +30,7 @@ class ListLauncher(
 
     /** À appeler depuis le fil principal. [here] : la musique doit sortir de ce téléphone (voiture). */
     fun launch(what: Launch, here: Boolean = false): Outcome {
-        if (here) {
-            takeBack()
-            if (sessions.isHost && !sessions.snapshot.value.shared) sessions.setListenHere(true)
-        }
+        if (here) here()
         val s = sessions.snapshot.value
         if (s.blind != null) return Outcome.REFUSED
         val cmd = command(s, what, sessions.riding.value) ?: return Outcome.REFUSED
@@ -43,6 +40,12 @@ class ListLauncher(
         }
         sessions.send(cmd)
         return if (cmd is Cmd.PlayTracks) Outcome.STARTED else Outcome.QUEUED
+    }
+
+    /** Ce qui suit joue sur ce téléphone : on cesse de piloter un autre appareil, et le son revient ici. */
+    fun here() {
+        takeBack()
+        if (sessions.isHost && !sessions.snapshot.value.shared) sessions.setListenHere(true)
     }
 
     companion object {
