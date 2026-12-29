@@ -1,0 +1,1 @@
+Version 4 : un nouveau style Material 3, au choix, qui prend les couleurs de chaque pochette, Android Auto, un mode voiture avec passagers et les personnes à proximité pour écouter ensemble. Corrige aussi la lecture bloquée après une erreur, la sortie d’une session, les paroles, la correspondance des titres et les imports.
