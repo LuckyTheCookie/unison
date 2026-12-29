@@ -5,6 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/LuckyTheCookie/unison?style=for-the-badge&label=release&labelColor=1a0b3d&color=ff6fb5)](https://github.com/LuckyTheCookie/unison/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-b36bff?style=for-the-badge&labelColor=1a0b3d)](LICENSE)
 [![Website](https://img.shields.io/badge/website-unison.lthb.fr-7fd8ff?style=for-the-badge&labelColor=1a0b3d)](https://unison.lthb.fr)
+[![Discord](https://img.shields.io/badge/discord-join%20us-5865f2?style=for-the-badge&labelColor=1a0b3d&logo=discord&logoColor=white)](https://discord.gg/Ey49PZKVqf)
 
 [![Android tests](https://img.shields.io/github/actions/workflow/status/LuckyTheCookie/unison/android.yml?branch=main&label=Android&logo=android&logoColor=white)](https://github.com/LuckyTheCookie/unison/actions/workflows/android.yml)
 [![Desktop tests](https://img.shields.io/github/actions/workflow/status/LuckyTheCookie/unison/pc.yml?branch=main&label=Desktop&logo=tauri&logoColor=white)](https://github.com/LuckyTheCookie/unison/actions/workflows/pc.yml)
@@ -136,7 +137,7 @@ The workflow signs the APKs with these repository secrets: `ANDROID_KEYSTORE_BAS
 
 </details>
 
-Found a bug or have an idea? [Open an issue](https://github.com/LuckyTheCookie/unison/issues). Pull requests are welcome.
+Found a bug or have an idea? [Open an issue](https://github.com/LuckyTheCookie/unison/issues) or tell us on [Discord](https://discord.gg/Ey49PZKVqf). Pull requests are welcome.
 
 ## Credits
 
