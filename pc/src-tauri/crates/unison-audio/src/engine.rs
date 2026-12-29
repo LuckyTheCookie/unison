@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{CODEC_TYPE_NULL, Decoder, DecoderOptions};
-use symphonia::core::errors::Error as SymError;
+use symphonia::core::errors::{Error as SymError, SeekErrorKind};
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
@@ -171,6 +171,8 @@ struct Active {
     media_ms: f64,
     time_base: Option<symphonia::core::units::TimeBase>,
     sample_buf: Option<SampleBuffer<f32>>,
+    /// Un saut est tombé après la fin : il ne reste rien à décoder.
+    at_end: bool,
 }
 
 enum Msg {
@@ -448,6 +450,7 @@ impl Worker {
             media_ms: 0.0,
             time_base: p.time_base,
             sample_buf: None,
+            at_end: false,
         };
         if start_ms > 0 {
             if let Err(e) = seek_active(&mut a, start_ms) {
@@ -478,6 +481,13 @@ impl Worker {
         let target = self.rate as u64 * TARGET_MS / 1000;
         while self.active.is_some() && self.buffered_frames() < target {
             let a = self.active.as_mut().unwrap();
+            if a.at_end {
+                // En pause, le titre reste là : on peut encore revenir en arrière.
+                if self.shared.playing.load(Ordering::Relaxed) {
+                    self.finish_active();
+                }
+                return;
+            }
             let packet = match a.reader.next_packet() {
                 Ok(p) => p,
                 Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
@@ -571,12 +581,27 @@ impl Worker {
     }
 }
 
+fn past_end(e: &SymError) -> bool {
+    match e {
+        SymError::SeekError(SeekErrorKind::OutOfRange) => true,
+        SymError::IoError(e) => e.kind() == std::io::ErrorKind::UnexpectedEof,
+        _ => false,
+    }
+}
+
 fn seek_active(a: &mut Active, ms: u64) -> Result<(), String> {
     let t = Time::from(ms as f64 / 1000.0);
-    let seeked = a
-        .reader
-        .seek(SeekMode::Accurate, SeekTo::Time { time: t, track_id: Some(a.track_id) })
-        .map_err(|e| format!("saut impossible : {e}"))?;
+    let seeked = match a.reader.seek(SeekMode::Accurate, SeekTo::Time { time: t, track_id: Some(a.track_id) }) {
+        Ok(s) => s,
+        // Au-delà de la fin (le MP4 le signale par une fin de fichier) : le titre est terminé, ce n'est pas une panne.
+        Err(e) if past_end(&e) => {
+            a.at_end = true;
+            a.media_ms = ms as f64;
+            return Ok(());
+        }
+        Err(e) => return Err(format!("saut impossible : {e}")),
+    };
+    a.at_end = false;
     a.decoder.reset();
     a.resampler.reset();
     a.media_ms = match a.time_base {

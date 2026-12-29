@@ -1134,7 +1134,9 @@ impl Controller {
                         let item = st.snap.anchor.item.clone();
                         if let (Some(item), true) = (item, st.retried.insert(token)) {
                             // Lien expiré ou refusé : on en demande un neuf et on relance au même endroit.
-                            let pos = self.engine.position().filter(|p| p.0 == token).map_or(st.start_ms, |p| p.1);
+                            // Un saut raté a déjà vidé la position du moteur : l'ancre, elle, sait où on voulait aller.
+                            let wanted = if st.loading { st.start_ms } else { st.snap.anchor.position_at(Self::host_now_locked(&st)).max(0) };
+                            let pos = self.engine.position().filter(|p| p.0 == token).map_or(wanted, |p| p.1);
                             retry = Some((item, pos));
                         } else {
                             st.loading = false;
@@ -1167,5 +1169,57 @@ impl Controller {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un saut raté vide la position du moteur : la relance repart de l'endroit demandé, pas du début.
+    #[test]
+    fn retry_without_engine_position_keeps_the_anchor() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let dir = std::env::temp_dir().join(format!("unison-retry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // WAV mono 16 bits silencieux de 60 s.
+        let (rate, len) = (8_000u32, 8_000u32 * 60 * 2);
+        let mut b = b"RIFF".to_vec();
+        b.extend((36 + len).to_le_bytes());
+        b.extend(b"WAVEfmt ");
+        b.extend(16u32.to_le_bytes());
+        b.extend([1, 0, 1, 0]);
+        b.extend(rate.to_le_bytes());
+        b.extend((rate * 2).to_le_bytes());
+        b.extend([2, 0, 16, 0]);
+        b.extend(b"data");
+        b.extend(len.to_le_bytes());
+        b.resize(b.len() + len as usize, 0);
+        let file = dir.join("a.wav");
+        std::fs::write(&file, b).unwrap();
+        let me = Member { id: "me".into(), name: "Moi".into(), color: 1, is_host: true };
+        let c = Controller::start(
+            Config { sources: Arc::new(|_| None), me, yt_dlp: "false".into(), downloads_dir: Some(dir.clone()), sink: unison_audio::Sink::Discard { rate: 48_000 } },
+            Arc::new(Library::in_memory().unwrap()),
+            Arc::new(|_| {}),
+            rt.handle().clone(),
+        )
+        .unwrap();
+        c.set_local_files(Arc::new(move |_, _| Some(file.clone())));
+        c.dispatch(Cmd::Autoplay { on: false });
+        let wait = |f: &dyn Fn() -> bool| (0..250).any(|_| f() || { std::thread::sleep(std::time::Duration::from_millis(20)); false });
+        let track = Track { id: "local:a".into(), title: "a".into(), artist: "x".into(), duration_ms: 60_000, ..Default::default() };
+        c.dispatch(Cmd::PlayAll { tracks: vec![track], index: 0, shuffle: false });
+        assert!(wait(&|| c.current_position().is_some_and(|p| p.1 > 100)), "titre jamais chargé");
+        c.dispatch(Cmd::Seek { position_ms: 30_000 });
+        assert!(wait(&|| c.current_position().is_some_and(|p| p.1 > 30_000)), "saut ignoré");
+        let token = c.st.lock().unwrap().cur.as_ref().unwrap().0;
+        c.engine.stop();
+        assert!(wait(&|| c.engine.position().is_none()));
+        c.on_audio_event(AudioEvent::Error { token, message: "saut impossible".into() });
+        assert!(wait(&|| c.engine.position().is_some_and(|p| p.0 != token)), "pas de relance");
+        let pos = c.engine.position().unwrap().1;
+        assert!((29_900..33_000).contains(&pos), "position {pos}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

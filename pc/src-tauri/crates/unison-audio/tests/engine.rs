@@ -156,6 +156,26 @@ fn live_youtube_stream() {
     assert!((200_000..204_000).contains(&p));
 }
 
+/// Sauter après la fin termine le titre, sans erreur ; en pause, on peut encore revenir en arrière.
+#[test]
+fn seek_past_end_ends_the_track() {
+    let (e, rx, _d) = setup();
+    e.play(1, "c", 0);
+    e.set_playing(true);
+    assert!(wait_for(&rx, |e| matches!(e, Event::Started { token: 1 }), 5).is_some());
+    e.set_playing(false);
+    e.seek(60_000);
+    std::thread::sleep(Duration::from_millis(300));
+    e.seek(2_000);
+    std::thread::sleep(Duration::from_millis(300));
+    let p = e.position().unwrap().1;
+    assert!((1_900..2_300).contains(&p), "position {p}");
+    e.set_playing(true);
+    e.seek(60_000);
+    let got = wait_for(&rx, |e| matches!(e, Event::Ended { .. } | Event::Error { .. }), 3);
+    assert!(matches!(got, Some(Event::Ended { token: 1 })), "fin non signalée");
+}
+
 #[test]
 #[ignore = "carte son"]
 fn real_device_plays_tone() {
