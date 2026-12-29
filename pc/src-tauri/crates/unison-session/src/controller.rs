@@ -829,10 +829,16 @@ impl Controller {
                     self.meta.lock().unwrap().insert(next.track.id.clone(), next.track.clone());
                     st.preloaded = Some((tok, next.uid.clone()));
                     self.engine.preload(tok, &next.track.id);
+                } else if !have && st.preloaded.take().is_some() {
+                    // Le nouveau titre suivant n'est pas préparable : l'ancien ne doit pas s'enchaîner à sa place.
+                    self.engine.cancel_preload();
                 }
             }
             _ => {
-                st.preloaded = None;
+                // Plus rien ne suit : sans ça, le moteur jouerait quand même le titre déjà préparé.
+                if st.preloaded.take().is_some() {
+                    self.engine.cancel_preload();
+                }
             }
         }
 

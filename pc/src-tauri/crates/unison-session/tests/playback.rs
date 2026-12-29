@@ -119,3 +119,19 @@ fn only_heard_tracks_are_counted() {
     assert_eq!(c.lib.play_events().unwrap().len(), 1);
     assert_eq!(c.lib.history(10).unwrap()[0].plays, 1);
 }
+
+/// Un titre préparé puis retiré de la file ne s'enchaîne pas à la fin du titre en cours.
+#[test]
+fn removed_next_track_is_not_played() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "removed");
+    std::fs::write(d.0.join("go"), "").unwrap();
+    for id in ["a", "b"] {
+        wav(&d.0.join(format!("{id}.wav")), 2);
+    }
+    c.dispatch(Cmd::PlayAll { tracks: vec![t("local:a", 2), t("local:b", 2)], index: 0, shuffle: false });
+    let b = c.snapshot().queue[0].uid.clone();
+    assert!(wait(|| position(&c) > 500, 5));
+    c.dispatch(Cmd::Remove { uid: b.clone() });
+    assert!(!wait(|| c.current_position().is_some_and(|(uid, _)| uid == b), 3), "titre retiré joué quand même");
+}
