@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.components
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -286,7 +288,7 @@ class QuickAction(@DrawableRes val icon: Int, val label: String, val on: Boolean
 @Composable
 internal fun QuickActions(actions: List<QuickAction>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         actions.forEachIndexed { i, a ->
             val source = remember { MutableInteractionSource() }
             val pressed by source.collectIsPressedAsState()
@@ -294,7 +296,7 @@ internal fun QuickActions(actions: List<QuickAction>, modifier: Modifier = Modif
             val left = if (i == 0) SEGMENT_OUT else inner
             val right = if (i == actions.lastIndex) SEGMENT_OUT else inner
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(left, right, right, left)).background(if (a.on) scheme.primary else scheme.secondaryContainer)
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(left, right, right, left)).background(if (a.on) scheme.primary else scheme.secondaryContainer)
                     .combinedClickable(source, LocalIndication.current, role = Role.Button, onClick = a.onClick).heightIn(min = 84.dp).padding(horizontal = 4.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {

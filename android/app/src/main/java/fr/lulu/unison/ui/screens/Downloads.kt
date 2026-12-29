@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.WavyBar
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.foundation.lazy.itemsIndexed
 import fr.lulu.unison.ui.components.inBlock
 import fr.lulu.unison.ui.components.Spot
@@ -208,6 +210,7 @@ private fun formatOf(row: DownloadRow, sources: List<SourceConfig>): String? {
 @Composable
 private fun StorageBar(used: Long, free: Long) {
     val total = (used + free).coerceAtLeast(1)
+    if (expressive) return WavyBar(used.toFloat() / total, Modifier.padding(top = 12.dp), moving = false)
     Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Ink.FillStrong)) {
         Box(Modifier.fillMaxWidth((used.toFloat() / total).coerceIn(0.01f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Ink.Accent))
     }

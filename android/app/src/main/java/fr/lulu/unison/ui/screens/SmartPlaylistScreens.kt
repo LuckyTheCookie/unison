@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.theme.expressive
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ fun SmartPlaylistRow(lists: Map<SmartPlaylist, List<Track>>) {
         )
         return
     }
+    if (expressive) return SmartCarousel(lists.map { it.key to it.value.size }) { nav.smart(it) }
     LazyRow(contentPadding = PaddingValues(horizontal = Space.Gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lists.entries.toList(), key = { it.key.id }) { (kind, tracks) -> SmartCard(kind, tracks.size) { nav.smart(kind) } }
     }

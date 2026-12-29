@@ -1,5 +1,14 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.imageShape
+import fr.lulu.unison.ui.components.ExpressiveLinkRow
+import fr.lulu.unison.ui.components.inBlock
+import fr.lulu.unison.ui.components.SegmentRow
+import fr.lulu.unison.ui.components.Spot
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialShapes
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,12 +88,13 @@ fun SearchScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { if (ui.query.isEmpty()) runCatching { requester.requestFocus() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        Text(stringResource(R.string.tab_search), style = Type.Hero, color = Ink.Primary, modifier = Modifier.padding(start = Space.Gutter, top = 14.dp, bottom = 12.dp))
+        if (expressive) ExpressiveTabHead(stringResource(R.string.tab_search), MaterialShapes.Cookie12Sided)
+        else Text(stringResource(R.string.tab_search), style = Type.Hero, color = Ink.Primary, modifier = Modifier.padding(start = Space.Gutter, top = 14.dp, bottom = 12.dp))
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.Gutter).height(50.dp).clip(Radius.Item).background(Ink.FillHover).padding(start = 14.dp, end = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = Space.Gutter).field(50.dp, Radius.Item).then(if (expressive) Modifier.heightIn(min = 68.dp) else Modifier).padding(start = if (expressive) 22.dp else 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Glyph(R.drawable.ic_search_line, tint = Ink.Secondary, size = 20.dp)
+            Glyph(R.drawable.ic_search_line, tint = if (expressive) Ink.Accent else Ink.Secondary, size = if (expressive) 28.dp else 20.dp)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (ui.query.isEmpty()) Text(stringResource(R.string.songs_artists_albums), style = Type.Row, color = Ink.Tertiary)
@@ -111,7 +121,14 @@ fun SearchScreen(vm: AppViewModel) {
         when {
             ui.query.isBlank() && recent.isNotEmpty() -> LazyColumn(contentPadding = PaddingValues(bottom = bottom)) {
                 item(key = "head") { SectionHeader(stringResource(R.string.recent_searches), action = stringResource(R.string.clear_text), onAction = vm::clearRecentSearches) }
-                items(recent, key = { "r:$it" }) { q ->
+                if (expressive) itemsIndexed(recent, key = { _, it -> "r:$it" }) { i, q ->
+                    SegmentRow(Spot.of(i, recent.size), Modifier.animateItem().inBlock(), onClick = { submit(q) }, minHeight = 60.dp, padding = PaddingValues(start = 18.dp, end = 6.dp)) {
+                        Glyph(R.drawable.ic_history_line, tint = Ink.Accent, size = 22.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(q, style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconBtn(R.drawable.ic_close_line, stringResource(R.string.remove_recent_search, q), { vm.removeRecentSearch(q) }, iconSize = 18.dp, tint = Ink.Secondary)
+                    }
+                } else items(recent, key = { "r:$it" }) { q ->
                     Row(
                         Modifier.animateItem().fillMaxWidth().height(50.dp).pressable(scale = 0.99f) { submit(q) }.padding(start = Space.Gutter, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +142,14 @@ fun SearchScreen(vm: AppViewModel) {
             }
             ui.query.isBlank() -> Notice(stringResource(R.string.what_do_you_want_to_listen_to), detail = stringResource(R.string.search_for_a_track_an_artist_an), icon = R.drawable.ic_search_line)
             !ui.submitted -> LazyColumn(contentPadding = PaddingValues(bottom = bottom)) {
-                items(listOf(ui.query) + ui.suggestions.filter { it != ui.query }) { s ->
+                val words = listOf(ui.query) + ui.suggestions.filter { it != ui.query }
+                if (expressive) itemsIndexed(words) { i, s ->
+                    SegmentRow(Spot.of(i, words.size), Modifier.inBlock(), onClick = { submit(s) }, minHeight = 60.dp, padding = PaddingValues(horizontal = 18.dp)) {
+                        Glyph(R.drawable.ic_search_line, tint = Ink.Accent, size = 22.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(s, style = Type.Row, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else items(words) { s ->
                     Row(
                         Modifier.fillMaxWidth().height(50.dp).pressable(scale = 0.99f) { submit(s) }.padding(horizontal = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -141,7 +165,15 @@ fun SearchScreen(vm: AppViewModel) {
                 is Load.Failed -> Notice(stringResource(R.string.search_failed), detail = r.message, icon = R.drawable.ic_wifi_line, action = stringResource(R.string.try_again), onAction = { vm.submitSearch() })
                 is Load.Ready -> if (r.value.isEmpty()) Notice(stringResource(R.string.no_results), detail = stringResource(R.string.try_different_words), icon = R.drawable.ic_search_line)
                 else LazyColumn(contentPadding = PaddingValues(bottom = bottom)) {
-                    items(r.value, key = { it.key }) { item ->
+                    // En Material 3, le premier titre passe en grand, le reste suit en un bloc.
+                    val top = (r.value.first() as? SongItem)?.takeIf { expressive }
+                    if (top != null) item(key = top.key) {
+                        TopResult(
+                            top.track, top.track.id == snap.anchor.item?.track?.id, snap.anchor.playing, onPlay = { vm.play(listOf(top.track)) }, onMore = { nav.trackMenu(top.track) },
+                        )
+                    }
+                    val rest = if (top != null) r.value.drop(1) else r.value
+                    itemsIndexed(rest, key = { _, it -> it.key }) { i, item ->
                         when (item) {
                             is SongItem -> TrackRow(
                                 item.track,
@@ -151,9 +183,12 @@ fun SearchScreen(vm: AppViewModel) {
                                 subtitle = listOf(item.track.artist, item.track.album).filter { it.isNotBlank() }.joinToString(" • "),
                                 onMore = { nav.trackMenu(item.track) },
                                 onSwipe = { vm.playNext(item.track) },
-                                modifier = Modifier.animateItem().padding(horizontal = 4.dp),
+                                modifier = Modifier.animateItem().inBlock(4.dp),
+                                spot = Spot.of(i, rest.size),
                             )
-                            else -> Box(Modifier.animateItem()) { ResultRow(item, onClick = { nav.open(item, vm) }) }
+                            else -> if (expressive) ExpressiveLinkRow(item.title, item.subtitle, Spot.of(i, rest.size), { nav.open(item, vm) }, Modifier.animateItem().inBlock()) {
+                                Cover(item.thumbnail, 58.dp, shape = if (item is ArtistItem) imageShape(item.title) else Radius.Control)
+                            } else Box(Modifier.animateItem()) { ResultRow(item, onClick = { nav.open(item, vm) }) }
                         }
                     }
                 }

@@ -1,5 +1,9 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import fr.lulu.unison.ui.components.Page
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import fr.lulu.unison.ui.components.SEGMENT_GAP
@@ -106,7 +110,7 @@ fun ItemCard(
             Cover(item.thumbnail, width, shape = if (item !is ArtistItem) Radius.Item else if (expressive) imageShape(item.title) else CircleShape)
             if (onPlay != null) IconBtn(
                 R.drawable.ic_play_fill, stringResource(R.string.play_title, item.title), onPlay, Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                size = 38.dp, iconSize = 18.dp, tint = Color.White, background = Color.Black.copy(alpha = 0.6f),
+                size = if (expressive) 44.dp else 38.dp, iconSize = if (expressive) 24.dp else 18.dp, tint = if (expressive) Ink.OnAccent else Color.White, background = if (expressive) Ink.Accent else Color.Black.copy(alpha = 0.6f),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -232,8 +236,11 @@ fun CollectionHeader(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     onSubtitleClick: (() -> Unit)? = null,
+    /** Cette liste est en train de jouer. */
+    turning: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
+    if (expressive) return ExpressiveCollectionHeader(title, subtitle, chips, turning, canPlay, onPlay, onShuffle, onSubtitleClick, { Cover(cover, 180.dp, shape = Radius.Art) }, extra)
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.Gutter), horizontalAlignment = Alignment.CenterHorizontally) {
         Cover(cover, 200.dp, shape = Radius.Art)
         Spacer(Modifier.height(20.dp))
@@ -346,6 +353,7 @@ fun CollectionScreen(browseId: String, vm: AppViewModel) {
                             cover = page.thumbnail,
                             chips = listOfNotNull(page.subtitle.ifBlank { null }, page.info.ifBlank { null }),
                             canPlay = page.tracks.isNotEmpty(),
+                            turning = snap.anchor.playing && page.tracks.any { it.id == snap.anchor.item?.track?.id },
                             onPlay = { if (partial) vm.playCollection(browseId) else vm.playAll(page.tracks, from = from) },
                             onShuffle = { if (partial) vm.playCollection(browseId, shuffle = true) else vm.playAll(page.tracks, shuffle = true, from = from) },
                             onSubtitleClick = page.artistId?.let { id -> { nav.artist(id) } },
@@ -390,8 +398,14 @@ fun ArtistScreen(browseId: String, vm: AppViewModel) {
     Box(Modifier.fillMaxSize()) {
         LoadBox(load, onRetry = { attempt++ }) { page ->
             val from = PlayContext.artist(browseId, page.name, page.thumbnail)
-            LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
-                item {
+            val list = rememberLazyListState()
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
+                if (expressive) item {
+                    ExpressiveArtistHead(
+                        page.name, page.thumbnail, page.listeners, browseId in subscribed, snap.anchor.playing && snap.anchor.item?.track?.artist?.contains(page.name, ignoreCase = true) == true,
+                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                    ) { vm.toggleSubscription(browseId, page.name, page.thumbnail) }
+                } else item {
                     Box(Modifier.fillMaxWidth().aspectRatio(1.15f)) {
                         AsyncImage(page.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f))))
@@ -429,8 +443,9 @@ fun ArtistScreen(browseId: String, vm: AppViewModel) {
                     }
                 }
             }
+            if (expressive) StatusBarScrim(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), list)
         }
-        IconBtn(R.drawable.ic_left_line, stringResource(R.string.back), nav.back, Modifier.statusBarsPadding().padding(6.dp), background = Color.Black.copy(alpha = 0.35f))
+        IconBtn(R.drawable.ic_left_line, stringResource(R.string.back), nav.back, Modifier.statusBarsPadding().padding(6.dp), background = if (expressive) Ink.FillStrong else Color.Black.copy(alpha = 0.35f))
     }
 }
 
