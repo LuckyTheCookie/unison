@@ -232,7 +232,8 @@ impl Resolver {
     }
 
     async fn run_extract(&self, video_id: &str, browser: Option<String>, public_only: bool) -> Result<ResolvedStream> {
-        let _ready = self.installing.lock().await;
+        // Attend seulement la fin d'une installation : les extractions, elles, tournent en parallèle.
+        drop(self.installing.lock().await);
         let bin = self.bin.lock().unwrap().clone();
         let mut cmd = tokio::process::Command::new(bin);
         cmd.args(["-J", "--no-playlist", "--no-warnings", "--no-cache-dir", "-f", "140/bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]"]);

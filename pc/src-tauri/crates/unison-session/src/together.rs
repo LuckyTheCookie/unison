@@ -296,13 +296,15 @@ pub async fn join(c: &Controller, raw: &str) -> Result<(), String> {
     {
         *c.net.lock().unwrap() = Some(Link { kind: Kind::Guest { out: out_tx.clone() }, stop: stop_tx, status: Status::Joining });
     }
-    let first = guest_connect(c, &info, &out_tx, true).await;
+    let first = guest_connect(c, &info, &stop_rx, true).await;
     match first {
         Ok((sink_task, stream)) => {
             let ctl = c.clone();
-            tokio::spawn(guest_loop(ctl, info, out_tx, out_rx, stop_rx, sink_task, stream));
+            tokio::spawn(guest_loop(ctl, info, out_rx, stop_rx, sink_task, stream));
             Ok(())
         }
+        // Quittée pendant la connexion : l'état est déjà remis, et une autre session a pu commencer.
+        Err(e) if *stop_rx.borrow() => Err(e),
         Err(e) => {
             *c.net.lock().unwrap() = None;
             c.st.lock().unwrap().role = Role::Solo;
@@ -320,7 +322,7 @@ type WsStream = futures_util::stream::SplitStream<tokio_tungstenite::WebSocketSt
 type WsSink = futures_util::stream::SplitSink<tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>, Message>;
 
 /// Ouvre la connexion, fait la poignée de main, cale l'horloge puis adopte l'état de l'hôte.
-async fn guest_connect(c: &Controller, info: &JoinInfo, _out: &UnboundedSender<String>, first: bool) -> Result<(WsSink, WsStream), String> {
+async fn guest_connect(c: &Controller, info: &JoinInfo, stop: &tokio::sync::watch::Receiver<bool>, first: bool) -> Result<(WsSink, WsStream), String> {
     let url = format!("ws://{}:{}/", info.host.clone().unwrap_or_default(), info.port.unwrap_or_default());
     let (ws, _) = tokio::time::timeout(Duration::from_secs(8), tokio_tungstenite::connect_async(url))
         .await
@@ -372,14 +374,22 @@ async fn guest_connect(c: &Controller, info: &JoinInfo, _out: &UnboundedSender<S
         tokio::time::sleep(Duration::from_millis(60)).await;
     }
     {
+        // Vérifié sous le verrou : qui quitte signale `stop` avant de reprendre son rôle, donc il passe toujours en dernier.
         let mut st = c.st.lock().unwrap();
+        if *stop.borrow() {
+            return Err("Session quittée".into());
+        }
         st.role = Role::Guest;
         if first {
             st.snap.session_id = String::new();
         }
     }
     let name = snapshot.host_name.clone();
-    c.adopt(snapshot);
+    // Refusé si on a quitté entre-temps : le rôle n'est plus celui d'un invité.
+    c.apply_snapshot(snapshot, true);
+    if *stop.borrow() {
+        return Err("Session quittée".into());
+    }
     set_status(c, Status::Guest { host_name: name });
     Ok((sink, stream))
 }
@@ -387,7 +397,6 @@ async fn guest_connect(c: &Controller, info: &JoinInfo, _out: &UnboundedSender<S
 async fn guest_loop(
     c: Controller,
     info: JoinInfo,
-    out_tx: UnboundedSender<String>,
     mut out_rx: tokio::sync::mpsc::UnboundedReceiver<String>,
     mut stop: tokio::sync::watch::Receiver<bool>,
     mut sink: WsSink,
@@ -444,7 +453,15 @@ async fn guest_loop(
                 _ = stop.changed() => return,
                 _ = tokio::time::sleep(Duration::from_secs(attempt as u64)) => {}
             }
-            if let Ok((s, r)) = guest_connect(&c, &info, &out_tx, false).await {
+            let stopped = stop.clone();
+            let connected = tokio::select! {
+                _ = stop.changed() => return,
+                r = guest_connect(&c, &info, &stopped, false) => r,
+            };
+            if *stop.borrow() {
+                return;
+            }
+            if let Ok((s, r)) = connected {
                 sink = s;
                 stream = r;
                 ok = true;
@@ -609,6 +626,48 @@ mod tests {
             assert!(server.await.unwrap(), "l'invité n'a pas tenté de revenir");
             assert!(!guest.dispatch(Cmd::Skip), "annoncé comme parti alors que la connexion est perdue");
             leave(&guest);
+        });
+    }
+
+    /// Quitter pendant une reconnexion : l'invité ne redevient pas invité d'une session qu'il a quittée.
+    #[test]
+    fn leaving_while_reconnecting_stays_left() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let guest = host(&rt);
+        rt.block_on(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let info = JoinInfo { session_id: "s".into(), secret: "k".into(), host_name: "H".into(), transport: TransportKind::Lan, host: Some("127.0.0.1".into()), port: Some(port) };
+            let uri = info.to_uri();
+            let (again, reconnecting) = tokio::sync::oneshot::channel();
+            let server = tokio::spawn(async move {
+                let mut again = Some(again);
+                for round in 0..2 {
+                    let (s, _) = listener.accept().await.unwrap();
+                    let mut ws = tokio_tungstenite::accept_async(s).await.unwrap();
+                    ws.next().await.unwrap().unwrap();
+                    let welcome = Msg::Welcome { member_id: "host-dev".into(), snapshot: SessionSnapshot::default() };
+                    ws.send(Message::Text(welcome.encode().into())).await.unwrap();
+                    let mut pongs = 0;
+                    while let Some(Ok(Message::Text(t))) = ws.next().await {
+                        let Some(Msg::Ping { client_time }) = Msg::decode(t.as_str()) else { break };
+                        if round == 1 {
+                            if let Some(tx) = again.take() { let _ = tx.send(()); }
+                        }
+                        if ws.send(Message::Text(Msg::Pong { client_time, host_time: client_time }.encode().into())).await.is_err() { break }
+                        pongs += 1;
+                        // Première connexion coupée une fois la poignée de main finie.
+                        if round == 0 && pongs == 8 { break }
+                    }
+                }
+            });
+            join(&guest, &uri).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(10), reconnecting).await.expect("pas de reconnexion").unwrap();
+            leave(&guest);
+            tokio::time::sleep(Duration::from_millis(1_500)).await;
+            assert!(matches!(guest.st.lock().unwrap().role, Role::Solo), "redevenu invité");
+            assert!(matches!(status(&guest), Status::Idle));
+            server.abort();
         });
     }
 
