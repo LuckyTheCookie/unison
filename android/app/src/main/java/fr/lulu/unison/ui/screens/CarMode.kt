@@ -1,5 +1,10 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import fr.lulu.unison.ui.components.imageShape
+import androidx.compose.material3.MaterialTheme
+import fr.lulu.unison.ui.theme.expressive
 import android.content.Intent
 import android.content.res.Configuration
 import android.speech.RecognizerIntent
@@ -82,6 +87,11 @@ import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
 import kotlinx.coroutines.launch
 
+/*
+ * En Material 3 : mêmes places et mêmes tailles, couleurs de la pochette, fond toujours noir. Rien ne bouge pour
+ * décorer : on ne distrait pas un conducteur.
+ */
+
 /** Aucun bouton n'est plus petit : ils se touchent sans viser, le téléphone posé sur un support. */
 private val TOUCH = 76.dp
 private val BIG = 92.dp
@@ -142,8 +152,10 @@ private fun Dots(page: Int, onTurn: () -> Unit) {
 }
 
 @Composable
-private fun Round(icon: Int, label: String, size: Dp, iconSize: Dp, tint: Color = Ink.Primary, onClick: () -> Unit) =
-    IconBtn(icon, label, onClick, size = size, iconSize = iconSize, tint = tint, background = Ink.Fill)
+private fun Round(icon: Int, label: String, size: Dp, iconSize: Dp, tint: Color = Ink.Primary, strong: Boolean = false, onClick: () -> Unit) =
+    if (expressive) MaterialTheme.colorScheme.let { c ->
+        IconBtn(icon, label, onClick, size = size, iconSize = iconSize, tint = if (strong) c.onPrimaryContainer else if (tint == Ink.Primary) c.onSurface else tint, background = if (strong) c.primaryContainer else c.surfaceContainerHighest)
+    } else IconBtn(icon, label, onClick, size = size, iconSize = iconSize, tint = tint, background = Ink.Fill)
 
 @Composable
 private fun Header(content: @Composable () -> Unit, onClose: () -> Unit) {
@@ -179,13 +191,14 @@ private fun ColumnScope.Controls(vm: AppViewModel, onInvite: () -> Unit, spread:
     val track = snap.anchor.item?.track
     if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Round(R.drawable.ic_prev_fill, stringResource(R.string.previous), BIG, 44.dp) { vm.send(Cmd.Previous) }
+        Round(R.drawable.ic_prev_fill, stringResource(R.string.previous), BIG, 44.dp, strong = true) { vm.send(Cmd.Previous) }
         PlayPauseButton(
             snap.anchor.playing, buffering = player.buffering && snap.anchor.playing, onClick = vm::togglePlay,
-            modifier = Modifier.size(PLAY).background(Ink.Primary, CircleShape), iconSize = 58.dp, tint = Color.Black,
+            modifier = Modifier.size(PLAY).background(if (expressive) Ink.Accent else Ink.Primary, if (expressive) MaterialShapes.Cookie9Sided.toShape() else CircleShape), iconSize = 58.dp,
+            tint = if (expressive) Ink.OnAccent else Color.Black,
             enabled = track != null || snap.queue.isNotEmpty(),
         )
-        Round(R.drawable.ic_next_fill, stringResource(R.string.next_track_button), BIG, 44.dp) { vm.send(Cmd.Skip) }
+        Round(R.drawable.ic_next_fill, stringResource(R.string.next_track_button), BIG, 44.dp, strong = true) { vm.send(Cmd.Skip) }
     }
     if (spread) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
@@ -228,7 +241,7 @@ private fun CarCover(vm: AppViewModel, modifier: Modifier) {
     val covers by vm.playerCovers.collectAsStateWithLifecycle()
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight, 420.dp)
-        if (side >= 72.dp) Cover(covers.of(snap.anchor.item?.track), side, shape = Tile)
+        if (side >= 72.dp) Cover(covers.of(snap.anchor.item?.track), side, shape = if (expressive) imageShape(snap.anchor.item?.track?.id.orEmpty()) else Tile)
     }
 }
 
@@ -292,15 +305,17 @@ private fun CarShortcuts(vm: AppViewModel, wide: Boolean, onPlayed: () -> Unit) 
 
 @Composable
 private fun Shortcut(row: CarRow, wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    BoxWithConstraints(modifier.clip(Tile).background(Ink.Fill).semantics(mergeDescendants = true) { role = Role.Button }.pressable(scale = 0.97f, onClick = onClick).padding(12.dp), contentAlignment = Alignment.Center) {
+    val fill = if (expressive) MaterialTheme.colorScheme.surfaceContainerHighest else Ink.Fill
+    val shape = if (expressive) imageShape(row.title) else Radius.Item
+    BoxWithConstraints(modifier.clip(Tile).background(fill).semantics(mergeDescendants = true) { role = Role.Button }.pressable(scale = 0.97f, onClick = onClick).padding(12.dp), contentAlignment = Alignment.Center) {
         val name = @Composable { align: TextAlign, lines: Int -> Text(row.title, style = Type.Title, color = Ink.Primary, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis) }
         val height = maxHeight
         if (wide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Cover(row.cover, minOf(height, 96.dp), shape = Radius.Item)
+            Cover(row.cover, minOf(height, 96.dp), shape = shape)
             Spacer(Modifier.width(14.dp))
             name(TextAlign.Start, 2)
         } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) { Cover(row.cover, minOf(maxHeight, maxWidth, 132.dp), shape = Radius.Item) }
+            BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) { Cover(row.cover, minOf(maxHeight, maxWidth, 132.dp), shape = shape) }
             Spacer(Modifier.height(10.dp))
             name(TextAlign.Center, 1)
         }
