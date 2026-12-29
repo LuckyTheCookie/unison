@@ -235,6 +235,23 @@ class ImportMatchVersionsTest {
     }
 }
 
+class ImportVersionsTest {
+    private fun song(title: String) = ImportEntry.Song(1, title, "Taylor Swift", "", 0, ImportTarget.Favorites)
+
+    @Test fun twoVersionsAreTwoSongs() {
+        assertTrue(song("Love Story").key != song("Love Story (Taylor's Version)").key)
+        assertTrue(song("Creep").key != song("Creep (Live)").key)
+        assertTrue(song("Creep").key != song("Creep - Live at Reading").key)
+        assertEquals(song("Café").key, song("cafe").key)
+    }
+
+    @Test fun eachVersionFindsItsOwn() {
+        val results = listOf(Track("tv", "Love Story (Taylor's Version)", "Taylor Swift"), Track("old", "Love Story", "Taylor Swift"))
+        assertEquals("old", ImportMatch.best(song("Love Story"), results)?.id)
+        assertEquals("tv", ImportMatch.best(song("Love Story (Taylor's Version)"), results.reversed())?.id)
+    }
+}
+
 class ImportMatchAlbumTest {
     @Test fun versionOutweighsAlbum() {
         // Cas réel : l'album du fichier est celui des versions alternatives, mais le titre est l'original.

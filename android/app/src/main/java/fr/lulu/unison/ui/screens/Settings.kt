@@ -801,6 +801,7 @@ fun UpdateCard(state: UpdateState, onDownload: (Release) -> Unit, onGrantPermiss
                     Text(stringResource(R.string.installing_version, state.release.version), style = Type.Heading, color = Ink.Primary, textAlign = TextAlign.Center)
                     Text(stringResource(R.string.confirm_the_installation_if_android), style = Type.Body, color = Ink.Secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
                     Spinner()
+                    GlassButton(stringResource(R.string.later), onLater, Modifier.padding(top = 18.dp))
                 }
                 is UpdateState.Failed -> {
                     Text(stringResource(R.string.update_failed), style = Type.Heading, color = Ink.Primary)

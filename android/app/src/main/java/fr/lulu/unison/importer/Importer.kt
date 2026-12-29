@@ -360,7 +360,10 @@ class Importer(
     private suspend fun run(name: String, plan: ImportPlan, known: MutableMap<String, Track?>, failedLists: List<String> = emptyList()) {
         // Connus dès la lecture, sans attendre la recherche de chaque titre.
         _artistCounts.update { ImportArtists.add(it, plan.songs.map { s -> s.artist }) }
-        val total = plan.songs.distinctBy { it.key }.size
+        val keys = plan.songs.mapTo(HashSet()) { it.key }
+        // Un import interrompu avant une mise à jour a pu garder des clés d'une ancienne forme.
+        known.keys.retainAll(keys)
+        val total = keys.size
         var found = known.values.count { it != null }
         var done = known.size
         _state.value = ImportUi.Running(name, done, total, found)

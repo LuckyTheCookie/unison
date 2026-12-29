@@ -143,20 +143,25 @@ class YouTubeEngine(
     }
 
     suspend fun resolve(videoId: String): ResolvedStream {
-        cached(videoId)?.let { return it }
+        val wanted = quality()
+        cached(videoId, wanted)?.let { return it }
         if (videoId in ageGated && signedInCookie() == null) throw AgeRestrictedException()
         return locks.getOrPut(videoId) { Mutex() }.withLock {
-            cached(videoId) ?: extract(videoId).also {
-                streams[videoId] = it
+            cached(videoId, wanted) ?: extract(videoId).also {
+                // Réglage changé pendant la recherche : on ne sait plus à quelle qualité est ce flux, il n'est pas gardé.
+                if (quality() == wanted) streams[streamKey(videoId, wanted)] = it
                 if (streams.size > 64) streams.values.removeIf { s -> s.expiresAtMs < nowMs() }
             }
         }
     }
 
-    private fun cached(videoId: String) = streams[videoId]?.takeIf { it.expiresAtMs - nowMs() > EXPIRY_MARGIN_MS }
+    /** Une adresse vaut pour une qualité : après un changement de réglage, le titre est redemandé. */
+    private fun streamKey(videoId: String, q: Quality) = "$videoId|$q"
+
+    private fun cached(videoId: String, q: Quality) = streams[streamKey(videoId, q)]?.takeIf { it.expiresAtMs - nowMs() > EXPIRY_MARGIN_MS }
 
     fun invalidate(videoId: String) {
-        streams.remove(videoId)
+        Quality.entries.forEach { streams.remove(streamKey(videoId, it)) }
     }
 
     private val cachesLock = Mutex()
@@ -235,6 +240,9 @@ class YouTubeEngine(
                 val cookie = signedInCookie() ?: throw AgeRestrictedException(cause = e)
                 return@withContext extractSignedIn(videoId, cookie)
             }
+            // Une panne de réseau n'est pas un titre indisponible : le lecteur doit réessayer.
+            val network = if (e is StreamResolveException) e.reason == StreamResolveException.Reason.NETWORK else e is java.io.IOException
+            if (network) throw java.io.IOException("YouTube Music injoignable", e)
             throw StreamUnavailableException(tr(R.string.track_unavailable), e)
         } ?: throw StreamUnavailableException(tr(R.string.track_unavailable))
         s.toResolved(videoId)
