@@ -165,7 +165,7 @@ internal class MixEntry(val key: String, val title: String, val subtitle: String
 private fun CarouselItemDrawInfo.openness(): Float = if (maxSize <= minSize) 1f else ((size - minSize) / (maxSize - minSize)).coerceIn(0f, 1f)
 
 /** Le texte suit le bord visible de l'élément, et s'efface quand il n'y a plus la place de le lire. */
-private fun Modifier.followMask(info: CarouselItemDrawInfo) = graphicsLayer {
+internal fun Modifier.followMask(info: CarouselItemDrawInfo) = graphicsLayer {
     translationX = info.maskRect.left
     alpha = ((info.openness() - 0.55f) / 0.35f).coerceIn(0f, 1f)
 }

@@ -1,5 +1,14 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.rememberLazyListState
+import fr.lulu.unison.ui.components.ExpressiveLinkRow
+import fr.lulu.unison.ui.components.inBlock
+import fr.lulu.unison.ui.components.Spot
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.ui.res.stringResource
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.i18n.trackCountLabel
@@ -100,15 +109,40 @@ fun LibraryScreen(vm: AppViewModel) {
     val account by vm.account.session.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
-        item(key = "head") {
+    val list = rememberLazyListState()
+    // En Material 3, la grande forme du titre passe sous l'heure : la liste commence tout en haut.
+    val statusBar = if (expressive) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+    LazyColumn(Modifier.fillMaxSize().then(if (expressive) Modifier else Modifier.statusBarsPadding()), list, PaddingValues(top = statusBar, bottom = LocalBottomInset.current + 24.dp)) {
+        if (expressive) item(key = "head") {
+            ExpressiveTabHead(stringResource(R.string.tab_library), MaterialShapes.Clover8Leaf) {
+                IconBtn(R.drawable.ic_search_line, stringResource(R.string.search_your_library), nav.librarySearch, size = 52.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer, background = MaterialTheme.colorScheme.secondaryContainer)
+            }
+        } else item(key = "head") {
             Row(Modifier.fillMaxWidth().padding(start = Space.Gutter, end = Space.Gutter, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tab_library), style = Type.Hero, color = Ink.Primary, modifier = Modifier.weight(1f))
                 IconBtn(R.drawable.ic_search_line, stringResource(R.string.search_your_library), nav.librarySearch, background = Ink.Fill, size = 44.dp, iconSize = 22.dp)
             }
         }
-        item(key = "mix") { MixCard(mixing, onPlay = vm::playMix) }
+        item(key = "mix") { if (expressive) ExpressiveMixCard(mixing, onPlay = vm::playMix) else MixCard(mixing, onPlay = vm::playMix) }
         item {
+            if (expressive) {
+                val done = downloads.count { it.state == fr.lulu.unison.library.DownloadState.DONE }
+                val waiting = downloads.size - done
+                return@item Shelves(
+                    listOf(
+                        Shelf(R.drawable.ic_heart_fill, stringResource(R.string.favorites), tracksOrNone(favorites.size), MaterialShapes.Cookie9Sided, nav.favorites),
+                        Shelf(R.drawable.ic_history_line, stringResource(R.string.history), tracksOrNone(history.size), MaterialShapes.Clover4Leaf, nav.history),
+                        Shelf(
+                            R.drawable.ic_downloaded_fill, stringResource(R.string.download_channel),
+                            tracksOrNone(done) + if (waiting > 0) stringResource(R.string.downloads_in_progress_suffix, waiting) else "", MaterialShapes.Sunny, nav.downloads,
+                        ),
+                        Shelf(
+                            R.drawable.ic_phone_line, stringResource(R.string.my_files),
+                            if (localTracks.isEmpty()) stringResource(R.string.the_music_on_your_phone) else tracksOrNone(localTracks.size), MaterialShapes.Gem, nav.localFiles,
+                        ),
+                    ),
+                )
+            }
             LibraryRow(stringResource(R.string.favorites), tracksOrNone(favorites.size), onClick = nav.favorites) { GeneratedCover(R.drawable.ic_heart_fill, FavoritesColors, 54.dp) }
             LibraryRow(stringResource(R.string.history), tracksOrNone(history.size), onClick = nav.history) { GeneratedCover(R.drawable.ic_history_line, HistoryColors, 54.dp) }
             val downloaded = downloads.count { it.state == fr.lulu.unison.library.DownloadState.DONE }
@@ -125,7 +159,10 @@ fun LibraryScreen(vm: AppViewModel) {
             ) { GeneratedCover(R.drawable.ic_phone_line, LocalFilesColors, 54.dp) }
         }
         smart?.let { lists -> item(key = "smart") { SmartPlaylistRow(lists) } }
-        item {
+        if (expressive) item {
+            SectionHeader(stringResource(R.string.playlists))
+            PlaylistButtons(onNew = { creating = true }, onImport = nav.import)
+        } else item {
             Row(Modifier.fillMaxWidth().padding(end = Space.Gutter), verticalAlignment = Alignment.CenterVertically) {
                 SectionHeader(stringResource(R.string.playlists), Modifier.weight(1f))
                 IconBtn(R.drawable.ic_import_line, stringResource(R.string.import_a_library), nav.import, Modifier.padding(top = 16.dp, end = 8.dp), background = Ink.Fill, size = 40.dp, iconSize = 20.dp)
@@ -138,8 +175,8 @@ fun LibraryScreen(vm: AppViewModel) {
                 else stringResource(R.string.create_a_playlist),
                 style = Type.Body, color = Ink.Tertiary, modifier = Modifier.padding(horizontal = Space.Gutter)) }
         }
-        items(playlists, key = { "p${it.pid}" }) { p ->
-            LibraryRow(p.name, tracksOrNone(p.count), onClick = { nav.playlist(p.pid) }) {
+        itemsIndexed(playlists, key = { _, it -> "p${it.pid}" }) { i, p ->
+            LibraryRow(p.name, tracksOrNone(p.count), Spot.of(i, playlists.size), onClick = { nav.playlist(p.pid) }) {
                 if (p.cover.isNullOrBlank()) GeneratedCover(R.drawable.ic_queue_line, PlaylistColors, 54.dp) else Cover(p.cover, 54.dp, shape = Radius.Control)
             }
         }
@@ -155,13 +192,14 @@ fun LibraryScreen(vm: AppViewModel) {
         }
         if (saved.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.saved_albums_and_playlists)) }
-            items(saved, key = { "s${it.browseId}" }) { s ->
-                LibraryRow(s.title, s.subtitle.ifBlank { if (s.isAlbum) stringResource(R.string.album) else stringResource(R.string.playlist) }, onClick = { nav.collection(s.browseId) }) {
+            itemsIndexed(saved, key = { _, it -> "s${it.browseId}" }) { i, s ->
+                LibraryRow(s.title, s.subtitle.ifBlank { if (s.isAlbum) stringResource(R.string.album) else stringResource(R.string.playlist) }, Spot.of(i, saved.size), onClick = { nav.collection(s.browseId) }) {
                     Cover(s.thumbnail, 54.dp, shape = Radius.Control)
                 }
             }
         }
     }
+    if (expressive) StatusBarScrim(statusBar, list)
     if (creating) TextPrompt(stringResource(R.string.new_playlist), stringResource(R.string.playlist_name), confirm = stringResource(R.string.create), onDismiss = { creating = false }) { name ->
         creating = false; vm.createPlaylist(name)
     }
@@ -170,7 +208,8 @@ fun LibraryScreen(vm: AppViewModel) {
 private fun tracksOrNone(n: Int) = if (n == 0) tr(R.string.no_tracks) else trackCountLabel(n)
 
 @Composable
-private fun LibraryRow(title: String, subtitle: String, onClick: () -> Unit, cover: @Composable () -> Unit) {
+private fun LibraryRow(title: String, subtitle: String, spot: Spot = Spot.ONLY, onClick: () -> Unit, cover: @Composable () -> Unit) {
+    if (expressive) return ExpressiveLinkRow(title, subtitle, spot, onClick, Modifier.inBlock(), cover)
     Row(
         Modifier.fillMaxWidth().height(72.dp).pressable(scale = 0.985f, onClick = onClick).padding(horizontal = Space.Gutter),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +260,17 @@ internal fun LocalList(
                     trackPanel(tracks, vm, snap.anchor.item?.track?.id, snap.anchor.playing, numbered = false, onMore = { t -> onMore(tracks.indexOf(t), t) }, shown = shown, selection = selection, from = from)
                     return@LazyColumn
                 }
-                item {
+                if (expressive) item {
+                    val here = snap.anchor.playing && tracks.any { it.id == snap.anchor.item?.track?.id }
+                    ExpressiveCollectionHeader(
+                        title, "", listOf(tracksOrNone(tracks.size)), here, tracks.isNotEmpty(), { vm.playAll(tracks, from = from) }, { vm.playAll(tracks, shuffle = true, from = from) }, cover = cover,
+                    ) {
+                        GlassButton(null, { vm.addAllToQueue(tracks) }, icon = R.drawable.ic_queue_line, enabled = tracks.isNotEmpty())
+                        if (downloadable) DownloadAllButton(tracks, vm)
+                        if (onBlindTest != null) GlassButton(stringResource(R.string.blind_test), onBlindTest, icon = R.drawable.ic_sparkles_fill, enabled = tracks.size >= 4)
+                    }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Space.Gutter), horizontalAlignment = Alignment.CenterHorizontally) { extra?.invoke() }
+                } else item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = Space.Gutter), horizontalAlignment = Alignment.CenterHorizontally) {
                         cover()
                         Spacer(Modifier.height(18.dp))
