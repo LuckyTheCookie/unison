@@ -238,14 +238,23 @@ class HostSession(
     suspend fun unshare() {
         val t = transport ?: return
         transport = null
-        accepting?.cancel(); accepting = null
-        _joinInfo.value = null
+        val job = accepting
+        accepting = null
+        _joinInfo.value = null // dès ici, [handle] renvoie lui-même un invité qui finirait d'entrer
         withContext(NonCancellable) {
-            peers.values.forEach { runCatching { it.send(Msg.Bye); it.close() } }
+            val leaving = peers.values.toList()
             peers.clear()
+            // L'adieu part avant de couper l'accueil, qui ferme les liens. En parallèle : un lien mort ne retarde pas les autres.
+            coroutineScope { leaving.forEach { launch { bye(it) } } }
+            job?.cancel()
             runCatching { t.stop() }
         }
         mutate { it.solo(me).copy(version = it.version + 1) }
+    }
+
+    private suspend fun bye(conn: Connection) = withContext(NonCancellable) {
+        withTimeoutOrNull(BYE_MS) { runCatching { conn.send(Msg.Bye) } }
+        runCatching { conn.close() }
     }
 
     private suspend fun handle(conn: Connection, info: JoinInfo) {
@@ -281,6 +290,8 @@ class HostSession(
         // Le Welcome part avant toute diffusion d'état vers ce lien.
         conn.send(Msg.Welcome(member.id, state.value.forGuests(member.id), if (asks) info.secret else ""))
         peers.put(member.id, conn)?.let { old -> scope.launch { old.close() } }
+        // La session s'est refermée pendant son entrée : [unshare] ne l'a peut-être pas vu.
+        if (_joinInfo.value !== info) { peers.remove(member.id, conn); bye(conn); return }
         conn.send(Msg.State(state.value.forGuests(member.id))) // rattrape un éventuel changement entre-temps
         try {
             for (msg in conn.incoming) when (msg) {
@@ -331,6 +342,7 @@ class HostSession(
     private companion object {
         const val OVERDUE_WITH_PLAYER_MS = 4_000L
         const val PROOF_MS = 10_000L
+        const val BYE_MS = 1_000L
         /** Les six essais de l'app PC s'étalent sur une vingtaine de secondes. */
         const val REMOVED_MS = 30_000L
     }

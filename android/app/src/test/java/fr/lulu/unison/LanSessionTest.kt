@@ -10,6 +10,7 @@ import fr.lulu.unison.net.TransportException
 import fr.lulu.unison.session.ClientSession
 import fr.lulu.unison.session.Cmd
 import fr.lulu.unison.session.HostSession
+import fr.lulu.unison.session.LinkStatus
 import fr.lulu.unison.session.Msg
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,6 +83,24 @@ class LanSessionTest {
         assertEquals("c", alone.anchor.item?.track?.id)
         assertNull(host.joinInfo.value)
         guest.leave()
+        host.close()
+    }
+
+    @Test fun closingTheSessionTellsEveryGuest() = runBlocking {
+        val transport = LanHost()
+        val (ip, port) = transport.start()
+        val info = JoinInfo("sess9999", "s3cret", "Hôte", TransportKind.LAN, ip, port)
+        val host = HostSession(Member("host", "Hôte", 1, isHost = true))
+        host.share(transport, info)
+        val guests = (1..4).map { ClientSession.join(LanClient(), info, Member("g$it", "Invité $it", it)) }
+        withTimeout(5_000) { host.snapshot.first { it.members.size == 5 } }
+        host.unshare()
+        // Le premier changement d'état du lien est la fin annoncée, pas une reconnexion.
+        guests.forEach { g ->
+            val status = withTimeout(5_000) { g.status.first { it != LinkStatus.Connected } }
+            assertTrue("$status", status is LinkStatus.Lost)
+        }
+        guests.forEach { it.leave() }
         host.close()
     }
 
