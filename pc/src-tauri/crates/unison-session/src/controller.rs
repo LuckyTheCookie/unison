@@ -962,6 +962,8 @@ impl Controller {
             if let (Some((tok, p)), true) = (pos, go) {
                 if Some(tok) == cur_tok && !st.loading {
                     heard = Self::count_listen(st, p);
+                    let anchor = &st.snap.anchor;
+                    let reconciled = (anchor.position_ms, anchor.host_time_ms, anchor.playing) == st.last_anchor;
                     let want = st.snap.anchor.position_at(host_now);
                     let drift = p - want;
                     if st.snap.shared() {
@@ -982,8 +984,9 @@ impl Controller {
                                 self.engine.seek(want.max(0) as u64);
                             }
                         }
-                    } else if !matches!(st.role, Role::Guest) && drift.abs() > 250 {
-                        // Seul, le lecteur fait foi : l'ancre se recale sur sa position réelle.
+                    } else if !matches!(st.role, Role::Guest) && drift.abs() > 250 && reconciled {
+                        // Seul, le lecteur fait foi : l'ancre se recale sur sa position réelle. Pas si elle vient de changer :
+                        // le saut demandé, que [reconcile] n'a pas encore transmis au moteur, serait effacé.
                         let uid = st.cur.as_ref().map(|c| c.1.clone());
                         if let Some(uid) = uid {
                             if self.logic.reanchor(&mut st.snap, &uid, p) {
@@ -1219,6 +1222,17 @@ mod tests {
         assert!(wait(&|| c.current_position().is_some_and(|p| p.1 > 100)), "titre jamais chargé");
         c.dispatch(Cmd::Seek { position_ms: 30_000 });
         assert!(wait(&|| c.current_position().is_some_and(|p| p.1 > 30_000)), "saut ignoré");
+        // Un battement tombe entre la demande de saut et son application : le saut n'est pas perdu.
+        {
+            let mut st = c.st.lock().unwrap();
+            st.snap.anchor.position_ms = 45_000;
+            st.snap.anchor.host_time_ms = system_now();
+        }
+        c.tick(false);
+        c.reconcile();
+        assert!(wait(&|| c.current_position().is_some_and(|p| p.1 > 45_000)), "saut perdu");
+        c.dispatch(Cmd::Seek { position_ms: 30_000 });
+        assert!(wait(&|| c.current_position().is_some_and(|p| (30_000..40_000).contains(&p.1))), "saut ignoré");
         let token = c.st.lock().unwrap().cur.as_ref().unwrap().0;
         c.engine.stop();
         assert!(wait(&|| c.engine.position().is_none()));
