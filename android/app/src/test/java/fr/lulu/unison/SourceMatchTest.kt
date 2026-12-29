@@ -13,6 +13,7 @@ import fr.lulu.unison.source.SourceResolver
 import fr.lulu.unison.source.StreamGuard
 import fr.lulu.unison.source.StreamInfo
 import fr.lulu.unison.source.StreamRequest
+import fr.lulu.unison.source.TrackMatcher
 import fr.lulu.unison.source.TrackRef
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -20,8 +21,10 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -85,5 +88,50 @@ class SourceRowAfterRestartTest {
         s.prepare("r1", " ", "A")
         assertNull(s.stream("r1", StreamRequest.Best))
         assertEquals(0, server.requestCount)
+    }
+}
+
+/** Parties, mouvements et réenregistrements : même titre « propre », autre morceau. */
+class TrackMatcherPartsTest {
+    private fun same(a: String, b: String): Boolean {
+        fun score(x: String, y: String) = TrackMatcher.score(TrackMatcher.Candidate(x, "A", 0), TrackMatcher.Candidate(y, "A", 0)) != null
+        assertEquals("$a / $b", score(a, b), score(b, a))
+        return score(a, b)
+    }
+
+    @Test fun otherPartsAreRejected() {
+        assertFalse(same("Song (Part I)", "Song (Part II)"))
+        assertFalse(same("Song, Pt. 1", "Song, Pt. 2"))
+        assertFalse(same("Song (Pt. 2)", "Song"))
+        assertFalse(same("Song - Partie 1", "Song - 2ème partie"))
+        assertFalse(same("Song [Vol. 1]", "Song [Vol. 3]"))
+        assertFalse(same("Song (Parts I-V)", "Song (Parts VI-IX)"))
+        assertFalse(same("Symphony No. 5 - I. Allegro", "Symphony No. 5 - II. Andante"))
+        assertFalse(same("Symphony No. 5 - 1. Allegro", "Symphony No. 5 - 2. Andante"))
+        assertFalse(same("Symphony No. 5 (1st movement)", "Symphony No. 5 (4th movement)"))
+    }
+
+    @Test fun samePartWrittenDifferently() {
+        assertTrue(same("Song (Part II)", "Song - Pt. 2"))
+        assertTrue(same("Song (Part Two)", "Song (Part 2) [2011 Remaster]"))
+        assertTrue(same("Song (Pts. 1-5)", "Song (Parts I-V)"))
+        assertTrue(same("Symphony No. 5 - IV. Finale", "Symphony No. 5 - 4. Finale"))
+    }
+
+    @Test fun reRecordingsAreRejected() {
+        assertFalse(same("Love Story", "Love Story (Taylor's Version)"))
+        assertFalse(same("Love Story", "Love Story (Taylor’s Version)"))
+        assertFalse(same("Song", "Song - Re-Recorded"))
+        assertFalse(same("Song", "Song (Rerecorded)"))
+        assertTrue(same("Love Story (Taylor's Version)", "Love Story - Taylor’s Version"))
+    }
+
+    @Test fun contextAloneIsStillTheSameRecording() {
+        assertTrue(same("Song", "Song (2011 Remaster)"))
+        assertTrue(same("Song", "Song - Remastered 2011"))
+        assertTrue(same("Song", "Song (Album Version)"))
+        assertTrue(same("Song - Single Version", "Song (Original Version)"))
+        assertTrue(same("Song", "Song (From \"Some Film, Vol. 2\")"))
+        assertTrue(same("Song", "Song - 2.0"))
     }
 }
