@@ -38,6 +38,8 @@ class SessionService : LifecycleService() {
         val manager = (application as UnisonApp).graph.sessions
         lifecycleScope.launch {
             combine(manager.snapshot, manager.status, Texts.locale) { s, st, _ -> s to st }.collect { (s, st) ->
+                // Le départ change encore la session : la notification reviendrait après l'arrêt du service.
+                if (!manager.together) return@collect
                 val title = if (manager.isHost) trn(R.plurals.n_your_session_people_short, s.members.size) else trn(R.plurals.n_session_of_people_short, s.members.size, s.hostName)
                 val text = when (st) {
                     is LinkStatus.Reconnecting -> tr(R.string.reconnecting)
@@ -50,10 +52,15 @@ class SessionService : LifecycleService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_LEAVE) {
-            lifecycleScope.launch { (application as UnisonApp).graph.sessions.leave() }
+        super.onStartCommand(intent, flags, startId)
+        val sessions = (application as UnisonApp).graph.sessions
+        lifecycleScope.launch {
+            if (intent?.action == ACTION_LEAVE) sessions.quit().join()
+            // Déjà parti : rien ne changera plus dans la session, donc personne d'autre n'arrêterait ce service.
+            if (!sessions.together) stopSelf(startId)
         }
-        return super.onStartCommand(intent, flags, startId)
+        // Une session ne survit pas à l'arrêt de l'app : relancé tout seul, le service n'aurait rien à garder en vie.
+        return START_NOT_STICKY
     }
 
     private fun channel() =
@@ -81,6 +88,8 @@ class SessionService : LifecycleService() {
 
     override fun onDestroy() {
         wifiLock?.release()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).cancel(ID)
         super.onDestroy()
     }
 
