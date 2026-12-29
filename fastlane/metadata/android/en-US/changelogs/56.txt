@@ -1,0 +1,1 @@
+Version 4: a new optional Material 3 look that takes its colors from each cover, Android Auto, car mode with passengers, and finding people nearby to listen together. Also fixes playback stuck after an error, leaving a session, lyrics, song matching and imports.
