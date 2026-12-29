@@ -21,6 +21,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import fr.lulu.unison.ui.theme.expressive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -89,7 +90,7 @@ private class PressScaleNode(var pressedScale: Float, enabled: Boolean) : Modifi
         job?.cancel()
         job = coroutineScope.launch {
             if (tap && current.value == 1f) current.animateTo(pressedScale, tween(TAP_MS))
-            current.animateTo(1f, PressSpring)
+            current.animateTo(1f, if (expressive) BouncySpring else PressSpring)
         }
     }
 
@@ -108,5 +109,8 @@ private class PressScaleNode(var pressedScale: Float, enabled: Boolean) : Modifi
         const val PRESS_DELAY_MS = 40L
         const val TAP_MS = 70
         val PressSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 520f)
+
+        /** Material 3 : le retour dépasse un peu avant de se poser. */
+        val BouncySpring = spring<Float>(dampingRatio = 0.45f, stiffness = 480f)
     }
 }

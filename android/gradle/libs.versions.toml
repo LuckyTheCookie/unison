@@ -25,6 +25,7 @@ camerax = "1.6.0"
 nearby = "19.5.1"
 backdrop = "2.0.1"
 reorderable = "3.1.0"
+materialColor = "6.1.0"
 junit = "4.13.2"
 benchmark = "1.5.0"
 profileinstaller = "1.4.1"
@@ -77,6 +78,7 @@ camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax"
 play-services-nearby = { module = "com.google.android.gms:play-services-nearby", version.ref = "nearby" }
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialColor" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }

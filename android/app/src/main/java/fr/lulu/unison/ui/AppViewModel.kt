@@ -94,6 +94,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -117,6 +119,7 @@ import kotlinx.coroutines.withContext
 import fr.lulu.unison.wrapped.Wrapped
 import fr.lulu.unison.wrapped.WrappedCard
 import fr.lulu.unison.wrapped.WrappedPeriod
+import fr.lulu.unison.ui.theme.SkinController
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
@@ -230,6 +233,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
     /** Images à montrer dans le lecteur : la pochette de l'album à la place de la miniature d'un clip. */
     val playerCovers: StateFlow<PlayerCovers> = covers.shown
+
+    /** L'habillage de l'app, repeint à chaque titre avec les couleurs de sa pochette en mode Material 3. */
+    val skin = SkinController(app, viewModelScope).also {
+        // La préférence elle-même, pas `settings` : ses valeurs par défaut feraient passer l'app par l'autre habillage.
+        // Tant que la pochette d'un titre est cherchée, les couleurs du précédent restent.
+        val cover = combine(currentItem, playerCovers, ::Pair).filter { (item, covers) -> !covers.waiting(item?.track) }
+            .map { (item, covers) -> covers.of(item?.track) }.onStart { emit(null) }
+        it.start(graph.prefs.settings.map { s -> s.material3 }, cover)
+    }
 
     init {
         // Toute la rangée du lecteur : la pochette est prête quand le titre arrive. Rien pendant un blind test.
@@ -1346,6 +1358,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setBassBoost(on: Boolean) = viewModelScope.launch { graph.prefs.setBassBoost(on) }
     fun setBassLevel(level: Int) = viewModelScope.launch { graph.prefs.setBassLevel(level) }
     fun setReduceMotion(on: Boolean) = viewModelScope.launch { graph.prefs.setReduceMotion(on) }
+    fun setMaterial3(on: Boolean) = viewModelScope.launch { graph.prefs.setMaterial3(on) }
 
     // --- Sources audio ---
 

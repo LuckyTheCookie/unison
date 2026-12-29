@@ -207,7 +207,7 @@ internal fun ConnectStep(number: Int, title: String, detail: String, done: Boole
             Modifier.size(32.dp).clip(CircleShape).background(if (done) Ink.Accent else if (now) Color.White else Ink.FillStrong),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Glyph(R.drawable.ic_check_line, tint = Color.Black, size = 20.dp)
+            if (done) Glyph(R.drawable.ic_check_line, tint = Ink.OnAccent, size = 20.dp)
             else Text("$number", style = Type.Label, color = if (now) Color.Black else Ink.Primary)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
