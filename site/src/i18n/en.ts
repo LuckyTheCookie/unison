@@ -19,7 +19,7 @@ export const en: Dict = {
     langSwitch: 'FR',
   },
   hero: {
-    headline: ['Same song.', 'Same second.'],
+    headline: ['You’re late,', 'Unison never is.'],
     lead: 'Unison is a free, open-source music player for your phone and your computer. Listen alone, or with your friends at the same instant.',
     primary: 'Download Unison',
     secondary: 'See the code',

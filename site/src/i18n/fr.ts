@@ -17,7 +17,7 @@ export const fr = {
     langSwitch: 'EN',
   },
   hero: {
-    headline: ['Même musique.', 'Même seconde.'],
+    headline: ['Tu es en retard,', 'Unison jamais.'],
     lead: 'Unison est un lecteur de musique libre et gratuit, pour ton téléphone et ton ordinateur. Écoute seul, ou avec tes amis au même instant.',
     primary: 'Télécharger Unison',
     secondary: 'Voir le code',

@@ -36,7 +36,7 @@ body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;backgr
 h1{position:absolute;left:70px;top:150px;margin:0;font:600 124px/1 F}p{position:absolute;left:76px;top:315px;margin:0;font:800 50px/1.15 M;letter-spacing:-.03em}
 p b{display:block;color:#ff6fb5}p i{display:block;font-style:normal;color:#7fd8ff}
 svg{position:absolute;left:500px;top:40px;width:760px}.phone{position:absolute;box-sizing:border-box;padding:9px;border-radius:36px;background:#0a0614;overflow:hidden}.phone img{display:block;width:100%;border-radius:28px}
-</style><h1>Unison</h1><p><b>Même musique.</b><i>Même seconde.</i></p>
+</style><h1>Unison</h1><p><b>Tu es en retard,</b><i>Unison jamais.</i></p>
 <svg viewBox="80 30 840 560" fill="none" stroke-width="66">${ring(360, '#ff6fb5')}${ring(640, '#7fd8ff')}</svg>
 ${phone('home', 'width:220px;left:610px;top:190px')}${phone('lyrics', 'width:220px;left:930px;top:190px')}${phone('player', 'width:260px;left:750px;top:80px')}`;
 const work = await mkdtemp(join(tmpdir(), 'unison-og-'));
