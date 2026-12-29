@@ -1,5 +1,9 @@
 package fr.lulu.unison.widget
 
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
+import fr.lulu.unison.ui.theme.CoverSeed
+import fr.lulu.unison.ui.theme.Look
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -36,7 +40,13 @@ class Widgets(
     private val library: Library,
     private val smart: SmartPlaylistStore,
     private val scope: CoroutineScope,
+    look: Flow<Look>,
 ) {
+    /** Null dans l'habillage d'Unison. La pochette d'un blind test donnerait la réponse : ses couleurs aussi. */
+    private val colors: Flow<WidgetColors?> = combine(
+        look.distinctUntilChanged(), sessions.snapshot.map { s -> s.anchor.item?.track?.cover.takeIf { s.blind == null } }.distinctUntilChanged(),
+    ) { chosen, cover -> chosen to cover }
+        .mapLatest { (chosen, cover) -> WidgetColors.of(chosen, if (chosen.material3) CoverSeed.load(context, cover) else 0) }
     private val manager: AppWidgetManager? = AppWidgetManager.getInstance(context)
     private val covers = LruCache<String, Bitmap>(12)
     private var backdrop: Pair<String, Bitmap>? = null
@@ -52,8 +62,8 @@ class Widgets(
 
     fun start() {
         checkPlaced()
-        follow(playerPlaced, player, ::showPlayer)
-        follow(listsPlaced, tiles, ::showLists)
+        follow(playerPlaced, combine(player, colors) { a, b -> a to b }) { (state, c) -> showPlayer(state, c) }
+        follow(listsPlaced, combine(tiles, colors) { a, b -> a to b }) { (list, c) -> showLists(list, c) }
     }
 
     private fun <T> follow(placed: Flow<Boolean>, states: Flow<T>, show: suspend (T) -> Unit) = scope.launch {
@@ -76,8 +86,8 @@ class Widgets(
     private fun count(widget: Class<*>) = runCatching { manager?.getAppWidgetIds(ComponentName(context, widget))?.size }.getOrNull() ?: 0
 
     /** Android demande un dessin : widget qu'on vient de poser, téléphone redémarré, app mise à jour. */
-    suspend fun drawPlayer() { checkPlaced(); showPlayer(player.first()) }
-    suspend fun drawLists() { checkPlaced(); showLists(tiles.first()) }
+    suspend fun drawPlayer() { checkPlaced(); showPlayer(player.first(), colors.first()) }
+    suspend fun drawLists() { checkPlaced(); showLists(tiles.first(), colors.first()) }
 
     private fun push(widget: Class<*>, views: RemoteViews) {
         // Le dernier widget a pu être retiré entre-temps.
@@ -85,13 +95,22 @@ class Widgets(
         manager?.updateAppWidget(ComponentName(context, widget), views)
     }
 
-    private fun showLists(tiles: List<ListTile>) = push(ListsWidget::class.java, ListsWidgetViews.build(context, tiles))
+    private fun showLists(tiles: List<ListTile>, colors: WidgetColors?) = push(ListsWidget::class.java, ListsWidgetViews.build(context, tiles, colors))
 
-    private suspend fun showPlayer(state: PlayerWidgetState) {
+    private suspend fun showPlayer(state: PlayerWidgetState, colors: WidgetColors?) {
         // Les boutons suivent tout de suite ; une pochette lente à venir (réseau) arrive ensuite.
         val quick = withTimeoutOrNull(QUICK_MS) { art(state) }
-        push(PlayerWidget::class.java, PlayerWidgetViews.build(context, state, quick ?: ready(state)))
-        if (quick == null) push(PlayerWidget::class.java, PlayerWidgetViews.build(context, state, withTimeoutOrNull(SLOW_MS) { art(state) } ?: ready(state)))
+        push(PlayerWidget::class.java, PlayerWidgetViews.build(context, state, shaped(state, quick ?: ready(state), colors), colors))
+        if (quick == null) push(PlayerWidget::class.java, PlayerWidgetViews.build(context, state, shaped(state, withTimeoutOrNull(SLOW_MS) { art(state) } ?: ready(state), colors), colors))
+    }
+
+    /** Les mêmes images, découpées en formes si l'habillage est Material 3. */
+    private suspend fun shaped(state: PlayerWidgetState, art: PlayerWidgetArt, colors: WidgetColors?): PlayerWidgetArt {
+        if (colors == null) return art
+        return PlayerWidgetArt(
+            cover = art.cover?.let { WidgetArt.cut(it, state.track?.id.orEmpty()) },
+            next = art.next.mapValues { (url, image) -> WidgetArt.cut(image, state.next.firstOrNull { it.track.cover == url }?.track?.id.orEmpty()) },
+        )
     }
 
     private suspend fun art(state: PlayerWidgetState): PlayerWidgetArt = coroutineScope {

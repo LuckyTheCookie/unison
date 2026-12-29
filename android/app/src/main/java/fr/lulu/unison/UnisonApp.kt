@@ -329,7 +329,7 @@ class AppGraph(private val app: Application) {
         s.anchor.item?.track?.let { library.setFavorite(it, it.id !in library.favoriteIds.first()) }
     }
 
-    val widgets = Widgets(app, sessions, library, smartPlaylists, scope)
+    val widgets = Widgets(app, sessions, library, smartPlaylists, scope, prefs.settings.map { it.look })
 
     private val autoQueue = AutoQueue(sessions.local, catalog, scope, subscriptions, { hidden.value }, { hiddenArtistNames.value }, connectivity.online) { settings.value.preferMyArtists }
 

@@ -1,5 +1,6 @@
 package fr.lulu.unison
 
+import fr.lulu.unison.ui.components.Spot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -123,6 +124,13 @@ class SkinTest {
         val icons = R.drawable::class.java.fields.filter { it.name.startsWith("ic_") && it.name !in setOf("ic_launcher_background", "ic_launcher_foreground", "ic_notification") }
         assertTrue(icons.size > 60)
         icons.forEach { assertNotEquals("${it.name} n'a pas d'équivalent dans Symbols.kt", it.getInt(null), Symbols.bold(it.getInt(null))) }
+    }
+
+    /** Les blocs collés : grands arrondis aux bouts seulement. */
+    @Test fun segmentsKnowTheirPlace() {
+        assertEquals(listOf(Spot.ONLY), List(1) { Spot.of(it, 1) })
+        assertEquals(listOf(Spot.FIRST, Spot.LAST), List(2) { Spot.of(it, 2) })
+        assertEquals(listOf(Spot.FIRST, Spot.MIDDLE, Spot.MIDDLE, Spot.LAST), List(4) { Spot.of(it, 4) })
     }
 
     private fun contrast(a: Color, b: Color): Float = (max(a.luminance(), b.luminance()) + 0.05f) / (min(a.luminance(), b.luminance()) + 0.05f)

@@ -1,5 +1,10 @@
 package fr.lulu.unison.widget
 
+import fr.lulu.unison.ui.components.shapeFor
+import androidx.graphics.shapes.toPath
+import android.graphics.Shader
+import android.graphics.BitmapShader
+import android.graphics.Matrix
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -40,6 +45,17 @@ object WidgetArt {
         val size = minOf(side, px)
         return createBitmap(size, size).also {
             Canvas(it).drawBitmap(source, Rect(left, top, left + side, top + side), Rect(0, 0, size, size), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+    }
+
+    /** Pochette découpée dans une forme de Material, celle de [key] partout dans l'app. */
+    suspend fun cut(cover: Bitmap, key: String): Bitmap = withContext(Dispatchers.Default) {
+        val n = cover.width.toFloat()
+        val path = shapeFor(key).toPath().apply { transform(Matrix().apply { setScale(n, n) }) }
+        createBitmap(cover.width, cover.width).also {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            paint.shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            Canvas(it).drawPath(path, paint)
         }
     }
 

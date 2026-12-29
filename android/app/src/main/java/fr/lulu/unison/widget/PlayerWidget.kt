@@ -47,9 +47,14 @@ class PlayerWidgetArt(val cover: Bitmap? = null, val backdrop: Bitmap? = null, v
 
 internal object PlayerWidgetViews {
     /** Une mise en page par taille : Android choisit la plus proche qui tient, même quand on redimensionne. Il en accepte seize au plus. */
-    fun build(context: Context, state: PlayerWidgetState, art: PlayerWidgetArt): RemoteViews {
+    fun build(context: Context, state: PlayerWidgetState, art: PlayerWidgetArt, colors: WidgetColors? = null) = RemoteViews(sizes(context, state, art, colors))
+
+    internal fun sizes(context: Context, state: PlayerWidgetState, art: PlayerWidgetArt, colors: WidgetColors?): Map<SizeF, RemoteViews> {
         val sizes = LinkedHashMap<SizeF, RemoteViews>()
-        fun views(layout: Int) = RemoteViews(context.packageName, layout).apply { fill(context, state, art, small = layout == R.layout.widget_player_small) }
+        // En Material 3, d'autres mises en page : le lanceur garde les vues d'un dessin à l'autre, deux allures s'y mélangeraient.
+        fun views(layout: Int) = RemoteViews(context.packageName, if (colors != null) material(layout) else layout).apply {
+            fill(context, state, art, small = layout == R.layout.widget_player_small, colors)
+        }
         sizes[SizeF(110f, 40f)] = views(R.layout.widget_player_strip).apply { hide(R.id.widget_prev); hide(R.id.widget_next) }
         sizes[SizeF(215f, 40f)] = views(R.layout.widget_player_strip).apply { hide(R.id.widget_prev) }
         sizes[SizeF(290f, 40f)] = views(R.layout.widget_player_strip)
@@ -69,10 +74,10 @@ internal object PlayerWidgetViews {
             if (width == NARROW && rows > 3) continue
             sizes[SizeF(width, LARGE_BASE + rows * ROW)] = views(R.layout.widget_player_large).cover(if (width == NARROW) 80f else 86f).apply {
                 if (width == NARROW) hide(R.id.widget_prev)
-                fillQueue(context, state.next.take(rows), art)
+                fillQueue(context, state.next.take(rows), art, colors)
             }
         }
-        return RemoteViews(sizes)
+        return sizes
     }
 
     /** Hauteur de la mise en page haute sans aucune ligne, et celle d'une ligne (dp). */
@@ -81,16 +86,25 @@ internal object PlayerWidgetViews {
     /** Largeur où « précédent » laisse sa place. */
     private const val NARROW = 270f
 
+    private fun material(layout: Int) = when (layout) {
+        R.layout.widget_player_strip -> R.layout.widget_m3_strip
+        R.layout.widget_player_small -> R.layout.widget_m3_small
+        R.layout.widget_player_wide -> R.layout.widget_m3_wide
+        else -> R.layout.widget_m3_large
+    }
+
     private fun RemoteViews.hide(id: Int) = setViewVisibility(id, View.GONE)
 
-    private fun RemoteViews.fill(context: Context, state: PlayerWidgetState, art: PlayerWidgetArt, small: Boolean) {
+    private fun RemoteViews.fill(context: Context, state: PlayerWidgetState, art: PlayerWidgetArt, small: Boolean, colors: WidgetColors?) {
+        fun icon(id: Int) = colors?.icon(id) ?: id
+        colors?.let { paint(it) }
         setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context))
         val track = state.track
         setTextViewText(R.id.widget_title, track?.title ?: tr(if (state.blind) R.string.blind_test else R.string.widget_idle))
         setTextViewText(R.id.widget_artist, track?.artist ?: if (state.blind) "" else tr(R.string.widget_idle_detail))
         // Le lanceur garde les vues d'un dessin à l'autre : tout est redit à chaque fois, même ce qui reprend sa valeur de départ.
         if (art.cover != null) setImageViewBitmap(R.id.widget_cover, art.cover) else setImageViewResource(R.id.widget_cover, R.drawable.widget_cover_empty)
-        if (!small) if (art.backdrop != null) setImageViewBitmap(R.id.widget_backdrop, art.backdrop) else setImageViewResource(R.id.widget_backdrop, 0)
+        if (!small && colors == null) if (art.backdrop != null) setImageViewBitmap(R.id.widget_backdrop, art.backdrop) else setImageViewResource(R.id.widget_backdrop, 0)
         // La platine tourne avec la musique. Comme les boutons plus bas, elle n'existe pas dans toutes les mises en page.
         setViewVisibility(R.id.widget_vinyl_spin, if (state.playing) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.widget_vinyl_still, if (state.playing) View.GONE else View.VISIBLE)
@@ -100,13 +114,14 @@ internal object PlayerWidgetViews {
             setViewVisibility(id, if (track == null) View.GONE else View.VISIBLE)
         }
         if (track == null) return
-        setImageViewResource(R.id.widget_play, if (state.playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill)
+        setImageViewResource(R.id.widget_play, icon(if (state.playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill))
+        if (colors != null) { setImageViewResource(R.id.widget_prev, icon(R.drawable.ic_prev_fill)); setImageViewResource(R.id.widget_next, icon(R.drawable.ic_next_fill)) }
         button(context, R.id.widget_play, if (state.playing) R.string.pause else R.string.play, if (state.playing) WidgetActions.PAUSE else WidgetActions.PLAY)
         button(context, R.id.widget_prev, R.string.previous, WidgetActions.PREVIOUS)
         button(context, R.id.widget_next, R.string.next_track, WidgetActions.NEXT)
         setBoolean(R.id.widget_next, "setEnabled", state.canSkip)
         setInt(R.id.widget_next, "setImageAlpha", if (state.canSkip) 255 else 90)
-        setImageViewResource(R.id.widget_heart, if (state.favorite) R.drawable.ic_heart_fill else R.drawable.ic_heart_line)
+        setImageViewResource(R.id.widget_heart, icon(if (state.favorite) R.drawable.ic_heart_fill else R.drawable.ic_heart_line))
         button(context, R.id.widget_heart, if (state.favorite) R.string.remove_from_favorites else R.string.add_to_favorites, WidgetActions.FAVORITE, track.id)
     }
 
@@ -115,11 +130,12 @@ internal object PlayerWidgetViews {
         setOnClickPendingIntent(id, WidgetActions.intent(context, action, value))
     }
 
-    private fun RemoteViews.fillQueue(context: Context, items: List<QueueItem>, art: PlayerWidgetArt) {
+    private fun RemoteViews.fillQueue(context: Context, items: List<QueueItem>, art: PlayerWidgetArt, colors: WidgetColors?) {
         setTextViewText(R.id.widget_next_label, tr(R.string.up_next))
         removeAllViews(R.id.widget_queue)
         for (item in items) {
-            val row = RemoteViews(context.packageName, R.layout.widget_player_row)
+            val row = RemoteViews(context.packageName, if (colors != null) R.layout.widget_m3_row else R.layout.widget_player_row)
+            if (colors != null) { row.setTextColor(R.id.widget_row_title, colors.text); row.setTextColor(R.id.widget_row_artist, colors.text) }
             row.setTextViewText(R.id.widget_row_title, item.track.title)
             row.setTextViewText(R.id.widget_row_artist, item.track.artist)
             art.next[item.track.cover]?.let { row.setImageViewBitmap(R.id.widget_row_cover, it) }
