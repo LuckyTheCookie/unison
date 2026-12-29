@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +142,12 @@ internal fun rememberLyricClock(vm: AppViewModel): State<Long> {
 /** Paroles synchronisées plein écran : la ligne chantée au tiers haut, les autres estompées et floutées. */
 @Composable
 internal fun SyncedLyrics(lyrics: Lyrics, vm: AppViewModel) {
+    // Un autre titre repart du haut, sans le défilement du précédent.
+    key(lyrics) { SyncedLyricsList(lyrics, vm) }
+}
+
+@Composable
+private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
     val clock = rememberLyricClock(vm)
     val active by remember(lyrics) { derivedStateOf { lyrics.indexAt(clock.value + LEAD_MS) } }
     val state = rememberLazyListState()
@@ -157,12 +164,14 @@ internal fun SyncedLyrics(lyrics: Lyrics, vm: AppViewModel) {
     BoxWithConstraints(Modifier.fillMaxSize().fadeEdges()) {
         val top = maxHeight * 0.26f
         LaunchedEffect(active, browsing) {
-            if (active < 0 || browsing) return@LaunchedEffect
-            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
+            if (browsing) return@LaunchedEffect
+            // Avant la première ligne (titre relancé, retour au début), on remonte en haut.
+            val target = active.coerceAtLeast(0)
+            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
             if (item != null && !reduce) {
                 state.animateScrollBy(item.offset.toFloat(), tween(700, easing = Motion.Ease))
             } else {
-                state.scrollToItem(active)
+                state.scrollToItem(target)
             }
         }
         LazyColumn(state = state, contentPadding = PaddingValues(top = top, bottom = maxHeight * 0.6f), modifier = Modifier.fillMaxSize()) {
