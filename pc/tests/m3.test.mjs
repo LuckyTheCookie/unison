@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
@@ -61,4 +62,14 @@ test("covers are resized only where YouTube can do it", () => {
   assert.equal(coverAt("https://i.ytimg.com/vi/x/hq720.jpg", 544), "https://i.ytimg.com/vi/x/hq720.jpg");
   assert.equal(coverAt("asset://localhost/a.png", 544), "asset://localhost/a.png");
   assert.equal(coverAt(undefined, 10), "");
+});
+
+test("no component shares its name with a module, which Windows cannot tell apart", () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${dir}/${f.name}`) : [`${dir}/${f.name}`]));
+  const seen = new Map();
+  for (const file of walk("src")) {
+    const key = file.toLowerCase().replace(/\.(ts|js)$/, "");
+    assert.ok(!seen.has(key), `${file} et ${seen.get(key)}`);
+    seen.set(key, file);
+  }
 });

@@ -3,7 +3,7 @@
   import Queue from "./Queue.svelte";
   import Devices from "./Devices.svelte";
   import Sleep from "./Sleep.svelte";
-  import type { View } from "./shell.svelte";
+  import type { View } from "./layout.svelte";
   let { view, visible }: { view: View; visible: boolean } = $props();
 </script>
 

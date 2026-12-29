@@ -7,7 +7,7 @@
   import PanelView from "./PanelView.svelte";
   import Rail from "./Rail.svelte";
   import { remote } from "./remote.svelte";
-  import { shell, type View } from "./shell.svelte";
+  import { shell, type View } from "./layout.svelte";
   import { followCover } from "./theme.svelte";
   import { player } from "../player.svelte";
 

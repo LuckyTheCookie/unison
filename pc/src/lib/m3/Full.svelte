@@ -6,7 +6,7 @@
   import Shape from "./Shape.svelte";
   import Transport from "./Transport.svelte";
   import { decorFor, shapeFor } from "./shapes";
-  import type { View } from "./shell.svelte";
+  import type { View } from "./layout.svelte";
   import { player } from "../player.svelte";
   import { plural } from "../format";
 

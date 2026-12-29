@@ -7,7 +7,7 @@
   import type { IconName } from "./icons";
   import { remote } from "./remote.svelte";
   import { shapeFor } from "./shapes";
-  import { shell, type View } from "./shell.svelte";
+  import { shell, type View } from "./layout.svelte";
   import { player } from "../player.svelte";
 
   const t = $derived(player.current);

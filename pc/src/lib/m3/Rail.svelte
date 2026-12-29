@@ -2,7 +2,7 @@
   import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
-  import { shell } from "./shell.svelte";
+  import { shell } from "./layout.svelte";
 
   type Item = { href: string; label: string; short?: string; icon: IconName; on?: IconName; also?: string[] };
   const top: Item[] = [
