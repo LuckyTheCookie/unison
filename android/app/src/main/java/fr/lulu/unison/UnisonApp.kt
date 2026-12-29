@@ -24,6 +24,10 @@ import fr.lulu.unison.importer.Importer
 import fr.lulu.unison.auto.CarLibrary
 import fr.lulu.unison.auto.CarSource
 import fr.lulu.unison.auto.CarState
+import fr.lulu.unison.auto.VoiceAnswer
+import fr.lulu.unison.auto.VoiceRequest
+import fr.lulu.unison.library.LibraryEntry
+import fr.lulu.unison.library.LibrarySource
 import fr.lulu.unison.library.DownloadState
 import fr.lulu.unison.library.Library
 import fr.lulu.unison.library.LocalMusic
@@ -274,15 +278,43 @@ class AppGraph(private val app: Application) {
     val smartPlaylists = SmartPlaylistStore(library, wrapped, hiddenRecommendations, hiddenArtists)
 
     /** Ce qu'Android Auto affiche. */
-    val carLibrary = CarLibrary(object : CarSource {
+    private val carSource = object : CarSource {
         override suspend fun favorites() = library.favorites.first()
         override suspend fun playlists() = library.playlists.first()
         override suspend fun playlistTracks(pid: Long) = library.playlistTracks(pid).first().map { it.track.toTrack() }
         override suspend fun recent() = library.history.first()
         override suspend fun downloads() = library.allDownloads().filter { it.state == DownloadState.DONE }.map { it.track.toTrack() }
         override suspend fun smart() = smartPlaylists.load()
-        override fun playable(track: Track) = connectivity.online.value || downloads.isComplete(track.id) || localMusic.uri(track.id) != null
-    })
+        override suspend fun entries() = library.entries() + localMusic.tracks.value.map { LibraryEntry(it, LibrarySource.LocalFile) }
+        override fun playable(track: Track) = playableHere(track)
+    }
+    val carLibrary = CarLibrary(carSource)
+    val voice = VoiceRequest(
+        carSource,
+        catalog = { q -> withContext(Dispatchers.IO) { catalog.search(q, SearchFilter.SONGS) }.filterIsInstance<SongItem>().map { it.track } },
+        online = { connectivity.online.value },
+        canResume = { sessions.snapshot.value.let { it.anchor.item != null || it.queue.isNotEmpty() } },
+    )
+
+    /** Le titre peut se lire maintenant : réseau présent, titre téléchargé ou fichier du téléphone. */
+    fun playableHere(track: Track) = connectivity.online.value || downloads.isComplete(track.id) || localMusic.uri(track.id) != null
+
+    /** Lance ce qui est demandé de vive voix ; renvoie ce qu'il faut répondre si rien n'a pu partir. */
+    suspend fun playSaid(said: String): String? {
+        when (val answer = voice.answer(said)) {
+            is VoiceAnswer.Play -> launcher.launch(answer.what, here = true)
+            VoiceAnswer.Resume -> sessions.send(Cmd.Resume)
+            is VoiceAnswer.Sorry -> return answer.message
+        }
+        return null
+    }
+
+    /** Le cœur de la notification et de la voiture : ajoute le titre en cours aux favoris, ou l'en retire. */
+    suspend fun toggleFavorite() {
+        val s = sessions.snapshot.value
+        if (s.blind != null) return
+        s.anchor.item?.track?.let { library.setFavorite(it, it.id !in library.favoriteIds.first()) }
+    }
 
     val widgets = Widgets(app, sessions, library, smartPlaylists, scope)
 
