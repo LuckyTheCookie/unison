@@ -1,5 +1,12 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material3.MaterialShapes
+import fr.lulu.unison.ui.components.rememberSpin
+import fr.lulu.unison.ui.components.MorphingShape
+import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -254,6 +261,22 @@ fun BarChart(
     }
 }
 
+/**
+ * Les grandes formes du Wrapped en Material 3 : deux, derrière le texte, qui deviennent autre chose et tournent
+ * d'une page à l'autre. [page] choisit lesquelles, [colors] est la palette de la page.
+ */
+@Composable
+internal fun WrappedShapes(page: Int, colors: List<Color>) {
+    val glow by animateColorAsState(colors[2], tween(700), label = "forme")
+    val deep by animateColorAsState(colors[0], tween(700), label = "forme sombre")
+    val shapes = remember { listOf(MaterialShapes.Sunny, MaterialShapes.Flower, MaterialShapes.Cookie12Sided, MaterialShapes.SoftBurst, MaterialShapes.Clover8Leaf, MaterialShapes.Cookie7Sided) }
+    val spin = rememberSpin(true, periodMs = 45_000)
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        MorphingShape(shapes[page % shapes.size], { glow.copy(alpha = 0.34f) }, Modifier.align(Alignment.TopEnd).offset(120.dp, (-70).dp).requiredSize(360.dp)) { spin.value }
+        MorphingShape(shapes[(page + 2) % shapes.size], { deep }, Modifier.align(Alignment.BottomStart).offset((-130).dp, 60.dp).requiredSize(420.dp)) { -spin.value }
+    }
+}
+
 /** Couleurs de fond des pages du Wrapped : haut, bas, halo. */
 object WrappedPalette {
     val Intro = listOf(Color(0xFF2A0F6B), Color(0xFF080818), Color(0xFFFF4FA3))
@@ -270,11 +293,12 @@ object WrappedPalette {
 
 /** Gros texte des pages du Wrapped. */
 object WrappedType {
-    // Wrapped garde ses lettres et ses couleurs dans tous les habillages.
-    private val Base = ClassicType.hero.copy(fontFamily = Montserrat)
-    val Display = Base.copy(fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight(800))
-    val Big = Base.copy(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight(800))
-    val Mid = Base.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(700))
+    // Wrapped garde ses couleurs dans tous les habillages. En Material 3, il prend les lettres du thème, en plus grand.
+    private val Classic = ClassicType.hero.copy(fontFamily = Montserrat)
+    private val Base get() = if (expressive) Type.Hero else Classic
+    val Display get() = if (expressive) Base.copy(fontSize = 76.sp, lineHeight = 78.sp) else Base.copy(fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight(800))
+    val Big get() = Base.copy(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight(800))
+    val Mid get() = Base.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(700))
     val Lead = ClassicType.title.copy(fontSize = 18.sp, lineHeight = 24.sp)
 }
 
