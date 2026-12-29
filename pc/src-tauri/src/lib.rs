@@ -236,6 +236,7 @@ pub fn run() {
             commands::search_library,
             commands::home_shortcuts,
             commands::palette,
+            commands::cover_pixels,
             commands::home_personal,
             commands::set_tray_and_cookies,
             commands::sources,

@@ -12,8 +12,12 @@
   import UpdateBanner from "$lib/components/UpdateBanner.svelte";
   import { player } from "$lib/player.svelte";
   import { page } from "$app/state";
+  import { look } from "$lib/m3/look.svelte";
+  import { PAGES } from "$lib/m3/pages";
+  import Shell from "$lib/m3/Shell.svelte";
 
   let { children } = $props();
+  const Material = $derived(PAGES[page.route.id ?? ""]);
   onMount(() => { player.init(); });
 
   function key(e: KeyboardEvent) {
@@ -30,17 +34,25 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="ambient"></div>
-<Sidebar />
-<main>
-  {#key page.url.pathname}
-    <div class="view">{@render children()}</div>
-  {/key}
-</main>
-<div class="fade"></div>
+{#if look.material}
+  <Shell>
+    {#key page.url.pathname}
+      {#if Material}<div class="view m3-view"><div class="m3-in"><Material /></div></div>{:else}<div class="view">{@render children()}</div>{/if}
+    {/key}
+  </Shell>
+{:else}
+  <div class="ambient"></div>
+  <Sidebar />
+  <main>
+    {#key page.url.pathname}
+      <div class="view">{@render children()}</div>
+    {/key}
+  </main>
+  <div class="fade"></div>
+  <PlayerBar />
+  <NowPlaying />
+{/if}
 <ResumeBanner />
-<PlayerBar />
-<NowPlaying />
 <ContextMenu />
 <SelectionBar />
 <Toasts />
@@ -55,5 +67,6 @@
                 radial-gradient(50vw 45vh at 10% 110%, color-mix(in srgb, var(--c2) 18%, transparent), transparent 70%); }
   main { position: relative; z-index: 1; margin-left: calc(var(--sidebar) + 4px); height: 100vh; overflow-y: auto; scroll-behavior: smooth; }
   .fade { position: fixed; z-index: 25; left: calc(var(--sidebar) + 4px); right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70%); }
+  .m3-view { container-type: inline-size; } .m3-in { max-width: 1416px; margin: 0 auto; padding: 26px 28px 44px; }
   .view { animation: fade-up 0.45s var(--ease) both; }
 </style>

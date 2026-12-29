@@ -7,6 +7,7 @@
   import { colorInt, intColor } from "$lib/format";
   import type { Settings } from "$lib/types";
   import Account from "$lib/components/Account.svelte";
+  import { look } from "$lib/m3/look.svelte";
 
   let s = $state<Settings | null>(null);
   const colors = ["#8b5cf6", "#ec4899", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#ef4444"];
@@ -68,6 +69,12 @@
           <button class="swatch" class:on={intColor(s.color).toLowerCase() === c} style="background:{c}" aria-label={c} onclick={() => saveProfile(c)}></button>
         {/each}
       </div>
+    </section>
+
+    <section class="card glass">
+      <h2>Apparence</h2>
+      <p class="muted">Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours. Il est encore en chantier : certaines pages gardent leur ancienne disposition.</p>
+      <label class="toggle"><input type="checkbox" checked={look.material} onchange={(e) => look.set(e.currentTarget.checked)} /><span class="sw"></span>Interface Material 3 Expressive</label>
     </section>
 
     <section class="card glass">

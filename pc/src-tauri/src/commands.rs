@@ -1,7 +1,7 @@
 use crate::settings::Settings;
 use crate::AppState;
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 use unison_core::frecency::{self, PlayContext};
 use unison_core::lyrics::Lyrics;
 use unison_core::model::*;
@@ -456,18 +456,43 @@ pub fn home_shortcuts(s: State<'_, AppState>) -> R<Shortcuts> {
     Ok(Shortcuts { items: frecency::shortcuts(&rows, &cold, now, 7, 2) })
 }
 
+async fn cover_bytes(s: &State<'_, AppState>, url: &str) -> R<Vec<u8>> {
+    if !url.starts_with("https://") {
+        return Err("adresse invalide".into());
+    }
+    let bytes = s.ctl.yt.http().get(url).send().await.map_err(e)?.error_for_status().map_err(e)?.bytes().await.map_err(e)?;
+    if bytes.len() > MAX_COVER {
+        return Err("image trop grande".into());
+    }
+    Ok(bytes.to_vec())
+}
+
+const MAX_COVER: usize = 6 * 1024 * 1024;
+
+/// Les pixels d'une pochette en petit (RVB), d'où l'interface Material tire toute sa palette. Celles de « Mes fichiers »
+/// sont lues dans leur dossier, et nulle part ailleurs.
+#[tauri::command]
+pub async fn cover_pixels(app: tauri::AppHandle, s: State<'_, AppState>, url: String) -> R<tauri::ipc::Response> {
+    let pixels = if let Some(path) = url.strip_prefix("asset://localhost/") {
+        let path = urlencoding::decode(path).map_err(e)?.into_owned();
+        let covers = app.path().app_data_dir().map_err(e)?.join("covers");
+        tauri::async_runtime::spawn_blocking(move || {
+            let file = crate::palette::inside(&covers, std::path::Path::new(&path))?;
+            crate::palette::pixels(&std::fs::read(file).ok()?)
+        }).await.map_err(e)?
+    } else {
+        let bytes = cover_bytes(&s, &url).await?;
+        tauri::async_runtime::spawn_blocking(move || crate::palette::pixels(&bytes)).await.map_err(e)?
+    };
+    pixels.map(tauri::ipc::Response::new).ok_or_else(|| "image illisible".into())
+}
+
 #[tauri::command]
 pub async fn palette(s: State<'_, AppState>, url: String) -> R<crate::palette::Palette> {
     if let Some(p) = s.palettes.lock().unwrap().get(&url) {
         return Ok(p.clone());
     }
-    if !url.starts_with("https://") {
-        return Err("adresse invalide".into());
-    }
-    let bytes = s.ctl.yt.http().get(&url).send().await.map_err(e)?.error_for_status().map_err(e)?.bytes().await.map_err(e)?;
-    if bytes.len() > 6 * 1024 * 1024 {
-        return Err("image trop grande".into());
-    }
+    let bytes = cover_bytes(&s, &url).await?;
     let p = crate::palette::from_bytes(&bytes).ok_or("image illisible")?;
     let mut c = s.palettes.lock().unwrap();
     if c.len() > 200 {

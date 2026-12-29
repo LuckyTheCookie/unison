@@ -14,6 +14,9 @@ importers:
       '@lucide/svelte':
         specifier: ^1.89.0
         version: 1.89.0(svelte@5.60.2)
+      '@material/material-color-utilities':
+        specifier: 0.4.0
+        version: 0.4.0
       '@tauri-apps/api':
         specifier: ^2
         version: 2.13.0
@@ -83,6 +86,9 @@ packages:
     resolution: {integrity: sha512-O1343lq1/N/Iwi8z43ceUpa/7ZatvZYJf7EZNfCgQKlQ4pDXjpsDnEScpQDkDT8zFWCGdCYu+sET1503f/5nAw==}
     peerDependencies:
       svelte: ^5
+
+  '@material/material-color-utilities@0.4.0':
+    resolution: {integrity: sha512-dlq6VExJReb8dhjj3a/yTigr3ncNwoFmL5Iy2ENtbDX03EmNeOEdZ+vsaGrj7RTuO+mB7L58II4LCsl4NpM8uw==}
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -788,6 +794,8 @@ snapshots:
   '@lucide/svelte@1.89.0(svelte@5.60.2)':
     dependencies:
       svelte: 5.60.2
+
+  '@material/material-color-utilities@0.4.0': {}
 
   '@oxc-project/types@0.161.0': {}
 

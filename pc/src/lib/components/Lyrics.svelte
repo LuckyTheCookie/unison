@@ -4,6 +4,9 @@
   import type { LyricLine } from "../types";
   import { Mic2 } from "@lucide/svelte";
 
+  /** Vrai quand les paroles sont à l'écran. */
+  let { visible = player.nowPlayingOpen }: { visible?: boolean } = $props();
+
   let box: HTMLDivElement;
   let active = $state(-1);
   let userUntil = 0;
@@ -62,7 +65,7 @@
   // Le chant n'est suivi que lecteur ouvert : fermé, il reste monté mais caché sous l'écran. À chaque image pendant la
   // lecture ; à l'arrêt, quelques fois par seconde suffisent pour suivre une recherche.
   $effect(() => {
-    if (!player.nowPlayingOpen) return;
+    if (!visible) return;
     untrack(frame);
     if (!player.playing) {
       const id = setInterval(frame, 250);
