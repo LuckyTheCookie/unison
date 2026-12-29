@@ -25,6 +25,12 @@ interface MusicSource {
     /** Titres trouvés pour [query] ; leurs identifiants sont ceux de l'application (préfixés pour une source importée). */
     suspend fun search(query: String, limit: Int): List<Track>
 
+    /**
+     * Avant [stream], pour un titre gardé d'une session précédente : laisse la source retrouver, d'après [title] et
+     * [artist], ce qu'elle ne sait plus de [trackId]. Rien à faire pour la plupart des sources.
+     */
+    suspend fun prepare(trackId: String, title: String, artist: String) = Unit
+
     /** Flux du titre [trackId] (identifiant propre à la source), ou null quand la source ne l'a pas. */
     suspend fun stream(trackId: String, request: StreamRequest): StreamInfo?
 

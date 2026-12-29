@@ -87,6 +87,21 @@ class ManifestSource(
     }
 
     /**
+     * Sans `/stream`, l'adresse d'un titre n'est connue que par une recherche : après un redémarrage, on la refait.
+     * Seule la ligne qui porte exactement [trackId] est retenue, jamais un autre titre.
+     */
+    override suspend fun prepare(trackId: String, title: String, artist: String) {
+        if (config.streamEndpoint || title.isBlank() || rowStreams.containsKey(trackId)) return
+        if (streams["$trackId|$quality"]?.let { it.until > now() } == true) return
+        val queries = listOf("$title $artist", "${TrackMatcher.mainArtist(artist)} ${TrackMatcher.baseTitle(title)}")
+        for (query in queries.map { it.trim() }.distinctBy { it.lowercase() }) {
+            val row = rows(query).firstOrNull { it.trackId == trackId && it.streamUrl != null } ?: continue
+            rowStreams[trackId] = row
+            return
+        }
+    }
+
+    /**
      * Flux du titre [trackId] ; null quand la source ne l'a pas ou qu'il est refusé (chiffré, manifeste HLS,
      * adresse non sûre). Une panne lève [AddonException] : l'appelant passe alors à YouTube Music.
      */
@@ -104,7 +119,11 @@ class ManifestSource(
             } catch (e: AddonException.NotFound) {
                 null
             }
-        } else rowStreams[trackId]?.let { AddonFormat.stream(it.stream, it.streamUrl) }
+        } else {
+            // Pas de ligne en mémoire ne veut pas dire que la source n'a pas le titre : cette absence n'est pas gardée.
+            val row = rowStreams[trackId] ?: return null
+            AddonFormat.stream(row.stream, row.streamUrl)
+        }
         val info = parsed?.let { describe(trackId, it) }
         streams[key] = Entry(info, now() + if (info != null) STREAM_TTL_MS else MISS_TTL_MS)
         trim(streams, 128)
