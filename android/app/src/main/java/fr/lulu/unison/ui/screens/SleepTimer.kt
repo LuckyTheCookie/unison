@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.SheetGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -69,7 +70,7 @@ fun SleepTimerSheet(vm: AppViewModel, onDismiss: () -> Unit) {
             if (label == null) stringResource(R.string.the_music_fades_out_then_stops) else stringResource(R.string.stops, label),
             style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp),
         )
-        Column {
+        SheetGroup {
             SleepTimer.PRESETS_MIN.forEach { min ->
                 SheetAction(R.drawable.ic_time_line, if (min == 60) trn(R.plurals.n_hours, 1) else stringResource(R.string.minutes, min)) { vm.startSleepTimer(min); onDismiss() }
             }

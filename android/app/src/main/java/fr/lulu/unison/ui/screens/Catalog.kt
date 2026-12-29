@@ -1,5 +1,10 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.Page
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import fr.lulu.unison.ui.components.SEGMENT_GAP
+import fr.lulu.unison.ui.components.Spot
+import fr.lulu.unison.ui.components.SheetGroup
 import androidx.compose.ui.res.stringResource
 import fr.lulu.unison.library.PlayContext
 import androidx.compose.runtime.mutableStateOf
@@ -135,13 +140,14 @@ private fun CollectionMenu(item: YtItem, vm: AppViewModel, onDismiss: () -> Unit
     val kept = saved.any { it.browseId == id }
     Sheet(onDismiss) {
         Row(Modifier.padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(item.thumbnail, 52.dp, shape = Radius.Control)
+            Cover(item.thumbnail, if (expressive) 72.dp else 52.dp, shape = if (expressive) imageShape(item.title) else Radius.Control)
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(item.title, style = Type.Title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.subtitle, style = Type.Body, color = Ink.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        SheetGroup {
         SheetAction(R.drawable.ic_play_fill, stringResource(R.string.play)) { vm.playCollection(id); onDismiss() }
         SheetAction(R.drawable.ic_shuffle_line, stringResource(R.string.shuffle_play)) { vm.playCollection(id, shuffle = true); onDismiss() }
         SheetAction(R.drawable.ic_queue_line, stringResource(R.string.add_to_queue)) { vm.queueCollection(id); onDismiss() }
@@ -150,6 +156,7 @@ private fun CollectionMenu(item: YtItem, vm: AppViewModel, onDismiss: () -> Unit
             if (kept) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library), tint = if (kept) Ink.Accent else Ink.Primary,
         ) { vm.saveCollection(id); onDismiss() }
         SheetAction(R.drawable.ic_right_line, stringResource(R.string.open)) { onDismiss(); nav.collection(id) }
+        }
     }
 }
 
@@ -174,14 +181,16 @@ fun SectionBlock(content: Section, vm: AppViewModel) {
         val rows = if (songs.size >= 8) 4 else songs.size.coerceAtMost(4)
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
-            modifier = Modifier.fillMaxWidth().height(64.dp * rows),
-            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().height((if (expressive) 72.dp else 64.dp) * rows),
+            contentPadding = PaddingValues(horizontal = if (expressive) Space.Gutter else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (expressive) 12.dp else 0.dp),
         ) {
-            items(songs, key = { it.key }) { item ->
+            itemsIndexed(songs, key = { _, it -> it.key }) { i, item ->
                 TrackRow(
                     item.track,
                     onClick = { nav.open(item, vm, songs) },
                     modifier = Modifier.width(320.dp),
+                    spot = Spot.of(i % rows, minOf(rows, songs.size - i / rows * rows)),
                     current = item.track.id == currentId,
                     playing = playing,
                     onMore = { nav.trackMenu(item.track) },
@@ -276,7 +285,7 @@ fun LazyListScope.trackPanel(
             pos == rows.lastIndex -> androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
             else -> androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
         }
-        Box(Modifier.animateItem().padding(horizontal = Space.Gutter).clip(shape).background(Ink.Fill)) {
+        Box(Modifier.animateItem().padding(horizontal = Space.Gutter).then(if (expressive) Modifier.padding(bottom = SEGMENT_GAP) else Modifier.clip(shape).background(Ink.Fill))) {
             TrackRow(
                 track,
                 onClick = { if (selecting) selection!!.toggle(i) else vm.play(tracks, i, from) },
@@ -292,6 +301,7 @@ fun LazyListScope.trackPanel(
                 playing = playing,
                 subtitle = subtitleOf(track),
                 onMore = { onMore(track) },
+                spot = Spot.of(pos, rows.size),
             )
         }
     }
@@ -433,8 +443,7 @@ fun BrowseScreen(ref: BrowseRef, title: String, vm: AppViewModel) {
         value = Load.Loading
         value = vm.browse(ref.browseId, ref.params)
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(title, onBack = nav.back)
+    Page(title, nav.back, Modifier.fillMaxSize().statusBarsPadding()) {
         LoadBox(load, onRetry = { attempt++ }) { sections ->
             val items = remember(sections) { sections.flatMap { it.items }.unique() }
             if (items.isEmpty()) Notice(stringResource(R.string.nothing_to_show), icon = R.drawable.ic_music_line)

@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.theme.expressive
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -133,7 +134,7 @@ fun BoxScope.SelectionActions(
         fun done(action: () -> Unit) { action(); selection.clear() }
         Row(
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = LocalBottomInset.current + 10.dp)
-                .fillMaxWidth().clip(Radius.Panel).background(Ink.Sheet).border(0.5.dp, Ink.Hairline, Radius.Panel)
+                .fillMaxWidth().clip(Radius.Panel).then(if (expressive) Modifier.background(Ink.Accent) else Modifier.background(Ink.Sheet).border(0.5.dp, Ink.Hairline, Radius.Panel))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
@@ -157,7 +158,7 @@ private fun SelectionAction(@DrawableRes icon: Int, label: String, onClick: () -
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { Glyph(icon, tint = Ink.Primary, size = 22.dp) }
-        Text(label, style = Type.Caption, color = Ink.Secondary, textAlign = TextAlign.Center, maxLines = 1)
+        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { Glyph(icon, tint = if (expressive) Ink.OnAccent else Ink.Primary, size = if (expressive) 26.dp else 22.dp) }
+        Text(label, style = Type.Caption, color = if (expressive) Ink.OnAccent else Ink.Secondary, textAlign = TextAlign.Center, maxLines = 1)
     }
 }

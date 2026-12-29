@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.Page
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -129,8 +130,7 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
     var pickingBlind by remember { mutableStateOf(false) }
     var blindTracks by remember { mutableStateOf<List<fr.lulu.unison.model.Track>?>(null) }
 
-    Column(Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().navigationBarsPadding()) {
-        TopBar(stringResource(R.string.listen_together), onBack = onClose)
+    Page(stringResource(R.string.listen_together), onClose, Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             val info = join
             when {

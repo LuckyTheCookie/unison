@@ -1,5 +1,9 @@
 package fr.lulu.unison.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import fr.lulu.unison.ui.components.inBlock
+import fr.lulu.unison.ui.components.Spot
+import fr.lulu.unison.ui.components.Page
 import androidx.compose.ui.res.stringResource
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.tr
@@ -79,10 +83,9 @@ fun DownloadsScreen(vm: AppViewModel) {
     val pending = rows.filter { it.state != DownloadState.DONE }
     val ready = done.map { it.track.toTrack() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(stringResource(R.string.download_channel), onBack = nav.back) {
-            if (rows.isNotEmpty()) IconBtn(R.drawable.ic_delete_line, stringResource(R.string.delete_all), { clearing = true }, tint = Ink.Secondary)
-        }
+    Page(stringResource(R.string.download_channel), nav.back, Modifier.fillMaxSize().statusBarsPadding(), actions = {
+        if (rows.isNotEmpty()) IconBtn(R.drawable.ic_delete_line, stringResource(R.string.delete_all), { clearing = true }, tint = Ink.Secondary)
+    }) {
         LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomInset.current + 24.dp)) {
             item {
                 GlassPanel(Modifier.fillMaxWidth().padding(horizontal = Space.Gutter), padding = PaddingValues(16.dp)) {
@@ -131,13 +134,13 @@ fun DownloadsScreen(vm: AppViewModel) {
             }
             if (pending.isNotEmpty()) {
                 item { Text(stringResource(R.string.in_progress), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = Space.Gutter, top = 6.dp, bottom = 6.dp)) }
-                items(pending, key = { "p" + it.track.trackId }) { row ->
-                    Box(Modifier.animateItem()) { PendingRow(row, status[row.track.trackId]?.progress ?: 0f, paused, vm) }
+                itemsIndexed(pending, key = { _, it -> "p" + it.track.trackId }) { i, row ->
+                    Box(Modifier.animateItem().inBlock()) { PendingRow(row, status[row.track.trackId]?.progress ?: 0f, paused, vm, Spot.of(i, pending.size)) }
                 }
             }
             if (done.isNotEmpty()) {
                 item { Text(stringResource(R.string.ready_offline), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = Space.Gutter, top = 14.dp, bottom = 6.dp)) }
-                items(done, key = { "d" + it.track.trackId }) { row ->
+                itemsIndexed(done, key = { _, it -> "d" + it.track.trackId }) { i, row ->
                     val track = row.track.toTrack()
                     TrackRow(
                         track,
@@ -147,7 +150,8 @@ fun DownloadsScreen(vm: AppViewModel) {
                         subtitle = listOfNotNull(track.artist, formatOf(row, sources), size(row.totalBytes)).joinToString(" · "),
                         onMore = { nav.trackMenu(track) },
                         onSwipe = { vm.playNext(track) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().inBlock(),
+                        spot = Spot.of(i, done.size),
                         trailing = { IconBtn(R.drawable.ic_close_line, stringResource(R.string.delete_download), { vm.removeDownload(track.id) }, size = 40.dp, iconSize = 18.dp, tint = Ink.Tertiary) },
                     )
                 }
@@ -161,7 +165,7 @@ fun DownloadsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun PendingRow(row: DownloadRow, progress: Float, allPaused: Boolean, vm: AppViewModel) {
+private fun PendingRow(row: DownloadRow, progress: Float, allPaused: Boolean, vm: AppViewModel, spot: Spot) {
     val track = row.track.toTrack()
     val state = when {
         row.state == DownloadState.FAILED -> stringResource(R.string.failed_state)
@@ -171,7 +175,7 @@ private fun PendingRow(row: DownloadRow, progress: Float, allPaused: Boolean, vm
         else -> stringResource(R.string.waiting_state)
     }
     TrackRow(
-        track, onClick = {},
+        track, onClick = {}, spot = spot,
         subtitle = "${track.artist} · $state",
         trailing = {
             when (row.state) {

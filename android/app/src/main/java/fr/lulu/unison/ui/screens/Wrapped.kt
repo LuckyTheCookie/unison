@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.components.Page
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -114,8 +115,7 @@ fun WrappedListScreen(vm: AppViewModel) {
     val nav = LocalNav.current
     val home by vm.wrappedHome.collectAsStateWithLifecycle()
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(stringResource(R.string.wrapped), onBack = nav.back)
+    Page(stringResource(R.string.wrapped), nav.back, Modifier.fillMaxSize().statusBarsPadding()) {
         if (home.entries.isEmpty()) {
             Notice(
                 stringResource(R.string.no_wrapped_yet),
