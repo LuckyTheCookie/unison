@@ -11,6 +11,8 @@ import kotlin.math.max
  * - titre « propre » (sans parenthèses, crochets ni « feat. ») identique ;
  * - mêmes mots de version des deux côtés (remix, live, acoustique…) : un remix ne remplace jamais l'original,
  *   ni l'inverse ; le reste du contexte entre parenthèses (« Remastered », « From the film… ») n'élimine pas ;
+ * - mêmes numéros de partie ou de mouvement (« Part II », « - II. Andante »), et pas de réenregistrement
+ *   (« Taylor's Version ») d'un seul côté ;
  * - au moins un artiste en commun quand les deux côtés en nomment ;
  * - durées proches quand les deux sont connues.
  */
@@ -25,6 +27,7 @@ object TrackMatcher {
     fun score(a: Candidate, b: Candidate): Long? {
         if (cleanTitle(a.title).isEmpty() || cleanTitle(a.title) != cleanTitle(b.title)) return null
         if (versionWords(a.title) != versionWords(b.title)) return null
+        if (partNumbers(a.title) != partNumbers(b.title) || isRerecording(a.title) != isRerecording(b.title)) return null
         val artistsA = artists(a.artist)
         val artistsB = artists(b.artist)
         if (artistsA.isNotEmpty() && artistsB.isNotEmpty() && artistsA.none { x -> artistsB.any { y -> sameArtist(x, y) } }) return null
@@ -69,6 +72,33 @@ object TrackMatcher {
         return out
     }
 
+    /**
+     * Numéros de partie, volume, acte ou mouvement dans ce que [cleanTitle] laisse de côté. Une année n'en est pas un,
+     * ni le volume d'un album ou d'un film cité (« From … Vol. 2 »).
+     */
+    private fun partNumbers(title: String): Set<Int> {
+        val dropped = BRACKETS.findAll(title).map { it.value.drop(1).dropLast(1) } +
+            title.replace(BRACKETS, " ").split(" - ").drop(1)
+        val out = mutableSetOf<Int>()
+        for (part in dropped) {
+            LEADING_NUMBER.find(part)?.let { out += number(it.groupValues[1].lowercase()) }
+            val text = normalize(part).split(ALBUM_CONTEXT, 2).first()
+            for (m in PART.findAll(text)) m.groupValues.drop(1).filter { it.isNotEmpty() }.forEach { out += number(it) }
+            for (m in ORDINAL_PART.findAll(text)) out += number(m.groupValues[1])
+        }
+        return out
+    }
+
+    /** « 4 », « iv » ou « four » → 4. */
+    private fun number(s: String): Int {
+        s.toIntOrNull()?.let { return it }
+        NUMBER_WORDS.indexOfFirst { s in it }.let { if (it >= 0) return it + 1 }
+        val digits = s.map { when (it) { 'i' -> 1; 'v' -> 5; else -> 10 } }
+        return digits.withIndex().sumOf { (i, d) -> if (d < (digits.getOrNull(i + 1) ?: 0)) -d else d }
+    }
+
+    private fun isRerecording(title: String) = RERECORDING.containsMatchIn(normalize(title))
+
     private fun artists(raw: String): List<String> =
         raw.split(ARTIST_SEP).map(::normalize).filter { it.isNotEmpty() }
 
@@ -93,6 +123,16 @@ object TrackMatcher {
     private val ARTIST_SEP = Regex("""\s*(,|&|;|/|\bx\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\band\b|\bet\b)\s*""", RegexOption.IGNORE_CASE)
     private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val SPACES = Regex("""\s+""")
+    private val NUMBER_WORDS = listOf(setOf("one", "un"), setOf("two", "deux"), setOf("three", "trois"), setOf("four", "quatre"), setOf("five", "cinq"))
+    private val NUMBER = """(\d{1,2}|[ivx]+|${NUMBER_WORDS.flatten().joinToString("|")})\b"""
+    /** « II. Andante », « 2. Andante » ; pas « 2.0 ». */
+    private val LEADING_NUMBER = Regex("""^\s*(\d{1,2}|[IVX]+)[.:](?!\d)""")
+    /** Sur un texte normalisé : « part 2 », « pts 1 5 » (« Pts. 1-5 »), « vol 3 »… */
+    private val PART = Regex("""\b(?:parts?|pts?|parties?|vol|volume|acte?|movements?|mouvements?|mvt)\s*$NUMBER(?:\s+(?:(?:and|et|to|a)\s+)?$NUMBER)?""")
+    /** « 2nd movement », « 2eme partie ». */
+    private val ORDINAL_PART = Regex("""\b(\d{1,2})(?:st|nd|rd|th|ere?|re|e|eme|nde?)\s+(?:part|partie|acte?|movement|mouvement|mvt)\b""")
+    private val ALBUM_CONTEXT = Regex("""\b(?:from|soundtrack|ost|extrait|tire|bande originale)\b""")
+    private val RERECORDING = Regex("""\b(?:taylor ?s version|re ?record(?:ed|ing))\b""")
     private val VERSION = mapOf(
         "remix" to "remix", "rmx" to "remix", "mix" to "mix", "rework" to "remix", "bootleg" to "remix", "mashup" to "remix",
         "live" to "live", "concert" to "live", "unplugged" to "live",

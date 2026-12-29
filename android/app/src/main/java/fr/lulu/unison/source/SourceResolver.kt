@@ -127,7 +127,10 @@ class SourceResolver(
             // Déjà en échec pour ce titre : on n'y revient que s'il ne peut venir de nulle part ailleurs.
             val skip = unusable(configId, ref.id) && (s.fallbackToYouTube || others.isNotEmpty())
             if (imp != null && !skip && (purpose == StreamResolver.Purpose.PLAY || imp.allowDownloads)) {
-                attempt(budget, configId to ref.id) { imp.source.stream(trackId, request)?.takeIf { it.fits(purpose) } }?.let { return served(ref.id, imp.source, trackId, it) }
+                attempt(budget, configId to ref.id) {
+                    imp.source.prepare(trackId, ref.title, ref.artist)
+                    imp.source.stream(trackId, request)?.takeIf { it.fits(purpose) }
+                }?.let { return served(ref.id, imp.source, trackId, it) }
             }
             if (others.isNotEmpty()) {
                 attempt(budget) { findFirst(others, ref, request) }?.let { return served(ref.id, it.source, it.trackId, it.info) }
