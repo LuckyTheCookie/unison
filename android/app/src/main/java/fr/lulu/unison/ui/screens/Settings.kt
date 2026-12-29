@@ -19,6 +19,7 @@ import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.i18n.trn
 import fr.lulu.unison.update.GITHUB_RELEASES
+import fr.lulu.unison.session.SimulatedCar
 import fr.lulu.unison.ui.components.Glyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -604,6 +605,11 @@ private fun DeveloperPage(vm: AppViewModel) {
         Divider()
         SwitchRow(stringResource(R.string.ignore_the_minimum_number_of_plays), stringResource(R.string.a_wrapped_opens_from_a_single_play, WrappedStats.MIN_PLAYS), noMin) { vm.setDevWrappedNoMin(!noMin) }
         Text(stringResource(R.string.plays_recorded_periods, home.entries.sumOf { it.plays }, home.entries.size), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
+    }
+    Label(stringResource(R.string.in_the_car))
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        GlassButton(stringResource(R.string.simulate_a_ride, SimulatedCar.DRIVER.name), { vm.simulateRide(); nav.together() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_car_fill)
+        Text(stringResource(R.string.simulate_a_ride_detail, SimulatedCar.DRIVER.name, SimulatedCar.PASSENGER.name), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
     Label(stringResource(R.string.menu))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {

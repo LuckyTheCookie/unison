@@ -1148,7 +1148,10 @@
     <string name="connected">Connected</string>
     <string name="unison_blend">Unison Blend</string>
     <string name="each_of_you_adds_tracks_to_the">Each of you adds tracks to the queue. The mix alternates your picks, up to 10 per person.</string>
-    <string name="add_my_first_favorites_to_the_shared">Add my first %1$s favorites to the shared queue</string>
+    <plurals name="add_my_first_favorites_to_the_shared">
+        <item quantity="one">Add my favorite to the shared queue</item>
+        <item quantity="other">Add my first %1$s favorites to the shared queue</item>
+    </plurals>
     <string name="of_the_artists_were_picked_by_several">%1$s%% of the artists were picked by several people</string>
     <string name="save_the_mix">Save the mix (%1$s)</string>
     <string name="listen_on_this_phone">Listen on this phone</string>
@@ -1369,7 +1372,10 @@
     <string name="youre_in_someones_car">You’re in %1$s’s car</string>
     <string name="riding_with">With %1$s</string>
     <string name="add_a_track">Add a track</string>
-    <string name="add_my_first_favorites">Add my first %1$s favorites</string>
+    <plurals name="add_my_first_favorites">
+        <item quantity="one">Add my favorite</item>
+        <item quantity="other">Add my first %1$s favorites</item>
+    </plurals>
     <string name="skip_to_next">Skip to next</string>
     <string name="with_headphones_for_example">With headphones, for example</string>
     <string name="leave_the_car">Leave the car</string>
@@ -1429,4 +1435,8 @@
     <string name="unknown_sources_4">Unplug the phone and plug it back in.</string>
     <string name="open_android_auto_settings">Open Android Auto settings</string>
     <string name="no_android_auto">Android Auto isn’t installed on this phone</string>
+
+    <!-- Menu développeur : voiture simulée -->
+    <string name="simulate_a_ride">Get in %1$s’s car</string>
+    <string name="simulate_a_ride_detail">Simulates the connection and the passenger screen, without a second phone. %1$s and %2$s aren’t real.</string>
 </resources>

@@ -10,6 +10,7 @@ import fr.lulu.unison.model.JoinInfo
 import fr.lulu.unison.model.Member
 import fr.lulu.unison.model.SessionSnapshot
 import fr.lulu.unison.model.TransportKind
+import fr.lulu.unison.net.ClientTransport
 import fr.lulu.unison.net.LanClient
 import fr.lulu.unison.net.LanHost
 import fr.lulu.unison.net.NearbyPerson
@@ -206,13 +207,13 @@ class SessionManager(
     suspend fun stopSharing() = gate.withLock { local.unshare() }
 
     /** Rejoint la session de quelqu'un : sa file remplace la nôtre le temps de la session. */
-    suspend fun join(info: JoinInfo) = gate.withLock {
+    suspend fun join(info: JoinInfo, over: ClientTransport? = null) = gate.withLock {
         stopControl()
         leaveGuest()
         local.unshare()
         local.send(Cmd.Pause)
         val p = prefs.current()
-        val transport = if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient()
+        val transport = over ?: if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient()
         val session = ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color))
         enter(session)
     }

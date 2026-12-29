@@ -204,7 +204,7 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                         val favorites by vm.favorites.collectAsStateWithLifecycle()
                         val picks = remember(favorites) { favorites.filterNot { it.id.startsWith("local:") }.take(5) }
                         if (picks.isNotEmpty()) GlassButton(
-                            stringResource(R.string.add_my_first_favorites_to_the_shared, picks.size),
+                            trn(R.plurals.add_my_first_favorites_to_the_shared, picks.size),
                             { vm.addAllToQueue(picks) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play_fill,
                         )
                         if (mix != null) {
