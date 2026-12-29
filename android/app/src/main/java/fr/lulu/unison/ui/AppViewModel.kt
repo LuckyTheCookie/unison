@@ -72,6 +72,7 @@ import fr.lulu.unison.model.Track
 import fr.lulu.unison.onboarding.Onboarding
 import fr.lulu.unison.model.TransportKind
 import fr.lulu.unison.session.Cmd
+import fr.lulu.unison.session.LinkStatus
 import fr.lulu.unison.source.ManifestSource
 import fr.lulu.unison.source.SourceConfig
 import fr.lulu.unison.source.SourceHealth
@@ -1196,7 +1197,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun join(info: JoinInfo, over: ClientTransport? = null) {
         if (_busy.value is Busy.Joining) return
-        if (joinInfo.value?.sessionId == info.sessionId) return
+        // Lien perdu ou invité retiré : rouvrir la même invitation doit faire revenir dans la session.
+        if (joinInfo.value?.sessionId == info.sessionId && linkStatus.value !is LinkStatus.Lost) return
         _busy.value = Busy.Joining(info.hostName)
         viewModelScope.launch {
             asking?.cancelAndJoin()
@@ -1272,12 +1274,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Ce qu'a compris la reconnaissance vocale ; null si on a renoncé. Elle a pu arrêter la musique pour écouter : si
-     * rien ne part et que la musique jouait, elle reprend.
+     * rien ne part et que la musique jouait, elle reprend. À plusieurs, le titre demandé s'ajoute seulement à la
+     * file : elle reprend aussi.
      */
     fun playSpoken(said: String?, wasPlaying: Boolean) = viewModelScope.launch {
         val sorry = if (said == null) null else graph.playSaid(VoiceRequest.asked(said))
         sorry?.let(::toast)
-        if (wasPlaying && (said == null || sorry != null) && !snapshot.value.anchor.playing) send(Cmd.Resume)
+        if (wasPlaying && (said == null || sorry != null || snapshot.value.shared) && !snapshot.value.anchor.playing) send(Cmd.Resume)
     }
 
     fun keepQueue() = viewModelScope.launch {
