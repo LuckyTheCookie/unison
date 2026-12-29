@@ -16,6 +16,7 @@
   import { PAGES } from "$lib/m3/pages";
   import Shell from "$lib/m3/Shell.svelte";
   import Menu from "$lib/m3/Menu.svelte";
+  import Arena from "$lib/m3/Arena.svelte";
   import MaterialSelection from "$lib/m3/SelectionBar.svelte";
 
   let { children } = $props();
@@ -62,7 +63,7 @@
 <Toasts />
 <UpdateBanner />
 {#if player.snap.blind}
-  <SharedBlind game={player.snap.blind} />
+  {#if look.material}<Arena game={player.snap.blind} />{:else}<SharedBlind game={player.snap.blind} />{/if}
 {/if}
 
 <style>

@@ -16,6 +16,8 @@
 <style>
   header { position: relative; z-index: 0; padding: 26px 0 30px; }
   .decor { position: absolute; z-index: -1; right: -70px; top: -170px; width: 430px; height: 430px; pointer-events: none; }
+  /* Le décor déborde sous la suite de la page, jamais dessus. */
+  header ~ :global(*) { position: relative; }
   p { font-weight: 600; color: var(--md-on-surface-variant); margin-bottom: 4px; } p::first-letter { text-transform: uppercase; }
   h1 { font-size: clamp(48px, 9cqw, 76px); }
 </style>

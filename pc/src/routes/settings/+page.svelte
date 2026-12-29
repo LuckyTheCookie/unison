@@ -73,7 +73,7 @@
 
     <section class="card glass">
       <h2>Apparence</h2>
-      <p class="muted">Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours. Il est encore en chantier : certaines pages gardent leur ancienne disposition.</p>
+      <p class="muted">Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours.</p>
       <label class="toggle"><input type="checkbox" checked={look.material} onchange={(e) => look.set(e.currentTarget.checked)} /><span class="sw"></span>Interface Material 3 Expressive</label>
     </section>
 
