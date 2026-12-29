@@ -11,7 +11,7 @@ const d = t(locale).lyrics;
 const words = (line: string) => line.split(' ');
 ---
 
-<!-- The app's player with its lyrics open, playing a song written for the site. On large screens the scroll plays
+<!-- The app's player with its lyrics open, with lines that say what the lyrics do. On large screens the scroll plays
      it (initLyrics in motion.ts); a click on a line jumps to it, as in the app. Elsewhere it is a plain list. -->
 <section id="paroles" class="lyrics" data-lyrics>
   <div class="hold">
@@ -261,7 +261,7 @@ const words = (line: string) => line.split(' ');
   /* Keep in step with DESKTOP in motion.ts. */
   @media (min-width: 860px) and (min-height: 560px) {
     :global(html.js-motion) .lyrics {
-      height: 480vh;
+      height: 240vh;
     }
     :global(html.js-motion) .hold {
       position: sticky;

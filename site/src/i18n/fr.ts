@@ -46,7 +46,7 @@ export const fr = {
   lyrics: {
     song: 'Même seconde',
     title: 'Les paroles, mot par mot',
-    lines: ['On a mis la même chanson', 'sur trois téléphones,', 'et pour une fois', 'personne n’est en retard.', 'Même le voisin du dessus', 'connaît le refrain.'],
+    lines: ['Chaque mot s’allume quand tu l’entends.', 'Touche une ligne, la musique y va.', 'Et au blind test, trouve le mot qui manque.'],
   },
   desktop: {
     title: 'Sur ton ordinateur aussi.',

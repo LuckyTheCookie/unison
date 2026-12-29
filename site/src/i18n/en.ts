@@ -48,7 +48,7 @@ export const en: Dict = {
   lyrics: {
     song: 'Same second',
     title: 'Lyrics, word by word',
-    lines: ['We put the same song', 'on three phones,', 'and for once', 'nobody is late.', 'Even the neighbour upstairs', 'knows the chorus.'],
+    lines: ['Each word lights up as you hear it.', 'Tap a line, the music goes there.', 'And in a blind test, find the missing word.'],
   },
   desktop: {
     title: 'On your computer, too.',

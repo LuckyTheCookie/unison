@@ -85,7 +85,9 @@ Taken from the store posters: flat colour fields, the two interlocking rings of 
 - The lyrics section is the app's player with its lyrics open: cover and controls on the left, left-aligned lyrics on
   the right, white karaoke with a glow. On large screens the scroll plays the song and the light changes with each
   line. Lines are buttons that jump to their moment, enabled by `initLyrics`; the glow colours must stay dark enough
-  for white text. The song, its lyrics and its cover (`assets/cover.jpg`) are made for the site: never use real lyrics.
+  for white text. Each line tells
+  something the lyrics really do, over two screens of scroll at most: no invented song, and never real lyrics. The cover
+  (`assets/cover.jpg`) is made for the site.
 - The desktop section shows the real app (`desktop-home.jpg`, `desktop-player.jpg`, 1440x900 at 2x scaled to 2400 px),
   captured from the `pc/` interface with demo data and playing the same song. The app is in French only.
 - The Material section shows what the theme does: a picked cover floods the section and both phones with its color
