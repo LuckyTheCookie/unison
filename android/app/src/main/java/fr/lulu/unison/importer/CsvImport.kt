@@ -78,8 +78,8 @@ sealed interface ImportEntry {
         val durationMs: Long,
         val target: ImportTarget,
     ) : ImportEntry {
-        /** Même titre, même artiste : une seule recherche pour toutes ses apparitions. */
-        val key: String get() = ImportMatch.norm(title) + "|" + ImportMatch.norm(ImportMatch.artists(artist).firstOrNull().orEmpty())
+        /** Même titre, même version, même artiste : une seule recherche pour toutes ses apparitions. */
+        val key: String get() = ImportMatch.fullWords(title).joinToString(" ").ifEmpty { title.trim() } + "|" + ImportMatch.norm(ImportMatch.artists(artist).firstOrNull().orEmpty())
         val query: String get() = listOf(title, ImportMatch.artists(artist).firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
     }
 
@@ -186,7 +186,7 @@ object ImportMatch {
     private val extras = Regex("""\s*[(\[][^)\]]*(feat|ft\.|with|avec|con |mit |remaster|radio|edit|version|live|mono|stereo|deluxe|bonus)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
     private val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
     /** Mentions de version : à titre égal, on préfère la même version que dans le fichier. */
-    private val versionTags = listOf("slowed", "sped", "speed", "reverb", "remix", "live", "acoustic", "acoustique", "instrumental", "nightcore", "cover", "edit")
+    private val versionTags = listOf("slowed", "sped", "speed", "reverb", "remix", "live", "acoustic", "acoustique", "instrumental", "nightcore", "cover", "edit", "version")
     private val dashExtras = Regex("""\s+-\s+.*(remaster|radio edit|version|live|mono|stereo).*$""", RegexOption.IGNORE_CASE)
     private val featTail = Regex("""\s+(feat\.?|ft\.?|featuring|avec)\s+.*$""", RegexOption.IGNORE_CASE)
     private val nonWord = Regex("""[^\p{L}\p{N}]+""")
@@ -194,8 +194,13 @@ object ImportMatch {
     /** Forme comparable : sans accents, minuscules, sans mentions annexes ; garde toutes les écritures. */
     fun norm(s: String): String = words(s).joinToString("")
 
+    private fun plain(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+
+    /** Tous les mots du titre, mentions de version comprises : « Creep » et « Creep (Live) » restent deux titres. */
+    fun fullWords(s: String): List<String> = plain(s).lowercase().split(nonWord).filter { it.isNotEmpty() }
+
     fun words(s: String): List<String> {
-        val base = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+        val base = plain(s)
         val cleaned = base.replace(extras, "").replace(dashExtras, "").replace(featTail, "").lowercase()
         return cleaned.split(nonWord).filter { it.isNotEmpty() }
     }
@@ -227,7 +232,7 @@ object ImportMatch {
     /** Titre sans ce qui est entre parenthèses ou crochets (versions, invités, bande originale…). */
     private fun core(title: String): String = title.replace(brackets, "").trim().ifEmpty { title }
 
-    private fun tags(title: String): Set<String> = words(title).filter { w -> versionTags.any { w.startsWith(it) } }.toSet()
+    private fun tags(title: String): Set<String> = fullWords(title).filter { w -> versionTags.any { w.startsWith(it) } }.toSet()
 
     /**
      * Ressemblance des titres : le cœur du titre doit correspondre (« MIMIMI (Slowed) » n'est pas

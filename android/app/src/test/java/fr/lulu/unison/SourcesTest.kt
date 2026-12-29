@@ -471,6 +471,17 @@ class SourceResolverTest {
         assertFalse(lite.reject(own.id, httpCode = 404))
     }
 
+    @Test fun anOutageIsNotAMissingTrack() = kotlinx.coroutines.runBlocking<Unit> {
+        val old = TrackRef.of(Track("src:s1::hr/1", "Sweet Dreams (Are Made of This)", "Eurythmics", durationMs = 216_500))
+        youtube.fail = true
+        val r = resolver(present = false)
+        val e = runCatching { r.resolve(old) }.exceptionOrNull()
+        assertTrue("$e", e is java.io.IOException && e !is fr.lulu.unison.source.StreamUnavailableException)
+        // Réseau revenu : rien n'a été retenu de la panne.
+        youtube.fail = false
+        assertEquals(SourceIds.YOUTUBE, r.resolve(old).sourceId)
+    }
+
     @Test fun aTrackOfARemovedSourceIsLookedForInTheOthers() = runTest {
         val old = TrackRef.of(Track("src:saavn::x", "Sweet Dreams (Are Made of This)", "Eurythmics", durationMs = 216_000))
         assertEquals("s1", both(backgroundScope).resolve(old).sourceId)

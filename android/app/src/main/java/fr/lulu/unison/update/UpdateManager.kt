@@ -141,9 +141,9 @@ class UpdateManager(
         }
     }
 
+    /** Une installation aussi se ferme : si la demande d'Android a disparu, aucune réponse ne viendra. */
     fun dismiss() {
-        val s = _state.value
-        if (s is UpdateState.Downloading || s is UpdateState.Installing) return
+        if (_state.value is UpdateState.Downloading) return
         _state.value = UpdateState.Idle
     }
 

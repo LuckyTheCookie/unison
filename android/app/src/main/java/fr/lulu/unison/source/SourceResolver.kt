@@ -18,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** D'où vient le son d'un titre : le lecteur et les téléchargements ne connaissent que cette interface. */
@@ -132,7 +133,7 @@ class SourceResolver(
                 attempt(budget) { findFirst(others, ref, request) }?.let { return served(ref.id, it.source, it.trackId, it.info) }
             }
             if (!s.fallbackToYouTube && imp != null) throw StreamUnavailableException(tr(R.string.track_unavailable_in_the_source))
-            val ytId = matchIn(youtube, SourceIds.YOUTUBE, ref, budget)
+            val ytId = matchOnYouTube(ref, budget)
                 ?: throw StreamUnavailableException(tr(R.string.track_not_found_on_youtube_music))
             return served(ref.id, youtube, ytId, youtube.stream(ytId, request) ?: throw StreamUnavailableException(tr(R.string.track_unavailable)))
         }
@@ -174,11 +175,14 @@ class SourceResolver(
      */
     private suspend fun resolveLocal(ref: TrackRef, request: StreamRequest, purpose: StreamResolver.Purpose, budget: Long): StreamInfo {
         val file = localUri(ref.id)
-        if (file == null || (shared() && purpose == StreamResolver.Purpose.PLAY)) {
+        if (file == null) {
+            val id = matchOnYouTube(ref, budget) ?: throw StreamUnavailableException(tr(R.string.file_missing_from_this_phone))
+            return served(ref.id, youtube, id, youtube.stream(id, request) ?: throw StreamUnavailableException(tr(R.string.track_unavailable)))
+        }
+        if (shared() && purpose == StreamResolver.Purpose.PLAY) {
             attempt(budget) { matchIn(youtube, SourceIds.YOUTUBE, ref, budget)?.let { id -> youtube.stream(id, request)?.let { id to it } } }
                 ?.let { (id, info) -> return served(ref.id, youtube, id, info) }
         }
-        if (file == null) throw StreamUnavailableException(tr(R.string.file_missing_from_this_phone))
         return StreamInfo(url = file, expiresAtMs = Long.MAX_VALUE, sourceId = SourceIds.LOCAL, cacheKey = ref.id)
     }
 
@@ -325,8 +329,27 @@ class SourceResolver(
         Log.i(TAG, "source $source en panne : pause de ${DOWN_MS / 1000} s")
     }
 
-    /** Identifiant, dans [source], du même enregistrement que [ref] (recherche puis [TrackMatcher]). */
-    private suspend fun matchIn(source: MusicSource, sourceId: String, ref: TrackRef, budgetMs: Long): String? {
+    /**
+     * Dernier recours : [ref] sur YouTube Music, ou null s'il n'y est vraiment pas. Une panne lève une [IOException]
+     * ordinaire : le lecteur réessaie, au lieu de croire le titre introuvable et de le passer.
+     */
+    private suspend fun matchOnYouTube(ref: TrackRef, budgetMs: Long): String? = try {
+        withTimeout(budgetMs) { matchIn(youtube, SourceIds.YOUTUBE, ref, budgetMs, orThrow = true) }
+    } catch (e: TimeoutCancellationException) {
+        throw IOException("YouTube Music ne répond pas", e)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException("recherche YouTube Music impossible", e)
+    }
+
+    /**
+     * Identifiant, dans [source], du même enregistrement que [ref] (recherche puis [TrackMatcher]). Une recherche en
+     * panne vaut « absent », sauf avec [orThrow] : l'erreur remonte alors à l'appelant.
+     */
+    private suspend fun matchIn(source: MusicSource, sourceId: String, ref: TrackRef, budgetMs: Long, orThrow: Boolean = false): String? {
         if (ref.title.isBlank()) return null
         val key = "$sourceId|${ref.id}"
         matches[key]?.takeIf { it.until > now() }?.let { return it.trackId }
@@ -342,7 +365,8 @@ class SourceResolver(
         for (query in queries) {
             val left = deadline - now()
             if (left <= 0) break
-            val results = attempt(left, if (source === youtube) null else sourceId to ref.id) { source.search(query, SEARCH_LIMIT) } ?: return null
+            val results = if (orThrow) source.search(query, SEARCH_LIMIT)
+            else attempt(left, if (source === youtube) null else sourceId to ref.id) { source.search(query, SEARCH_LIMIT) } ?: return null
             best = TrackMatcher.best(target, results) { TrackMatcher.Candidate(it.title, it.artist, it.durationMs) }
             if (best != null) break
         }
