@@ -181,6 +181,9 @@ import fr.lulu.unison.ui.theme.Motion
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
 import fr.lulu.unison.ui.theme.UnisonTheme
+import fr.lulu.unison.ui.theme.expressive
+import fr.lulu.unison.ui.screens.ExpressiveMiniPlayer
+import androidx.compose.material3.MaterialTheme
 import fr.lulu.unison.youtube.BrowseRef
 
 class MainActivity : ComponentActivity() {
@@ -494,7 +497,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                         open = playerOpen,
                         onOpenChange = { open -> if (open && !playerOpen) playerPage = PlayerPage.Art; playerOpen = open },
                         backEnabled = playerPage == PlayerPage.Art && !togetherOpen && !scanning,
-                        glass = Modifier.clip(Radius.Art).glassBar(backdrop, Radius.Art),
+                        glass = if (expressive) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier.clip(Radius.Art).glassBar(backdrop, Radius.Art),
                         onSwipeUp = { if (playerPage == PlayerPage.Art) playerPage = PlayerPage.Queue },
                         mini = { MiniPlayer(vm, item.track, onOpen = { playerPage = PlayerPage.Art; playerOpen = true }) },
                     ) { moving ->
@@ -554,6 +557,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
 
 @Composable
 private fun MiniPlayer(vm: AppViewModel, track: Track, onOpen: () -> Unit) {
+    if (expressive) return ExpressiveMiniPlayer(vm, track, Modifier.pressable(scale = 0.985f, onClick = onOpen))
     val player by vm.player.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
     val riding by vm.riding.collectAsStateWithLifecycle()

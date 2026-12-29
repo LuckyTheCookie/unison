@@ -27,7 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,7 +41,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Motion
+import fr.lulu.unison.ui.theme.expressive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -176,7 +177,7 @@ fun PlayerSheet(
     if (rect == Rect.Zero && state.progress < 1f) return
 
     val density = LocalDensity.current
-    val corner = with(density) { 16.dp.toPx() }
+    val corner = if (expressive) rect.height / 2 else with(density) { 16.dp.toPx() }
     // Le haut d'une liste tiré vers le bas abaisse le lecteur ; remonté, il le rouvre avant de défiler.
     val nested = remember(state) {
         object : NestedScrollConnection {
@@ -248,7 +249,7 @@ fun PlayerSheet(
             }
         }
         if (showPlayer) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress / 0.15f).coerceIn(0f, 1f) }.background(Color.Black))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress / 0.15f).coerceIn(0f, 1f) }.background(Ink.Canvas))
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((state.progress - 0.08f) / 0.42f).coerceIn(0f, 1f) }) {
                 content(moving)
             }

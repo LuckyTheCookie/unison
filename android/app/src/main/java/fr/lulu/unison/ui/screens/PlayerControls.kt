@@ -125,7 +125,8 @@ fun rememberDuration(vm: AppViewModel): Long {
 
 /** Bouton du bas du lecteur : icône et libellé, tous de la même largeur. */
 @Composable
-internal fun PlayerTab(@DrawableRes icon: Int, label: String, active: Boolean, modifier: Modifier = Modifier, tint: Color? = null, onClick: () -> Unit) {
+internal fun PlayerTab(@DrawableRes icon: Int, label: String, active: Boolean, modifier: Modifier = Modifier, tint: Color? = null, index: Int = 0, onClick: () -> Unit) {
+    if (expressive) return ExpressivePlayerTab(icon, label, active, index, count = 4, modifier, onClick)
     val color = tint ?: if (active) Ink.Primary else Ink.Secondary
     Column(
         modifier.clip(Radius.Item).background(if (active) Ink.FillStrong else Color.Transparent)
@@ -173,7 +174,7 @@ fun SeekBar(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().height(28.dp)
+            Modifier.fillMaxWidth().height(if (expressive) 40.dp else 28.dp)
                 .semantics {
                     contentDescription = tr(R.string.position_in_track)
                     if (duration > 0) {
@@ -202,12 +203,15 @@ fun SeekBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.fillMaxWidth().height(thickness)) {
-                val fraction = when {
-                    dragging -> dragFraction
-                    duration > 0 -> (position.value.toFloat() / duration).coerceIn(0f, 1f)
-                    else -> 0f
-                }
+            fun shown() = when {
+                dragging -> dragFraction
+                duration > 0 -> (position.value.toFloat() / duration).coerceIn(0f, 1f)
+                else -> 0f
+            }
+            val playing by vm.playing.collectAsStateWithLifecycle()
+            if (expressive) WavySeek(::shown, playing, dragging)
+            else Canvas(Modifier.fillMaxWidth().height(thickness)) {
+                val fraction = shown()
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Color.White.copy(alpha = 0.24f), cornerRadius = r)
                 drawRoundRect(Color.White.copy(alpha = 0.92f), size = Size(size.width * fraction, size.height), cornerRadius = r)
@@ -238,16 +242,17 @@ private fun QualityBadge(tier: QualityTier?, format: String?, upgrading: Boolean
         if (t == null && !up) { Spacer(Modifier.height(16.dp)); return@AnimatedContent }
         val label = t?.label ?: QualityLabel.UPGRADING
         val premium = t != QualityTier.HIGH
-        val sweep = premium && !LocalReduceMotion.current
-        val shimmer = rememberInfiniteTransition(label = "reflet")
-        val phase = shimmer.animateFloat(0f, 1f, infiniteRepeatable(tween(3_000, easing = LinearEasing)), label = "phase")
+        // Sans reflet (animations réduites, Material 3), rien ne tourne : l'écran n'est plus redessiné en pause.
+        val phase = if (premium && !LocalReduceMotion.current && !expressive) {
+            rememberInfiniteTransition(label = "reflet").animateFloat(0f, 1f, infiniteRepeatable(tween(3_000, easing = LinearEasing)), label = "phase")
+        } else null
         Row(
             Modifier
                 .semantics { contentDescription = if (up) label else listOfNotNull(label, format).joinToString(", ") }
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = if (premium) 0.7f else 0.5f }
                 .drawWithContent {
                     drawContent()
-                    if (!sweep) return@drawWithContent
+                    if (phase == null) return@drawWithContent
                     val band = size.width * 0.6f
                     val x = -band + (size.width + 2 * band) * phase.value
                     drawRect(
@@ -269,6 +274,7 @@ internal fun Transport(vm: AppViewModel, snap: SessionSnapshot, modifier: Modifi
     val player by vm.player.collectAsStateWithLifecycle()
     val has = snap.anchor.item != null
     val riding by vm.riding.collectAsStateWithLifecycle()
+    if (expressive && !riding) return ExpressiveTransport(vm, snap, player.buffering && snap.anchor.playing, modifier)
     if (riding) {
         // Pause, retour, ordre : au téléphone de la voiture. Il ne reste que ce qui marche.
         Box(modifier.fillMaxWidth().padding(horizontal = 24.dp).height(76.dp), contentAlignment = Alignment.Center) {
@@ -292,11 +298,7 @@ internal fun Transport(vm: AppViewModel, snap: SessionSnapshot, modifier: Modifi
         )
         IconBtn(R.drawable.ic_next_fill, stringResource(R.string.next_track_button), { vm.send(Cmd.Skip) }, size = 60.dp, iconSize = 40.dp, enabled = has)
         val icon = if (snap.repeat == RepeatMode.ONE) R.drawable.ic_repeat_one_line else R.drawable.ic_repeat_line
-        ModeBtn(icon, stringResource(R.string.repeat), snap.repeat != RepeatMode.OFF, {
-            val next = snap.repeat.next()
-            vm.send(Cmd.SetRepeat(next))
-            vm.toast(when (next) { RepeatMode.OFF -> tr(R.string.repeat_off); RepeatMode.ALL -> tr(R.string.repeat_queue); RepeatMode.ONE -> tr(R.string.repeat_this_track) })
-        })
+        ModeBtn(icon, stringResource(R.string.repeat), snap.repeat != RepeatMode.OFF, { vm.cycleRepeat(snap.repeat) })
     }
 }
 

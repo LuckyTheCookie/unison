@@ -1,5 +1,11 @@
 package fr.lulu.unison.ui.screens
 
+import fr.lulu.unison.ui.theme.expressive
+import fr.lulu.unison.ui.components.MorphShape
+import fr.lulu.unison.ui.components.rememberSpin
+import fr.lulu.unison.ui.components.shapeFor
+import androidx.graphics.shapes.Morph
+import androidx.compose.material3.MaterialShapes
 import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -204,7 +210,7 @@ internal fun PlayerArt(
         slides.placed(restart || slides.at(-1) == null).forEach { (at, slide) ->
             if (at != 0 && compact) return@forEach
             key(slide.id) {
-                Slide(slide.cover, slide.waiting, full, card, shrink, { lively }, { offset + (at - shift) * width }, width, if (at == 0) onSharp else NoSharp)
+                Slide(slide.id, slides.current.id.takeIf { playing && !compact }, slide.cover, slide.waiting, full, card, shrink, { lively }, { offset + (at - shift) * width }, width, if (at == 0) onSharp else NoSharp)
             }
         }
         val place = if (slides.current.waiting || knownSharp(slides.current.cover)) full else card
@@ -301,11 +307,16 @@ private val NoSharp: (Boolean) -> Unit = {}
  * rien n'est rechargé quand elle passe de voisine à titre en cours.
  */
 @Composable
-private fun Slide(url: String?, waiting: Boolean, full: ArtPlace, card: ArtPlace, shrink: State<Float>, lively: () -> Float, x: () -> Float, width: Float, onSharp: (Boolean) -> Unit) {
+private fun Slide(id: String, playingId: String?, url: String?, waiting: Boolean, full: ArtPlace, card: ArtPlace, shrink: State<Float>, lively: () -> Float, x: () -> Float, width: Float, onSharp: (Boolean) -> Unit) {
     // Pendant la recherche, la place est déjà celle de la pochette attendue : rien ne bouge quand elle arrive.
     var sharp by remember(url, waiting) { mutableStateOf(waiting || knownSharp(url)) }
     val place = if (sharp) full else card
     val report by rememberUpdatedState(onSharp)
+    // Material 3, sauf bord à bord : carré arrondi en pause et en vignette, la forme du titre quand il joue. La voisine se forme en arrivant.
+    val morph = remember(id) { Morph(MaterialShapes.Square, shapeFor(id)) }
+    val shaped = expressive && !place.full
+    val spin = rememberSpin(shaped && id == playingId, periodMs = 48_000)
+    fun formed(): Float = lively() * (1f - shrink.value.coerceIn(0f, 1f)) * (1f - (abs(x()) / width).coerceIn(0f, 1f))
     LaunchedEffect(sharp, onSharp) { report(sharp) }
     ArtImage(
         url,
@@ -323,9 +334,19 @@ private fun Slide(url: String?, waiting: Boolean, full: ArtPlace, card: ArtPlace
                 scaleY = scaleX
             }
             val corner = (if (place.full) 0f else 16.dp.toPx()) * (1f - s) + 10.dp.toPx() * s
-            shape = RoundedCornerShape(corner)
+            if (shaped) {
+                rotationZ += spin.value * formed()
+                shape = MorphShape(morph, formed().coerceIn(0f, 1f))
+            } else shape = RoundedCornerShape(corner)
             clip = true
-        }.fadeBottom(place.full) { shrink.value }.zoom(place.full) { 1f + 0.04f * lively() * (1f - shrink.value.coerceIn(0f, 1f)) },
+        }.then(
+            // L'image tourne d'autant en sens inverse, un peu agrandie : seule la forme semble tourner.
+            if (!shaped) Modifier else Modifier.graphicsLayer {
+                val f = formed()
+                rotationZ = -spin.value * f
+                scaleX = 1f + 0.16f * f.coerceIn(0f, 1f); scaleY = scaleX
+            },
+        ).fadeBottom(place.full) { shrink.value }.zoom(place.full) { 1f + 0.04f * lively() * (1f - shrink.value.coerceIn(0f, 1f)) },
         waiting = waiting,
         onSharp = { sharp = it },
     )

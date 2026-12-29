@@ -1,5 +1,7 @@
 package fr.lulu.unison.ui.components
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,13 @@ import fr.lulu.unison.ui.theme.Type
  * Les composants partagés de l'app, version Material 3 Expressive. Les écrans ne les appellent pas : PrimaryButton,
  * Chip, Toggle… s'en remettent à eux quand cet habillage est choisi.
  */
+
+/** Dans une barre de hauteur fixe : le texte suit la taille choisie dans Android, mais s'arrête avant d'être coupé. */
+@Composable
+internal fun BarText(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+}
 
 /** Les tailles demandées par l'app sont déjà confortables : Material ne doit pas les agrandir à 48 dp, tout bougerait. */
 @Composable
@@ -119,18 +128,18 @@ internal fun ExpressiveSwitch(on: Boolean, modifier: Modifier) = Switch(
 internal fun ExpressiveLoading(size: Dp, color: Color, modifier: Modifier) =
     LoadingIndicator(modifier.size(size).clearAndSetSemantics {}, color = color)
 
-/** Bouton lecture / pause plein : rond à l'arrêt, carré arrondi pendant la lecture. */
+/** Bouton lecture / pause plein, [icon] sur [container] : rond à l'arrêt, carré arrondi pendant la lecture. */
 @Composable
 internal fun ExpressivePlayButton(
-    playing: Boolean, buffering: Boolean, label: String, onClick: () -> Unit, modifier: Modifier, iconSize: Dp, enabled: Boolean,
+    playing: Boolean, buffering: Boolean, label: String, onClick: () -> Unit, modifier: Modifier, iconSize: Dp, container: Color, icon: Color,
 ) = ExactSize {
     FilledIconToggleButton(
-        checked = playing, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes(), enabled = enabled,
+        checked = playing, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes(),
         modifier = modifier.semantics { contentDescription = label },
         colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = Ink.Accent, contentColor = Ink.OnAccent, checkedContainerColor = Ink.Accent, checkedContentColor = Ink.OnAccent,
+            containerColor = container, contentColor = icon, checkedContainerColor = container, checkedContentColor = icon,
         ),
-    ) { PlayPauseIcon(playing, buffering, Ink.OnAccent, iconSize) }
+    ) { PlayPauseIcon(playing, buffering, icon, iconSize) }
 }
 
 /** Icône posée dans une forme, pour les écrans vides et les messages. */
