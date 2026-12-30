@@ -1,0 +1,1 @@
+Version 4.1: the app now speaks German and Italian, music videos play the song with matching lyrics, and the Material look has three tab bars to choose from. Also fixes lyrics from the wrong song, playback when the network drops, listening together and playlist sync.
