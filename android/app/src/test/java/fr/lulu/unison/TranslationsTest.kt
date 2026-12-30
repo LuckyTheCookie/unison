@@ -1,5 +1,6 @@
 package fr.lulu.unison
 
+import fr.lulu.unison.i18n.AppLanguage
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.WireText
 import fr.lulu.unison.i18n.trackCountLabel
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.random.Random
@@ -34,6 +36,15 @@ class TranslationsTest {
             assertEquals(english.plurals.keys, other.plurals.keys)
         }
         for (file in translations + english) file.plurals.forEach { (name, forms) -> assertEquals(name, setOf("one", "other"), forms.keys) }
+    }
+
+    /** Une langue oubliée dans `localeFilters` n'est pas embarquée dans l'APK : l'app resterait en anglais. */
+    @Test fun everyLanguageIsPackagedAndOffered() {
+        val offered = AppLanguage.entries.map { it.tag }.filter { it.isNotEmpty() }.toSet()
+        val packaged = Regex("""localeFilters \+= listOf\((.*)\)""").find(File("build.gradle.kts").readText())!!.groupValues[1]
+        val declared = Regex("""<locale android:name="(\w+)"""").findAll(File("src/main/res/xml/locales_config.xml").readText())
+        assertEquals(offered, Regex("\\w+").findAll(packaged).map { it.value }.toSet())
+        assertEquals(offered, declared.map { it.groupValues[1] }.toSet())
     }
 
     @Test fun samePlaceholdersInEveryLanguage() {

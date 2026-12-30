@@ -229,6 +229,9 @@
     <string name="unreachable">Nicht erreichbar</string>
     <string name="no_manifest_at_this_address_manifest">Unter dieser Adresse gibt es kein Manifest („/manifest.json“ nicht gefunden)</string>
     <string name="search_refused">Suche abgelehnt</string>
+    <string name="send_a_screenshot_of_this_error">Bitte schick mir einen Screenshot dieses Fehlers.</string>
+    <string name="please_send_the_developer_this_log">BITTE SENDE DIESES PROTOKOLL AN DEN ENTWICKLER</string>
+    <string name="share_the_full_log">Vollständiges Protokoll teilen</string>
     <string name="search_failed">Suche fehlgeschlagen</string>
     <string name="this_source_requires_another_apps_own">Diese Quelle verlangt die Anmeldung einer anderen App: Sie ist nicht mit Unison kompatibel</string>
 
@@ -950,7 +953,7 @@
     <string name="not_connected">Nicht verbunden</string>
     <string name="wi_fi_and_mobile_data">WLAN und mobile Daten</string>
     <string name="your_music_from_the_phones_folders">Deine Musik aus den Ordnern des Handys</string>
-    <string name="from_youtube_music_deezer_or_a_csv">Aus YouTube Music, Deezer oder einer CSV-Datei</string>
+    <string name="from_youtube_music_deezer_or_a_csv">YouTube Music, Deezer oder CSV-Datei</string>
     <string name="my_wrapped_page">Mein Wrapped</string>
     <string name="your_music_month_by_month">Deine Musik, Monat für Monat</string>
     <string name="your_is_ready">Dein %1$s ist fertig</string>

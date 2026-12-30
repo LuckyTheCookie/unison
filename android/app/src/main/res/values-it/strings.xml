@@ -229,6 +229,9 @@
     <string name="unreachable">Irraggiungibile</string>
     <string name="no_manifest_at_this_address_manifest">Nessun manifest a questo indirizzo (“/manifest.json” non trovato)</string>
     <string name="search_refused">Ricerca rifiutata</string>
+    <string name="send_a_screenshot_of_this_error">Per favore, mandami uno screenshot di questo errore.</string>
+    <string name="please_send_the_developer_this_log">INVIA QUESTO LOG ALLO SVILUPPATORE</string>
+    <string name="share_the_full_log">Condividi il log completo</string>
     <string name="search_failed">Ricerca non riuscita</string>
     <string name="this_source_requires_another_apps_own">Questa fonte richiede l’autenticazione di un’altra app: non è compatibile con Unison</string>
 
