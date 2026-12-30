@@ -148,7 +148,13 @@ class LyricsPlusProvider(http: OkHttpClient) : LyricsProvider {
                 !line.text.isNullOrBlank() -> LyricLine(start, line.text.trim())
                 else -> null
             }
-        }.sortedBy { it.timeMs }
+        }.sortedBy { it.timeMs }.let(::withoutCredits)
+
+        /** QQ Music met les auteurs en première ligne (« Tate McRae/Ryan Tedder/… »). */
+        private fun withoutCredits(lines: List<LyricLine>): List<LyricLine> =
+            if (lines.firstOrNull()?.text?.let(authors::matches) == true) lines.drop(1) else lines
+
+        private val authors = Regex("""[^/]*[^/\s](/[^/\s][^/]*){2,}""")
     }
 }
 

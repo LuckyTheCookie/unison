@@ -17,9 +17,11 @@ data class TrackRef(
      * fichier d'un bout à l'autre, même s'il est rouvert après coup (saut, nouvel essai).
      */
     val via: String? = null,
+    /** Vrai pour un clip vidéo YouTube : on joue à sa place la version audio quand elle existe. */
+    val clip: Boolean = false,
 ) {
     companion object {
-        fun of(t: Track) = TrackRef(t.id, t.title, t.artist, t.album, t.durationMs)
+        fun of(t: Track) = TrackRef(t.id, t.title, t.artist, t.album, t.durationMs, clip = AudioTwin.isClip(t))
     }
 }
 
@@ -42,6 +44,7 @@ object TrackUri {
         if (ref.album.isNotEmpty()) append("&al=").append(enc(ref.album.take(MAX_TEXT)))
         if (ref.durationMs > 0) append("&d=").append(ref.durationMs)
         if (ref.via != null) append("&via=").append(enc(ref.via))
+        if (ref.clip) append("&c=1")
     }
 
     /** Le titre désigné par [uri], ou null si ce n'est pas une adresse de titre. */
@@ -66,6 +69,7 @@ object TrackUri {
             album = params["al"].orEmpty(),
             durationMs = params["d"]?.toLongOrNull() ?: 0,
             via = params["via"]?.takeIf { it.isNotEmpty() },
+            clip = params["c"] == "1",
         )
     }
 

@@ -2,6 +2,7 @@ package fr.lulu.unison.lyrics
 
 import android.util.Log
 import fr.lulu.unison.model.Track
+import fr.lulu.unison.source.AudioTwin
 import fr.lulu.unison.source.SourceTrackId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
@@ -192,6 +193,8 @@ class LyricsRepository(
     http: OkHttpClient,
     /** Dossier des paroles gardées avec les titres téléchargés (null : rien n'est gardé). */
     private val offlineDir: File? = null,
+    /** Version audio d'un clip (voir [AudioTwin]) : c'est elle qu'on entend, ses paroles qu'il faut. */
+    private val audioOf: suspend (Track) -> Track? = { null },
 ) {
     private val better = BetterLyricsProvider(http)
     private val plus = LyricsPlusProvider(http)
@@ -207,13 +210,21 @@ class LyricsRepository(
     suspend fun lyricsFor(track: Track): Lyrics? = mutex.withLock { lookup(track) }
 
     private suspend fun lookup(track: Track): Lyrics? {
-        cache[track.id]?.let { return it }
-        readOffline(track.id)?.let { cache[track.id] = it; return it }
-        if (track.id in missing) return null
+        val offline = "offline:${track.id}"
+        cache[offline]?.let { return it }
+        readOffline(track.id)?.let { cache[offline] = it; return it }
+        val clip = AudioTwin.isClip(track)
+        val twin = if (clip) audioOf(track) else null
+        // Rangées sous l'enregistrement qu'on entend : celles du clip ne servent pas à sa version audio, ni l'inverse.
+        val key = twin?.id ?: track.id
+        cache[key]?.let { return it }
+        if (key in missing) return null
         var failed = false
-        val query = LyricsQuery.clean(track)
+        val query = LyricsQuery.clean(twin?.copy(id = track.id) ?: track)
+        // LyricsPlus ne vérifie pas la durée : sur un clip sans version audio, ses paroles seraient décalées.
+        val usable = if (clip && twin == null) providers - plus else providers
         val found = coroutineScope {
-            val jobs = providers.map { p ->
+            val jobs = usable.map { p ->
                 async {
                     try {
                         withTimeout(PROVIDER_TIMEOUT_MS) { p.find(query) }
@@ -233,14 +244,16 @@ class LyricsRepository(
             for (job in jobs) {
                 val lyrics = job.await() ?: continue
                 // La plus précise arrive : inutile d'attendre les suivantes.
-                if (lyrics.wordSynced) { jobs.forEach { it.cancel() }; return@coroutineScope lyrics }
+                if (lyrics.wordSynced && !Karaoke.doubtful(lyrics)) { jobs.forEach { it.cancel() }; return@coroutineScope lyrics }
                 answers += lyrics
             }
-            answers.firstOrNull { it.synced } ?: netease.lastLineSynced ?: lrclib.lastPlain
+            // Des paroles douteuses (réparées ensuite) ne servent que faute d'autres paroles synchronisées.
+            answers.firstOrNull { it.synced && !Karaoke.doubtful(it) } ?: netease.lastLineSynced
+                ?: answers.firstOrNull { it.synced } ?: lrclib.lastPlain
         }
         val best = found?.let { if (it.synced) Karaoke.withInterludes(Karaoke.complete(it)) else it }
         // Sans réseau ou serveur en panne, « introuvable » n'est pas définitif : on réessaiera plus tard.
-        return best?.also { cache[track.id] = it } ?: run { if (!failed) missing += track.id; null }
+        return best?.also { cache[key] = it } ?: run { if (!failed) missing += key; null }
     }
 
     private companion object {
@@ -269,5 +282,6 @@ class LyricsRepository(
 
     fun forgetOffline(id: String) {
         offlineFile(id)?.delete()
+        cache.remove("offline:$id")
     }
 }

@@ -69,3 +69,25 @@ fn csv_detects_columns_and_scores() {
     assert_eq!(plain.len(), 2);
     assert!(score(&plain[0], "One More Time", "Daft Punk") > score(&plain[0], "One More Time (Live)", "Other"));
 }
+
+#[test]
+fn premier_mot_etire_sur_l_instrumental_recale() {
+    use unison_core::lyrics::{karaoke, LyricLine, LyricWord};
+    let word = |start_ms, end_ms, text: &str| LyricWord { start_ms, end_ms, text: text.into() };
+    let line = |words: Vec<LyricWord>| LyricLine { time_ms: words[0].start_ms, text: words.iter().map(|w| w.text.clone()).collect(), words: Some(words) };
+
+    // « World Eater » : « As » dure 61,8 s ; LRCLIB fait commencer la ligne à 123,42 s.
+    let mut stretched = line(vec![word(62_037, 123_887, "As "), word(123_912, 124_200, "silence")]);
+    karaoke::anchor(&mut stretched);
+    assert_eq!(stretched.time_ms, 123_312);
+    assert_eq!(stretched.words.as_ref().unwrap()[0], word(123_312, 123_912, "As "));
+
+    let mut alone = line(vec![word(160_850, 161_250, "As "), word(166_537, 166_700, "the")]);
+    karaoke::anchor(&mut alone);
+    assert_eq!(alone.time_ms, 166_137);
+
+    let held = line(vec![word(10_000, 15_000, "Yeah "), word(15_100, 15_400, "now")]);
+    let mut kept = held.clone();
+    karaoke::anchor(&mut kept);
+    assert_eq!(kept, held);
+}

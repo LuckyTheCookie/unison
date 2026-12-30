@@ -206,6 +206,7 @@ class PlaybackController(
             // Appelé hors du fil principal par la session : on ne lit que des valeurs publiées.
             published
         }
+        sessions.playerDuration = { publishedDuration }
         scope.launch { prefs.settings.collect { settings = it; bass.level = it.bassBoost; applyVolume() } }
         scope.launch {
             combine(sessions.snapshot, sessions.listenHere) { s, here -> s to here }.collect { (s, here) -> reconcile(s, here) }
@@ -251,6 +252,9 @@ class PlaybackController(
     @Volatile
     private var published: Pair<String, Long>? = null
 
+    @Volatile
+    private var publishedDuration: Pair<String, Long>? = null
+
     /** Position à afficher : celle du lecteur quand il joue ici, sinon celle que donne l'ancre. */
     fun positionMs(): Long {
         val anchor = sessions.snapshot.value.anchor
@@ -284,8 +288,9 @@ class PlaybackController(
         if (skipIfOffline(s, item)) return
         updatePauseAtEnd(s.shared)
         val moved = place(item, a)
-        // Écoute devenue partagée sur un titre passé à la source : retour au fichier YouTube Music des autres.
-        if (s.shared && exo.currentMediaItem?.mediaId == item.uid && exo.currentMediaItem?.let(::viaOf) != null) {
+        // Écoute devenue partagée sur un titre passé à la source, ou sur un clip dont on entend peut-être la version
+        // audio : retour au fichier YouTube Music des autres.
+        if (s.shared && exo.currentMediaItem?.takeIf { it.mediaId == item.uid }?.let(::refIn)?.let { it.via != null || it.clip } == true) {
             Log.i(TAG, "écoute partagée : retour à YouTube Music")
             reload(item)
         }
@@ -441,9 +446,18 @@ class PlaybackController(
     }
 
     /** [t] pour la résolution, avec la source importée dont le flux est déjà connu : la lecture y part directement. */
-    private fun refOf(t: Track): TrackRef = TrackRef.of(t).let { it.copy(via = streams.readySource(it, settings.quality.toRequest())) }
+    private fun refOf(t: Track): TrackRef = TrackRef.of(t).let {
+        // À plusieurs, un clip se lit tel quel : chacun joue ce que dit la file, où l'hôte met lui-même la version audio.
+        it.copy(via = streams.readySource(it, settings.quality.toRequest()), clip = it.clip && !sessions.snapshot.value.shared)
+    }
 
-    private fun viaOf(m: MediaItem): String? = m.localConfiguration?.uri?.let { TrackUri.parse(it.toString()) }?.via
+    private fun refIn(m: MediaItem): TrackRef? = m.localConfiguration?.uri?.let { TrackUri.parse(it.toString()) }
+
+    private fun viaOf(m: MediaItem): String? = refIn(m)?.via
+
+    /** [ref] se lit depuis son téléchargement. Pas à plusieurs si c'est la version audio d'un clip que les autres jouent tel quel. */
+    private fun readsDownload(ref: TrackRef): Boolean =
+        downloads.awaitComplete(ref.id) && (ref.clip || !connectivity.online.value || !downloads.isAudioVersion(ref.id))
 
     /**
      * Titre parti sur YouTube Music alors que des sources importées sont activées : la recherche continue en parallèle,
@@ -494,6 +508,8 @@ class PlaybackController(
     private fun reload(item: QueueItem) {
         val index = exo.currentMediaItemIndex
         val position = exo.currentPosition
+        // Le titre a pu passer du clip à sa version audio sans changer d'uid.
+        if (loaded?.uid == item.uid) { loaded = item; known[item.uid] = item }
         decoded.remove(item.uid)
         exo.addMediaItem(index + 1, mediaItem(item))
         exo.seekTo(index + 1, position)
@@ -712,6 +728,7 @@ class PlaybackController(
         val a = s.anchor
         val state = exo.playbackState
         published = if (state == Player.STATE_READY || state == Player.STATE_IDLE) item.uid to exo.currentPosition else null
+        publishedDuration = exo.duration.takeIf { it > 0 && exo.currentMediaItem?.mediaId == item.uid }?.let { item.uid to it }
         if (a.item?.uid != item.uid || !a.playing || startJob?.isActive == true) return
         if (SystemClock.elapsedRealtime() < graceUntil) return
         val drift = exo.currentPosition - a.positionAt(sessions.hostNow())
@@ -764,7 +781,7 @@ class PlaybackController(
             if (spec.uri.scheme != TrackUri.SCHEME) return@Factory spec
             val ref = TrackUri.parse(spec.uri.toString()) ?: throw StreamUnavailableException(tr(R.string.invalid_track))
             val id = ref.id
-            if (downloads.awaitComplete(id)) {
+            if (readsDownload(ref)) {
                 main.post { loudness[id] = downloads.loudnessOf(id); applyVolume() }
                 return@Factory spec.buildUpon().setKey(Downloads.cacheKey(id)).build()
             }
@@ -814,7 +831,7 @@ class PlaybackController(
         }
 
         private suspend fun choose(item: MediaItem, ref: TrackRef): MediaSource {
-            if (downloads.awaitComplete(ref.id)) return files.createMediaSource(item)
+            if (readsDownload(ref)) return files.createMediaSource(item)
             // En cas d'échec, le chemin habituel refait la demande et signale l'erreur lui-même.
             val stream = try {
                 streams.resolve(ref, settings.quality.toRequest())

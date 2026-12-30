@@ -231,12 +231,12 @@ class SessionLogic(
 
     /**
      * Secours quand le lecteur de l'hôte ne joue pas (« écouter sur ce téléphone » coupé) :
-     * vrai si le titre a dépassé sa durée annoncée.
+     * vrai si le titre a dépassé sa durée : [playerMs] quand le lecteur la connaît, sinon celle annoncée.
      */
-    fun isOverdue(s: SessionSnapshot, marginMs: Long = 250): Boolean {
+    fun isOverdue(s: SessionSnapshot, marginMs: Long = 250, playerMs: Long? = null): Boolean {
         if (s.blind != null) return false
         val item = s.anchor.item ?: return false
-        val d = item.track.durationMs
+        val d = playerMs ?: item.track.durationMs
         return s.anchor.playing && d > 0 && s.anchor.positionAt(now()) >= d + marginMs
     }
 
@@ -247,6 +247,25 @@ class SessionLogic(
     fun reanchor(s: SessionSnapshot, uid: String, positionMs: Long): SessionSnapshot {
         if (s.anchor.item?.uid != uid || s.shared || s.blind != null) return s
         return s.copy(anchor = s.anchor.copy(positionMs = positionMs.coerceAtLeast(0), hostTimeMs = now())).bump()
+    }
+
+    /**
+     * Met [audio] à la place du clip [clipId] qu'est le titre [uid]. À suivre, il devient un autre élément de la file :
+     * un appareil qui avait déjà préparé le clip le prépare à nouveau. En cours, il n'est remplacé que seul : les
+     * invités ont déjà lancé le clip.
+     */
+    fun useAudio(s: SessionSnapshot, uid: String, clipId: String, audio: Track): SessionSnapshot {
+        fun QueueItem.isIt() = this.uid == uid && track.id == clipId
+        if (s.blind != null) return s
+        s.anchor.item?.takeIf { it.isIt() }?.let {
+            return if (s.shared) s else s.copy(anchor = s.anchor.copy(item = it.copy(track = audio))).bump()
+        }
+        if (s.queue.none { it.isIt() }) return s
+        val fresh = newUid()
+        return s.copy(
+            queue = s.queue.map { if (it.isIt()) it.copy(uid = fresh, track = audio) else it },
+            queueOrder = s.queueOrder.map { if (it == uid) fresh else it },
+        ).bump()
     }
 
     /** Départ différé quand on est plusieurs : chaque téléphone a le temps de charger le titre. */
