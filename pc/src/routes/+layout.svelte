@@ -17,6 +17,7 @@
   import { PAGES } from "$lib/m3/pages";
   import Shell from "$lib/m3/Shell.svelte";
   import Menu from "$lib/m3/Menu.svelte";
+  import Announcement from "$lib/m3/Announcement.svelte";
   import Arena from "$lib/m3/Arena.svelte";
   import MaterialSelection from "$lib/m3/SelectionBar.svelte";
 
@@ -65,6 +66,7 @@
   <ResumeBanner />
   <Toasts />
   <UpdateBanner />
+  {#if !look.chosen}<Announcement />{/if}
   {#if player.snap.blind}
     {#if look.material}<Arena game={player.snap.blind} />{:else}<SharedBlind game={player.snap.blind} />{/if}
   {/if}
