@@ -29,10 +29,13 @@ class OfflineSkipper {
 
     /**
      * [playing] : la session joue (et ne fait pas qu'afficher un titre en pause) ; [host] : ce téléphone décide
-     * de la file ; [playable] : le titre est téléchargé ou le réseau est là.
+     * de la file ; [playable] : le titre est téléchargé ou le réseau est là. [loaded] : le lecteur a déjà ce titre en
+     * mémoire ; il continue, et seule une vraie erreur du lecteur le fera quitter.
      */
-    fun decide(current: QueueItem, queue: List<QueueItem>, playing: Boolean, host: Boolean, playable: (QueueItem) -> Boolean): Decision {
-        if (!host || playable(current)) {
+    fun decide(
+        current: QueueItem, queue: List<QueueItem>, playing: Boolean, host: Boolean, loaded: Boolean = false, playable: (QueueItem) -> Boolean,
+    ): Decision {
+        if (!host || loaded || playable(current)) {
             handled = null
             return Decision.Play
         }

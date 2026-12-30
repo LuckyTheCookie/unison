@@ -171,8 +171,9 @@ class Downloads(
                 if (row.state == DownloadState.DONE) {
                     // Bibliothèque restaurée d'une sauvegarde, ou données effacées : la ligne dit « téléchargé »
                     // mais le fichier n'est pas là. On l'oublie plutôt que d'échouer à la lecture.
-                    val stored = runCatching { manager.downloadIndex.getDownload(id) }.getOrNull()
-                    if (stored?.state != Download.STATE_COMPLETED) {
+                    val stored = runCatching { manager.downloadIndex.getDownload(id) }
+                    // Index illisible : rien ne dit que le fichier manque, le téléchargement est gardé.
+                    if (stored.isSuccess && stored.getOrNull()?.state != Download.STATE_COMPLETED) {
                         Log.i(TAG, "téléchargement absent du cache, oublié")
                         runCatching { library.deleteDownload(id) }
                         continue
@@ -193,6 +194,9 @@ class Downloads(
             }
             loaded.complete(Unit)
             _ready.value = true
+        }
+        scope.launch(Dispatchers.IO) {
+            for (write in writes) runCatching { write() }.onFailure { Log.w(TAG, "état du téléchargement", it) }
         }
         manager.addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) = changed(download)
@@ -317,6 +321,12 @@ class Downloads(
     /** Un téléchargement a changé d'état : réveille le suivi de l'avancement s'il attendait. */
     private val activity = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * Écritures dans la bibliothèque, une à la fois et dans l'ordre du gestionnaire : lancées chacune de leur côté, un
+     * « en cours » en retard pouvait effacer un « terminé ».
+     */
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
     private fun changed(d: Download) {
         activity.trySend(Unit)
         val id = d.request.id
@@ -334,9 +344,10 @@ class Downloads(
         if (state == DownloadState.DONE) completed += id else completed -= id
         val bytes = d.bytesDownloaded
         val total = d.contentLength.takeIf { it > 0 } ?: bytes
-        scope.launch(Dispatchers.IO) {
+        writes.trySend {
             library.setDownloadState(id, state, bytes, total)
-            if (state == DownloadState.DONE) keepExtras(id)
+            // À part : chercher les paroles ne doit pas retenir l'état des autres titres.
+            if (state == DownloadState.DONE) scope.launch(Dispatchers.IO) { keepExtras(id) }
         }
     }
 
@@ -344,7 +355,7 @@ class Downloads(
         completed -= id
         loudness -= id
         pausePrefs.edit().remove("$KEY_AUDIO$id").apply()
-        scope.launch(Dispatchers.IO) {
+        writes.trySend {
             val cover = library.download(id)?.track?.cover
             library.deleteDownload(id)
             coverFile(id).delete()
