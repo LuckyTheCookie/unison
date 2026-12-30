@@ -71,6 +71,8 @@ pub async fn track_info(s: State<'_, AppState>, video_id: String) -> R<Option<Tr
 
 #[tauri::command]
 pub async fn lyrics(s: State<'_, AppState>, track: Track) -> R<Option<Lyrics>> {
+    // Un clip joué en version audio : les paroles de la chanson.
+    let track = s.ctl.heard_as(&track).await.unwrap_or(track);
     Ok(s.lyrics.lyrics_for(&track).await)
 }
 

@@ -2,6 +2,7 @@
 //! enchaîne les titres sans coupure et prolonge la file avec la radio.
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use unison_audio::source::{Link, Renew};
 use unison_audio::{Engine, Event as AudioEvent, FileSource, HttpSource, Opener, Sink};
@@ -52,6 +53,46 @@ pub enum Role {
     Guest,
 }
 
+/// Ce qu'on entend quand on lit un clip : sa chanson, ou le clip lui-même (`None`), par identifiant de clip. Décidé à la
+/// première ouverture et gardé jusqu'à la fermeture : une reprise ne doit pas changer d'enregistrement en plein titre.
+#[derive(Default)]
+struct ClipAudio {
+    decided: Mutex<HashMap<String, Option<Track>>>,
+    /// À plusieurs, un clip se lit tel quel : chacun joue ce que dit la file, où l'hôte met lui-même la chanson.
+    as_is: AtomicBool,
+}
+
+impl ClipAudio {
+    fn decide(&self, id: &str, song: Option<Track>) {
+        self.decided.lock().unwrap().insert(id.into(), song);
+    }
+
+    fn heard(&self, id: &str) -> Option<Track> {
+        self.decided.lock().unwrap().get(id).cloned().flatten()
+    }
+
+    /// Ce qu'il faut ouvrir pour `clip` : sa chanson, ou `None` pour le clip lui-même.
+    async fn choose(&self, clips: &Arc<Clips>, yt: &InnerTube, clip: Track) -> Option<Track> {
+        if !clips.may_have_audio(&clip) {
+            return None;
+        }
+        let id = clip.id.clone();
+        if self.as_is.load(Ordering::Relaxed) {
+            self.decide(&id, None);
+            return None;
+        }
+        if let Some(before) = self.decided.lock().unwrap().get(&id) {
+            return before.clone();
+        }
+        // Trop lente, la recherche continue : elle servira à la pochette et à la prochaine session.
+        let (clips, yt) = (clips.clone(), yt.clone());
+        let search = tokio::spawn(async move { clips.audio(&yt, &clip).await.ok().flatten() });
+        let song = tokio::time::timeout(CLIP_PATIENCE, search).await.ok().and_then(|r| r.ok()).flatten();
+        self.decide(&id, song.clone());
+        song
+    }
+}
+
 /// Le titre en cours, tant qu'il n'est pas compté comme écouté.
 struct Listen {
     uid: String,
@@ -79,6 +120,10 @@ const MAX_STEP_MS: i64 = 1_000;
 /// Écart au-delà duquel un changement d'ancre est un saut demandé, pas l'imprécision d'une pause.
 const SEEK_TOLERANCE_MS: i64 = 50;
 
+/// Un clip attend sa chanson au plus ce temps, puis se lit tel quel.
+const CLIP_PATIENCE: std::time::Duration = std::time::Duration::from_millis(2_500);
+/// À plusieurs, nombre de titres à suivre dont l'hôte remplace les clips.
+const SHARED_CLIPS_AHEAD: usize = 3;
 /// Attente avant de redemander la radio après un échec (connexion coupée).
 const RADIO_RETRY: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -115,6 +160,8 @@ pub struct State {
     /// Dernière position envoyée à l'interface : à l'arrêt, elle n'est redite que si elle change.
     last_position: Option<(Option<String>, i64, bool, bool)>,
     radio_for: Option<String>,
+    /// Clips à suivre dont l'hôte a déjà cherché la chanson.
+    clips_asked: HashSet<String>,
     loading: bool,
     /// Position de départ du titre en chargement : le moteur n'en donne pas encore.
     start_ms: i64,
@@ -151,6 +198,7 @@ pub struct Controller {
     pub resolver: Resolver,
     local_files: Arc<std::sync::OnceLock<LocalLookup>>,
     clips: Arc<std::sync::OnceLock<Arc<Clips>>>,
+    clip_audio: Arc<ClipAudio>,
     pub lib: Arc<Library>,
     pub rt: tokio::runtime::Handle,
     meta: Arc<Mutex<HashMap<String, Track>>>,
@@ -181,6 +229,20 @@ fn masked(mut s: SessionSnapshot) -> SessionSnapshot {
     s
 }
 
+fn open_stream(r: &Resolver, h: &tokio::runtime::Handle, id: String, s: unison_net::resolve::ResolvedStream) -> Result<HttpSource, String> {
+    // Adresse refusée en cours de route : on en redemande une, qui passera alors par yt-dlp.
+    let (r, h) = (r.clone(), h.clone());
+    let renew: Renew = Arc::new(move || {
+        let s = h.block_on(async {
+            r.invalidate(&id).await;
+            r.resolve(&id).await.ok()
+        })?;
+        Some(Link { url: s.url, headers: s.headers, len: s.content_length })
+    });
+    let link = Link { url: s.url, headers: s.headers, len: s.content_length };
+    HttpSource::open_renewable(link, Some(renew)).map_err(|e| e.to_string())
+}
+
 fn new_session_id() -> String {
     use rand::Rng;
     let mut r = rand::rng();
@@ -197,6 +259,9 @@ impl Controller {
         let (meta2, yt2, sources, addon) = (meta.clone(), yt.clone(), cfg.sources.clone(), unison_net::addon::AddonClient::new(yt.http().clone()));
         let local_files: Arc<std::sync::OnceLock<LocalLookup>> = Default::default();
         let local2 = local_files.clone();
+        let clips: Arc<std::sync::OnceLock<Arc<Clips>>> = Default::default();
+        let clip_audio: Arc<ClipAudio> = Default::default();
+        let (clips2, audio2) = (clips.clone(), clip_audio.clone());
         let opener: Opener = Arc::new(move |id| {
             let downloaded = |id: &str| {
                 let p = crate::files::path(dl_dir.as_ref()?, id, "m4a");
@@ -231,7 +296,22 @@ impl Controller {
                 }
             } else {
                 if let Some(file) = downloaded(&id) {
+                    audio2.decide(&id, None);
                     return Ok(file);
+                }
+                let song = clips2.get().and_then(|clips| {
+                    let clip = meta2.lock().unwrap().get(&id).cloned()?;
+                    h2.block_on(audio2.choose(clips, &yt2, clip))
+                });
+                if let Some(song) = song {
+                    if let Some(file) = downloaded(&song.id) {
+                        return Ok(file);
+                    }
+                    match h2.block_on(r2.resolve(&song.id)) {
+                        Ok(s) => return open_stream(&r2, &h2, song.id, s).map(|src| Box::new(src) as _),
+                        // Chanson bloquée ou supprimée : le clip est joué.
+                        Err(_) => audio2.decide(&id, None),
+                    }
                 }
             }
             let s = match h2.block_on(r2.resolve(&id)) {
@@ -258,18 +338,7 @@ impl Controller {
                 }
                 Err(e) => return Err(e.to_string()),
             };
-            // Adresse refusée en cours de route : on en redemande une, qui passera alors par yt-dlp.
-            let (r, h, id) = (r2.clone(), h2.clone(), id);
-            let renew: Renew = Arc::new(move || {
-                let s = h.block_on(async {
-                    r.invalidate(&id).await;
-                    r.resolve(&id).await.ok()
-                })?;
-                Some(Link { url: s.url, headers: s.headers, len: s.content_length })
-            });
-            let link = Link { url: s.url, headers: s.headers, len: s.content_length };
-            let src = HttpSource::open_renewable(link, Some(renew)).map_err(|e| e.to_string())?;
-            Ok(Box::new(src) as _)
+            open_stream(&r2, &h2, id, s).map(|src| Box::new(src) as _)
         });
         let (etx, erx) = mpsc::channel::<AudioEvent>();
         let engine = Arc::new(Engine::start(opener, etx, cfg.sink)?);
@@ -294,6 +363,7 @@ impl Controller {
             last_anchor: (0, 0, false),
             last_position: None,
             radio_for: None,
+            clips_asked: HashSet::new(),
             loading: false,
             start_ms: 0,
             ctx: None,
@@ -313,7 +383,8 @@ impl Controller {
             yt,
             resolver,
             local_files,
-            clips: Default::default(),
+            clips,
+            clip_audio,
             lib,
             rt: rt.clone(),
             meta,
@@ -785,6 +856,7 @@ impl Controller {
         let host_now = Self::host_now_locked(&st);
         let uid = item.uid.clone();
         let shared = snap.shared();
+        self.clip_audio.as_is.store(shared || matches!(st.role, Role::Guest) || st.blind.is_some() || snap.blind.is_some(), Ordering::Relaxed);
         if st.cur.as_ref().map(|c| &c.1) != Some(&uid) {
             let start = if shared { snap.anchor.position_at(host_now).max(0) } else { snap.anchor.position_ms.max(0) };
             if let Some((tok, u)) = st.preloaded.clone().filter(|(_, u)| *u == uid) {
@@ -850,6 +922,8 @@ impl Controller {
             }
         }
 
+        self.replace_clips_ahead(&mut st);
+
         // Radio : la file se prolonge toute seule.
         let not_guest = !matches!(st.role, Role::Guest);
         if not_guest && snap.autoplay && snap.queue.is_empty() && snap.repeat == RepeatMode::Off && st.radio_for.as_deref() != Some(&uid) {
@@ -892,6 +966,83 @@ impl Controller {
             seed.id.clone()
         };
         self.yt.radio(&id).await.map_err(|e| e.to_string())
+    }
+
+    /// Session ouverte aux invités : les clips à suivre laissent leur place dans la file à leur chanson, avant que
+    /// quiconque les prépare. Les invités, téléphones et anciennes versions compris, reçoivent un titre ordinaire.
+    fn replace_clips_ahead(&self, st: &mut State) {
+        let (Role::Host, Some(clips)) = (&st.role, self.clips.get()) else { return };
+        let ahead: Vec<QueueItem> = st.snap.queue.iter().take(SHARED_CLIPS_AHEAD).filter(|i| clips.may_have_audio(&i.track)).cloned().collect();
+        for item in ahead {
+            if !st.clips_asked.insert(item.uid.clone()) {
+                continue;
+            }
+            let (this, clips) = (self.clone(), clips.clone());
+            self.rt.spawn(async move {
+                let Ok(Some(song)) = clips.audio(&this.yt, &item.track).await else { return };
+                this.use_audio(&item.uid, &item.track.id, &song);
+            });
+        }
+    }
+
+    fn use_audio(&self, uid: &str, clip_id: &str, song: &Track) {
+        let snap = {
+            let mut st = self.st.lock().unwrap();
+            if !matches!(st.role, Role::Host) {
+                return;
+            }
+            let next = self.logic.use_audio(&st.snap, uid, clip_id, song);
+            if next.version == st.snap.version {
+                return;
+            }
+            st.snap = next.clone();
+            next
+        };
+        self.publish(snap);
+    }
+
+    /// Le titre en cours est un clip dont on entend la chanson : seul, il en prend la durée ; l'hôte, que personne n'a
+    /// encore rejoint, met la chanson dans la file pour que ses invités entendent la même chose.
+    pub(crate) fn settle_clip(&self) {
+        let snap = {
+            let mut st = self.st.lock().unwrap();
+            if st.loading || st.blind.is_some() || st.snap.blind.is_some() {
+                return;
+            }
+            let Some(item) = st.snap.anchor.item.clone() else { return };
+            let Some(song) = self.clip_audio.heard(&item.track.id) else { return };
+            let next = match st.role {
+                Role::Guest => return,
+                // Un invité est arrivé pendant l'ouverture, et a lancé le clip : on y revient aussi.
+                Role::Host if st.snap.shared() => {
+                    st.cur = None;
+                    st.snap.clone()
+                }
+                Role::Host => self.logic.use_audio(&st.snap, &item.uid, &item.track.id, &song),
+                Role::Solo if song.duration_ms <= 0 || song.duration_ms == item.track.duration_ms => return,
+                Role::Solo => self.logic.use_audio(&st.snap, &item.uid, &item.track.id, &Track { duration_ms: song.duration_ms, ..item.track.clone() }),
+            };
+            st.snap = next.clone();
+            next
+        };
+        self.publish(snap);
+    }
+
+    /// La chanson qu'on entend à la place de `t`, s'il est en cours : ses paroles sont minutées sur elle.
+    pub async fn heard_as(&self, t: &Track) -> Option<Track> {
+        if !self.clips.get()?.may_have_audio(t) {
+            return None;
+        }
+        for _ in 0..80 {
+            if self.anchor().0.item.is_none_or(|i| i.track.id != t.id) {
+                return None;
+            }
+            if let Some(decided) = self.clip_audio.decided.lock().unwrap().get(&t.id) {
+                return decided.clone();
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        None
     }
 
     /// Vrai si la suite du titre `uid` manque encore ; sinon, elle sera redemandée quand il le faudra.
@@ -1135,6 +1286,7 @@ impl Controller {
                         self.end_of(&prev);
                     }
                 }
+                self.settle_clip();
             }
             AudioEvent::Ended { token } => {
                 let (uid, guest) = {
@@ -1170,7 +1322,7 @@ impl Controller {
                 }
                 if let Some((item, pos)) = retry {
                     let this = self.clone();
-                    let id = item.track.id.clone();
+                    let id = self.clip_audio.heard(&item.track.id).map_or_else(|| item.track.id.clone(), |song| song.id);
                     self.rt.spawn(async move {
                         // Erreur de lecture générique (coupure, décodage...) : rien ne dit que l'adresse directe
                         // était en cause, donc on ne la bannit pas pour ce titre.
