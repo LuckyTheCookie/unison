@@ -141,11 +141,53 @@ object Lrc {
 
 /** Normalisation pour comparer des titres d'origines différentes. */
 fun normTitle(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}"), "")
+    .replace(ACCENTS, "")
+    // Recomposé sans ses accents : le hangul et les kana, eux, doivent garder leur forme.
+    .let { Normalizer.normalize(it, Normalizer.Form.NFC) }
     .lowercase()
     .replace(Regex("""\s*[(\[].*?(feat|ft\.|with|remaster|radio|edit|version|live|mono|stereo).*?[)\]]"""), "")
     .replace(Regex("""\s+-\s+.*(remaster|radio|edit|version|live).*$"""), "")
-    .replace(Regex("[^a-z0-9]"), "")
+    .replace(NOT_A_LETTER, "")
+
+private val ACCENTS = Regex("[\u0300-\u036f]")
+private val NOT_A_LETTER = Regex("""[^\p{L}\p{M}\p{N}]""")
+
+/** Un titre et un artiste trouvés chez un service de paroles sont-ils ceux qu'on cherche ? */
+object LyricsMatch {
+    private val feature = Regex("""\s(feat|ft|featuring)\b\.?.*$""", RegexOption.IGNORE_CASE)
+    private val addition = Regex("""\s*[(\[【].*$|\s+[-–—/]\s.*$""")
+
+    /** Une autre version n'a pas les mêmes paroles, ou pas aux mêmes moments. */
+    private val version = Regex("""\b(remix|live|acoustic|instrumental|karaoke|cover|demo|sped up|slowed|nightcore)\b""", RegexOption.IGNORE_CASE)
+
+    /** Même titre, à un ajout près (« feat. », parenthèse, « - Remastered »). « Hello » n'est pas « Hello Goodbye ». */
+    fun title(wanted: String, found: String): Boolean {
+        val a = normTitle(wanted)
+        val b = normTitle(found)
+        // Rien que des signes (« ??? ») : seul le même texte convient, sinon deux titres vides se ressembleraient.
+        if (a.isEmpty() || b.isEmpty()) return wanted.trim().equals(found.trim(), ignoreCase = true)
+        if (a == b) return true
+        if (version.containsMatchIn(wanted) != version.containsMatchIn(found)) return false
+        val shortA = short(wanted)
+        return shortA.isNotEmpty() && shortA == short(found)
+    }
+
+    private fun short(s: String) = normTitle(s.replace(feature, "").replace(addition, ""))
+
+    /** Un même nom ; null quand les deux ne se comparent pas (« 米津玄師 » et « Kenshi Yonezu ») ou qu'il en manque un. */
+    fun artist(wanted: String, found: String): Boolean? {
+        val a = normTitle(wanted)
+        val b = normTitle(found)
+        return when {
+            a.isEmpty() || b.isEmpty() -> null
+            a in b || b in a -> true
+            latin(a) != latin(b) -> null
+            else -> false
+        }
+    }
+
+    private fun latin(s: String) = s.any { it in 'a'..'z' }
+}
 
 /**
  * Paroles mot à mot : temps de chaque mot (réel ou estimé) et avancement du remplissage d'une ligne.

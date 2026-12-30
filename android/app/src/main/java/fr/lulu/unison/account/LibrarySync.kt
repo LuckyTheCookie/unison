@@ -161,7 +161,15 @@ class LibrarySync(
 
     private fun readState(): State? = runCatching { json.decodeFromString<State>(file.readText()) }.getOrNull()
 
-    private fun writeState(state: State) = file.writeText(json.encodeToString(State.serializer(), state))
+    /** D'un seul coup : un fichier à moitié écrit passerait pour une première synchro, et ferait revenir ce qui a été supprimé. */
+    private fun writeState(state: State) {
+        val tmp = File(file.absoluteFile.parentFile, "${file.name}.tmp")
+        tmp.outputStream().use { out ->
+            out.write(json.encodeToString(State.serializer(), state).toByteArray())
+            out.fd.sync()
+        }
+        if (!tmp.renameTo(file)) throw IOException("état de la synchro non enregistré")
+    }
 
     // --- Reprise de lecture ---
 
@@ -333,7 +341,9 @@ class LibrarySync(
             val r = byId.getValue(id)
             val name = r.string("name")
             val tracks = r.tracks()
-            val written = store.writePlaylist(pid, name, r.long("created_at"), tracks)
+            // Modifiée ici pendant la synchro : rien n'est écrit ni noté, et la prochaine synchro fusionne les deux.
+            val written = if (pid == null) store.writePlaylist(null, name, r.long("created_at"), tracks)
+            else pid.takeIf { store.replacePlaylist(local.getValue(pid), name, r.long("created_at"), tracks) } ?: return
             links[id] = LibraryMerge.Linked(written, signature(name, tracks), r.long("changed_at"))
         }
 
@@ -362,7 +372,7 @@ class LibrarySync(
                     val known = (p.tracks + remoteTracks).associateBy { it.id }
                     val tracks = ids.mapNotNull { known[it] }
                     val at = LibraryMerge.changedAt(t, r.long("changed_at"))
-                    store.writePlaylist(p.pid, name, p.createdAt, tracks)
+                    if (!store.replacePlaylist(p, name, p.createdAt, tracks)) continue
                     if (!pushPlaylist(token, action.id, name, p.createdAt, tracks, at)) {
                         refused += name
                         continue
@@ -383,7 +393,7 @@ class LibrarySync(
                 is LibraryMerge.Action.Replace -> write(action.id, action.pid)
                 is LibraryMerge.Action.Create -> write(action.id, null)
                 is LibraryMerge.Action.DeleteLocal -> {
-                    store.deletePlaylist(action.pid)
+                    if (!store.replacePlaylist(local.getValue(action.pid), null)) continue
                     links.values.removeAll { it.pid == action.pid }
                 }
                 is LibraryMerge.Action.Link -> {

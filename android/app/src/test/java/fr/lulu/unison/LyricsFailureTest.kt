@@ -58,8 +58,9 @@ class LyricsFailureTest {
         val bySearch = LrclibProvider(client { if (it.encodedPath == "/api/search") 200 to "[$synced]" else 503 to "" })
         assertEquals(3, bySearch.find(track)!!.lines.size)
         val plain = LrclibProvider(client { if (it.encodedPath == "/api/get") 200 to synced.replace("syncedLyrics", "plainLyrics") else 503 to "" })
-        assertNull(plain.find(track))
-        assertNotNull(plain.lastPlain)
+        val answer = plain.search(track)
+        assertNull(answer.lyrics)
+        assertNotNull(answer.spare)
     }
 
     @Test

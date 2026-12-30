@@ -229,27 +229,25 @@ class SessionManager(
     suspend fun stopSharing() = gate.withLock { local.unshare() }
 
     /** Rejoint la session de quelqu'un : sa file remplace la nôtre le temps de la session. */
-    suspend fun join(info: JoinInfo, over: ClientTransport? = null) = gate.withLock {
-        stopControl()
-        leaveGuest()
-        local.unshare()
-        local.send(Cmd.Pause)
-        val p = prefs.current()
-        val transport = over ?: if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient()
-        val session = ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color))
-        enter(session)
+    suspend fun join(info: JoinInfo, over: ClientTransport? = null) =
+        connect(info, over ?: if (info.transport == TransportKind.NEARBY) nearbyClient(context) else LanClient())
+
+    /** Demande à entrer chez une personne à proximité, sans son QR code. */
+    suspend fun ask(person: NearbyPerson) {
+        val key = withContext(Dispatchers.IO) { prefs.guestKey }
+        connect(JoinInfo(person.sessionId, "", person.name, TransportKind.NEARBY), nearbyClient(context), key)
     }
 
     /**
-     * Demande à entrer chez une personne à proximité, sans son QR code. Rien ne change ici tant qu'elle n'a pas
-     * accepté : ni la musique, ni la file. L'attente se fait hors du verrou : on peut quitter ou inviter entre-temps.
+     * Rien ne change ici tant que l'autre n'a pas répondu oui : ni la musique, ni la file, ni ceux qui écoutent avec
+     * nous. L'attente se fait hors du verrou : on peut quitter ou inviter entre-temps.
      */
-    suspend fun ask(person: NearbyPerson) {
+    private suspend fun connect(info: JoinInfo, transport: ClientTransport, key: GuestKey? = null) {
+        // Un lien déjà perdu n'a rien à garder, et sa recherche de l'hôte gênerait la nôtre (Nearby n'en accepte qu'une).
+        gate.withLock { if (_guest.value?.status?.value.let { it != null && it != LinkStatus.Connected }) leaveGuest() }
         val p = prefs.current()
-        val info = JoinInfo(person.sessionId, "", person.name, TransportKind.NEARBY)
-        val transport = nearbyClient(context)
         val session = try {
-            ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color), withContext(Dispatchers.IO) { prefs.guestKey })
+            ClientSession.join(transport, info, Member(p.deviceId, p.name, p.color), key)
         } catch (e: Throwable) {
             withContext(NonCancellable) { runCatching { transport.shutdown() } }
             throw e

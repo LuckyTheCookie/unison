@@ -32,4 +32,7 @@ interface ClientTransport {
     suspend fun shutdown() {}
 }
 
-class TransportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class TransportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** L'hôte a répondu non : redemander donnerait la même réponse. */
+class RejectedException(message: String) : TransportException(message)

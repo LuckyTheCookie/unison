@@ -5,12 +5,15 @@ import fr.lulu.unison.model.Track
 import fr.lulu.unison.source.AudioTwin
 import fr.lulu.unison.source.SourceTrackId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -23,6 +26,7 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 
@@ -30,6 +34,12 @@ import kotlin.math.abs
 interface LyricsProvider {
     val name: String
     suspend fun find(track: Track): Lyrics?
+
+    /** Comme [find], avec ce que le fournisseur a de moins précis quand il n'a pas mieux. */
+    suspend fun search(track: Track): Answer = Answer(find(track))
+
+    /** [spare] : paroles moins précises, à défaut de mieux ailleurs. */
+    class Answer(val lyrics: Lyrics?, val spare: Lyrics? = null)
 }
 
 private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -73,11 +83,10 @@ class LrclibProvider(private val http: OkHttpClient) : LyricsProvider {
         val syncedLyrics: String? = null,
     )
 
-    var lastPlain: Lyrics? = null
-        private set
+    override suspend fun find(track: Track): Lyrics? = search(track).lyrics
 
-    override suspend fun find(track: Track): Lyrics? = withContext(Dispatchers.IO) {
-        lastPlain = null
+    /** [LyricsProvider.Answer.spare] : les paroles simples, sans minutage. */
+    override suspend fun search(track: Track): LyricsProvider.Answer = withContext(Dispatchers.IO) {
         val seconds = track.durationMs / 1000
         // Une des deux requêtes peut échouer sans faire perdre ce que l'autre trouve.
         var failure: IOException? = null
@@ -104,22 +113,19 @@ class LrclibProvider(private val http: OkHttpClient) : LyricsProvider {
                     ?.let { addAll(it) }
             }
         }
-        val want = normTitle(track.title)
         val ranked = candidates
-            .filter { normTitle(it.trackName ?: "").let { n -> n == want || n.startsWith(want) || want.startsWith(n) } }
+            .filter { LyricsMatch.title(track.title, it.trackName.orEmpty()) }
             .sortedBy { c -> if (seconds > 0 && c.duration != null) abs(c.duration - seconds) else 0.0 }
             .filter { c -> seconds <= 0 || c.duration == null || abs(c.duration - seconds) <= 8 }
 
         ranked.firstOrNull { !it.syncedLyrics.isNullOrBlank() }?.let { item ->
             val lines = Lrc.parse(item.syncedLyrics!!)
-            if (lines.isNotEmpty()) return@withContext Lyrics(lines, synced = true, source = name, wordSynced = lines.any { it.words != null })
+            if (lines.isNotEmpty()) return@withContext LyricsProvider.Answer(Lyrics(lines, synced = true, source = name, wordSynced = lines.any { it.words != null }))
         }
-        ranked.firstOrNull { !it.plainLyrics.isNullOrBlank() }?.let { item ->
-            lastPlain = Lyrics(Lrc.plain(item.plainLyrics!!), synced = false, source = name)
-        }
-        if (ranked.any { it.instrumental }) lastPlain = Lyrics(emptyList(), synced = false, source = name)
-        if (lastPlain == null) failure?.let { throw it }
-        null
+        val plain = if (ranked.any { it.instrumental }) Lyrics(emptyList(), synced = false, source = name)
+        else ranked.firstOrNull { !it.plainLyrics.isNullOrBlank() }?.let { Lyrics(Lrc.plain(it.plainLyrics!!), synced = false, source = name) }
+        if (plain == null) failure?.let { throw it }
+        LyricsProvider.Answer(null, plain)
     }
 }
 
@@ -134,13 +140,11 @@ class NeteaseProvider(private val http: OkHttpClient) : LyricsProvider {
     @Serializable private data class Lrc(val lyric: String? = null)
     @Serializable private data class LyricResp(val lrc: Lrc? = null, val yrc: Lrc? = null)
 
-    /** Paroles synchronisées à la ligne trouvées lors de la dernière recherche, quand il n'y avait pas de YRC. */
-    var lastLineSynced: Lyrics? = null
-        private set
+    override suspend fun find(track: Track): Lyrics? = search(track).lyrics
 
-    /** Cherche d'abord les paroles mot à mot (YRC) ; à défaut, garde les paroles à la ligne dans [lastLineSynced]. */
-    override suspend fun find(track: Track): Lyrics? = withContext(Dispatchers.IO) {
-        lastLineSynced = null
+    /** Cherche d'abord les paroles mot à mot (YRC) ; à défaut, [LyricsProvider.Answer.spare] a celles à la ligne. */
+    override suspend fun search(track: Track): LyricsProvider.Answer = withContext(Dispatchers.IO) {
+        var lineSynced: Lyrics? = null
         val browser = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36"
         val body = http.getText(
             "https://music.163.com/api/search/get".toHttpUrl().newBuilder()
@@ -149,13 +153,11 @@ class NeteaseProvider(private val http: OkHttpClient) : LyricsProvider {
                 .addQueryParameter("limit", "15")
                 .build().toString(),
             browser,
-        ) ?: return@withContext null
+        ) ?: return@withContext LyricsProvider.Answer(null)
         val songs = runCatching { json.decodeFromString(Search.serializer(), body).result?.songs }.getOrNull().orEmpty()
-        val want = normTitle(track.title)
-        val artist = normTitle(track.artist)
         val best = songs
-            .filter { s -> normTitle(s.name) == want }
-            .filter { s -> artist.isEmpty() || s.artists.any { a -> normTitle(a.name).let { it.contains(artist) || artist.contains(it) } } }
+            .filter { s -> LyricsMatch.title(track.title, s.name) }
+            .filter { s -> artistFits(track, s) }
             .sortedBy { s -> if (track.durationMs > 0) abs(s.duration - track.durationMs) else 0L }
             .take(3)
         var failure: IOException? = null
@@ -171,15 +173,27 @@ class NeteaseProvider(private val http: OkHttpClient) : LyricsProvider {
                 ?.let { runCatching { json.decodeFromString(LyricResp.serializer(), it) }.getOrNull() } ?: continue
             resp.yrc?.lyric?.takeIf { it.isNotBlank() }?.let { yrc ->
                 val lines = fr.lulu.unison.lyrics.Lrc.parseYrc(yrc).filterNot { fr.lulu.unison.lyrics.Lrc.isCredit(it.text) }
-                if (lines.count { it.text.isNotBlank() } >= 3) return@withContext Lyrics(lines, synced = true, source = name, wordSynced = true)
+                if (lines.count { it.text.isNotBlank() } >= 3) return@withContext LyricsProvider.Answer(Lyrics(lines, synced = true, source = name, wordSynced = true))
             }
             val lrc = resp.lrc?.lyric
-            if (lrc.isNullOrBlank() || lastLineSynced != null) continue
+            if (lrc.isNullOrBlank() || lineSynced != null) continue
             val lines = fr.lulu.unison.lyrics.Lrc.parse(lrc).filterNot { fr.lulu.unison.lyrics.Lrc.isCredit(it.text) }
-            if (lines.count { it.text.isNotBlank() } >= 3) lastLineSynced = Lyrics(lines, synced = true, source = name)
+            if (lines.count { it.text.isNotBlank() } >= 3) lineSynced = Lyrics(lines, synced = true, source = name)
         }
-        if (lastLineSynced == null) failure?.let { throw it }
-        null
+        if (lineSynced == null) failure?.let { throw it }
+        LyricsProvider.Answer(null, lineSynced)
+    }
+
+    /** L'artiste écrit dans un autre alphabet ne se compare pas : la durée doit alors être presque la même. */
+    private fun artistFits(track: Track, song: Song): Boolean {
+        val same = song.artists.map { LyricsMatch.artist(track.artist, it.name) }
+        if (true in same) return true
+        if (same.isNotEmpty() && null !in same) return false
+        return track.durationMs <= 0 || abs(song.duration - track.durationMs) <= UNSURE_GAP_MS
+    }
+
+    private companion object {
+        const val UNSURE_GAP_MS = 3_000L
     }
 }
 
@@ -205,59 +219,94 @@ class LyricsRepository(
     private val cache = ConcurrentHashMap<String, Lyrics>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
-    private val mutex = kotlinx.coroutines.sync.Mutex()
+    /** Un verrou par titre : le même n'est cherché qu'une fois, et un album qui se télécharge ne fait pas attendre celui qui joue. */
+    private val locks = ConcurrentHashMap<String, Mutex>()
 
-    suspend fun lyricsFor(track: Track): Lyrics? = mutex.withLock { lookup(track) }
+    /** [failed] : rien trouvé, mais un service n'a pas répondu ; à redemander plus tard. */
+    class Result(val lyrics: Lyrics?, val failed: Boolean = false)
 
-    private suspend fun lookup(track: Track): Lyrics? {
+    suspend fun lyricsFor(track: Track): Lyrics? = search(track).lyrics
+
+    suspend fun search(track: Track): Result = locks.getOrPut(track.id) { Mutex() }.withLock { lookup(track) }
+
+    private suspend fun lookup(track: Track): Result {
         val offline = "offline:${track.id}"
-        cache[offline]?.let { return it }
-        readOffline(track.id)?.let { cache[offline] = it; return it }
+        cache[offline]?.let { return Result(it) }
+        readOffline(track.id)?.let { cache[offline] = it; return Result(it) }
         val clip = AudioTwin.isClip(track)
         val twin = if (clip) audioOf(track) else null
         // Rangées sous l'enregistrement qu'on entend : celles du clip ne servent pas à sa version audio, ni l'inverse.
         val key = twin?.id ?: track.id
-        cache[key]?.let { return it }
-        if (key in missing) return null
-        var failed = false
+        cache[key]?.let { return Result(it) }
+        if (key in missing) return Result(null)
+        val failed = AtomicBoolean(false)
         val query = LyricsQuery.clean(twin?.copy(id = track.id) ?: track)
         // LyricsPlus ne vérifie pas la durée : sur un clip sans version audio, ses paroles seraient décalées.
         val usable = if (clip && twin == null) providers - plus else providers
-        val found = coroutineScope {
-            val jobs = usable.map { p ->
-                async {
-                    try {
-                        withTimeout(PROVIDER_TIMEOUT_MS) { p.find(query) }
-                    } catch (e: TimeoutCancellationException) {
-                        failed = true
-                        null
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (t: Throwable) {
-                        Log.w("UnisonLyrics", p.name, t)
-                        failed = true
-                        null
-                    }
+        val found = ask(query, usable, failed)
+        val best = found?.let { if (it.synced) Karaoke.withInterludes(Karaoke.complete(it)) else it }
+        if (best != null) { cache[key] = best; return Result(best) }
+        // Sans réseau ou serveur en panne, « introuvable » n'est pas définitif : on réessaiera plus tard.
+        if (!failed.get()) missing += key
+        return Result(null, failed.get())
+    }
+
+    /**
+     * Interroge [usable] en même temps. Dès qu'une réponse suffit, les autres n'ont plus que peu de temps pour faire
+     * mieux : une source lente ne retarde pas des paroles déjà là.
+     */
+    private suspend fun ask(query: Track, usable: List<LyricsProvider>, failed: AtomicBoolean): Lyrics? = coroutineScope {
+        val pending = usable.withIndex().associate { (i, p) ->
+            i to async {
+                try {
+                    withTimeout(PROVIDER_TIMEOUT_MS) { p.search(query) }
+                } catch (e: TimeoutCancellationException) {
+                    failed.set(true)
+                    null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w("UnisonLyrics", p.name, t)
+                    failed.set(true)
+                    null
                 }
             }
-            val answers = mutableListOf<Lyrics>()
-            for (job in jobs) {
-                val lyrics = job.await() ?: continue
-                // La plus précise arrive : inutile d'attendre les suivantes.
-                if (lyrics.wordSynced && !Karaoke.doubtful(lyrics)) { jobs.forEach { it.cancel() }; return@coroutineScope lyrics }
-                answers += lyrics
+        }.toMutableMap()
+        val answers = sortedMapOf<Int, LyricsProvider.Answer>()
+        fun precise() = answers.entries.firstOrNull { (_, a) -> a.lyrics?.let { it.wordSynced && !Karaoke.doubtful(it) } == true }
+        var until = Long.MAX_VALUE
+        while (pending.isNotEmpty()) {
+            val left = if (until == Long.MAX_VALUE) PROVIDER_TIMEOUT_MS * 2 else until - System.nanoTime() / 1_000_000
+            if (left <= 0) break
+            val (i, answer) = withTimeoutOrNull(left) {
+                select<Pair<Int, LyricsProvider.Answer?>> { pending.forEach { (i, job) -> job.onAwait { i to it } } }
+            } ?: break
+            pending.remove(i)
+            answers[i] = answer ?: continue
+            val best = precise()
+            // La plus précise est là, et aucune source préférée n'est encore attendue.
+            if (best != null && pending.keys.none { it < best.key }) break
+            val patience = when {
+                best != null -> PREFERRED_GRACE_MS
+                answer.lyrics?.let { it.synced && !Karaoke.doubtful(it) } == true -> PRECISE_GRACE_MS
+                else -> continue
             }
-            // Des paroles douteuses (réparées ensuite) ne servent que faute d'autres paroles synchronisées.
-            answers.firstOrNull { it.synced && !Karaoke.doubtful(it) } ?: netease.lastLineSynced
-                ?: answers.firstOrNull { it.synced } ?: lrclib.lastPlain
+            until = minOf(until, System.nanoTime() / 1_000_000 + patience)
         }
-        val best = found?.let { if (it.synced) Karaoke.withInterludes(Karaoke.complete(it)) else it }
-        // Sans réseau ou serveur en panne, « introuvable » n'est pas définitif : on réessaiera plus tard.
-        return best?.also { cache[key] = it } ?: run { if (!failed) missing += key; null }
+        pending.values.forEach { it.cancel() }
+        val lyrics = answers.values.mapNotNull { it.lyrics }
+        val spares = answers.values.mapNotNull { it.spare }
+        // Des paroles douteuses (réparées ensuite) ne servent que faute d'autres paroles synchronisées.
+        precise()?.value?.lyrics ?: lyrics.firstOrNull { it.synced && !Karaoke.doubtful(it) } ?: spares.firstOrNull { it.synced }
+            ?: lyrics.firstOrNull { it.synced } ?: spares.firstOrNull()
     }
 
     private companion object {
         const val PROVIDER_TIMEOUT_MS = 9_000L
+        /** Paroles mot à mot trouvées : ce qu'on laisse encore à une source préférée. */
+        const val PREFERRED_GRACE_MS = 1_000L
+        /** Paroles à la ligne trouvées : ce qu'on laisse encore aux sources mot à mot. */
+        const val PRECISE_GRACE_MS = 4_000L
     }
 
     private fun offlineFile(id: String) = offlineDir?.let { File(it, "${SourceTrackId.fileName(id)}.json") }
@@ -270,9 +319,12 @@ class LyricsRepository(
     /** Garde les paroles de [track] sur le téléphone, pour les afficher hors ligne. */
     suspend fun keepOffline(track: Track) {
         val dir = offlineDir ?: return
-        val l = lyricsFor(track) ?: return
+        val result = search(track)
+        if (result.failed) return
         withContext(Dispatchers.IO) {
             dir.mkdirs()
+            val l = result.lyrics
+            if (l == null) { noneFile(track.id)?.createNewFile(); return@withContext }
             val f = File(dir, "${SourceTrackId.fileName(track.id)}.json")
             val tmp = File(dir, "${SourceTrackId.fileName(track.id)}.json.tmp")
             tmp.writeText(json.encodeToString(Lyrics.serializer(), l))
@@ -280,8 +332,15 @@ class LyricsRepository(
         }
     }
 
+    /** Marque un titre téléchargé qui n'a de paroles nulle part : on ne les redemande pas à chaque lancement. */
+    private fun noneFile(id: String) = offlineDir?.let { File(it, "${SourceTrackId.fileName(id)}.none") }
+
+    /** Les paroles de [id] n'ont pas pu être gardées (service en panne), et sont à redemander. */
+    fun offlineDue(id: String): Boolean = offlineDir != null && offlineFile(id)?.exists() == false && noneFile(id)?.exists() == false
+
     fun forgetOffline(id: String) {
         offlineFile(id)?.delete()
+        noneFile(id)?.delete()
         cache.remove("offline:$id")
     }
 }

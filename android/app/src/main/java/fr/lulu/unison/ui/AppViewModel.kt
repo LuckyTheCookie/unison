@@ -391,16 +391,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (track == null) { emit(LyricsUi.Idle); return@transformLatest }
             emit(LyricsUi.Loading(track.id))
             // Sans artiste (titre d'une page d'album enregistré avant correction) : on le redemande à YouTube Music.
+            var retries = 0
             while (true) {
                 val wasOnline = online.value
                 val target = if (fr.lulu.unison.lyrics.LyricsQuery.artist(track).isNotBlank() || !online.value || LocalTrackId.isLocal(track.id)) track
                 else withTimeoutOrNull(5_000) { runCatching { catalog.track(track.id) }.getOrNull() }
                     ?.artist?.takeIf { it.isNotBlank() }?.let { track.copy(artist = it) } ?: track
-                val found = runCatching { graph.lyrics.lyricsFor(target) }.getOrNull()
+                val result = catching { graph.lyrics.search(target) }.getOrNull()
+                val found = result?.lyrics
                 emit(if (found != null) LyricsUi.Ready(track.id, found) else LyricsUi.Missing(track.id))
                 if (found != null) return@transformLatest
-                // Introuvables : on redemande quand le réseau revient (une vraie absence est déjà retenue).
-                if (wasOnline) online.first { !it }
+                // Un service en panne : on redemande un peu plus tard. Introuvables : quand le réseau revient (une vraie
+                // absence est déjà retenue).
+                if (wasOnline) {
+                    val wait = if (result?.failed != false) LYRICS_RETRY_MS.getOrNull(retries++) else null
+                    if (wait != null) withTimeoutOrNull(wait) { online.first { !it } } else online.first { !it }
+                }
                 online.first { it }
             }
         }
@@ -1210,7 +1216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun join(info: JoinInfo, over: ClientTransport? = null) {
         if (_busy.value is Busy.Joining) return
         // Lien perdu ou invité retiré : rouvrir la même invitation doit faire revenir dans la session.
-        if (joinInfo.value?.sessionId == info.sessionId && linkStatus.value !is LinkStatus.Lost) return
+        if (joinInfo.value?.sessionId == info.sessionId && linkStatus.value == LinkStatus.Connected) return
         _busy.value = Busy.Joining(info.hostName)
         viewModelScope.launch {
             asking?.cancelAndJoin()
@@ -1489,6 +1495,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         val OFFLINE get() = tr(R.string.check_your_connection_then_try_again)
+        /** Attentes avant de redemander des paroles quand un service était en panne. */
+        val LYRICS_RETRY_MS = listOf(5_000L, 20_000L, 60_000L)
         /** Délai avant de vérifier de nouveau l'accueil au retour dans l'app. */
         const val HOME_CHECK_MS = 3_600_000L
         /** Au-delà, l'indicateur de rafraîchissement s'efface et la suite arrive quand elle arrive. */
