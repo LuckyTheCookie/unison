@@ -17,10 +17,16 @@ object ErrorReport {
         "${m.groupValues[1]}$host/…"
     }
 
-    /** L'erreur telle qu'elle s'affiche : version, puis le début de la pile. */
-    fun summary(error: Throwable): String =
-        "Unison ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}\n\n" +
-            redact(error.stackTraceToString()).take(700)
+    /**
+     * L'erreur telle qu'elle s'affiche, assez courte pour que la demande de capture et le bouton restent à l'écran :
+     * version, erreurs en chaîne, et les deux lignes de code où elle est née (la pile entière va dans le fichier).
+     */
+    fun summary(error: Throwable): String {
+        val chain = generateSequence(error) { it.cause }.take(3).joinToString("\ncause: ") { it.toString().take(200) }
+        val origin = generateSequence(error) { it.cause }.last().stackTrace.take(2)
+            .joinToString("") { "\n  ${it.fileName}:${it.lineNumber}" }
+        return "Unison ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}\n\n" + redact(chain) + origin
+    }
 
     /** Le fichier à partager. Android ne laisse lire à une application que ses propres lignes de journal. */
     fun write(context: Context, error: String): File {

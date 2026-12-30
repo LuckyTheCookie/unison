@@ -13,10 +13,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +38,9 @@ import kotlinx.coroutines.withContext
 fun SearchFailure(error: String, bottom: PaddingValues, onRetry: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Le clavier cacherait la moitié de ce qu'il faut capturer.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(error) { focus.clearFocus() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp).padding(bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
