@@ -1008,6 +1008,12 @@
     <string name="cover_shapes">Formes</string>
     <string name="shaped_cover">Pochette en forme</string>
     <string name="a_cover_too_small_keeps_its_shape">Une pochette trop petite pour remplir l’écran reste dans sa forme.</string>
+    <string name="tab_bar">Barre d’onglets</string>
+    <string name="tab_bar_standard">Standard</string>
+    <string name="tab_bar_pill">Pilule</string>
+    <string name="tab_bar_split">Recherche à part</string>
+    <string name="tab_bar_detail">La pilule se range à côté du mini-lecteur quand tu fais défiler la page.</string>
+    <string name="show_tabs">Afficher les onglets</string>
     <string name="font">Police</string>
     <string name="font_theme">Celle du thème</string>
     <string name="font_theme_unison">Inter et Montserrat</string>

@@ -1009,6 +1009,12 @@
     <string name="cover_shapes">Shapes</string>
     <string name="shaped_cover">Shaped cover</string>
     <string name="a_cover_too_small_keeps_its_shape">A cover too small to fill the screen keeps its shape.</string>
+    <string name="tab_bar">Navigation bar</string>
+    <string name="tab_bar_standard">Standard</string>
+    <string name="tab_bar_pill">Pill</string>
+    <string name="tab_bar_split">Separate search</string>
+    <string name="tab_bar_detail">The pill folds next to the mini player when you scroll down.</string>
+    <string name="show_tabs">Show the tabs</string>
     <string name="font">Font</string>
     <string name="font_theme">The theme’s own</string>
     <string name="font_theme_unison">Inter and Montserrat</string>

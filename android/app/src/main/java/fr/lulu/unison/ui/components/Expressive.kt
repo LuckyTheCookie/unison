@@ -55,9 +55,9 @@ import fr.lulu.unison.ui.theme.Type
 
 /** Dans une barre de hauteur fixe : le texte suit la taille choisie dans Android, mais s'arrête avant d'être coupé. */
 @Composable
-internal fun BarText(content: @Composable () -> Unit) {
+internal fun BarText(max: Float = 1.3f, content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(max)), content = content)
 }
 
 /** Les tailles demandées par l'app sont déjà confortables : Material ne doit pas les agrandir à 48 dp, tout bougerait. */

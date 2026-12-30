@@ -499,6 +499,13 @@ private fun AppearancePage(vm: AppViewModel) {
         PlayerCoverChoice(settings.fullCover, settings.material3, onPick = { vm.setFullCover(it) }, Modifier.align(Alignment.CenterHorizontally))
         Text(stringResource(if (settings.material3) R.string.a_cover_too_small_keeps_its_shape else R.string.a_cover_too_small_to_fill_the), style = Type.Caption, color = Ink.Tertiary)
     }
+    if (settings.material3) {
+        Label(stringResource(R.string.tab_bar))
+        GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
+            TabBarChoice(settings.tabBar) { vm.setTabBar(it) }
+            Text(stringResource(R.string.tab_bar_detail), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 12.dp))
+        }
+    }
     Label(stringResource(R.string.font))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 8.dp)) { FontChoice(settings.font) { vm.setFont(it) } }
     Label(stringResource(R.string.icons))
