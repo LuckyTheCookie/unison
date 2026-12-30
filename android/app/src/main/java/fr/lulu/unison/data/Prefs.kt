@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import fr.lulu.unison.ui.theme.AppFont
+import fr.lulu.unison.ui.theme.TabBarStyle
 import fr.lulu.unison.ui.theme.Look
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -64,10 +65,14 @@ data class Settings(
     val font: AppFont = AppFont.THEME,
     /** Icônes grasses ; null : celles de l'habillage. */
     val boldIcons: Boolean? = null,
+    /** Barre d'onglets en Material 3. */
+    val tabBar: TabBarStyle = TabBarStyle.PILL,
     /** Dossiers du téléphone dont la musique apparaît dans « Mes fichiers » (« Music/ », « Download/Rap/ »…). */
     val localFolders: Set<String> = emptySet(),
     /** Compléter la pochette, l'artiste ou l'album qui manquent à un fichier d'après YouTube Music. */
     val enrichLocal: Boolean = true,
+    /** Faux tant que les réglages enregistrés n'ont pas été lus : ce sont alors ceux d'origine. */
+    val loaded: Boolean = false,
 ) {
     val look: Look get() = Look(material3, font, boldIcons)
 
@@ -159,6 +164,7 @@ class Prefs(private val context: Context) : TrustedGuests {
     private val kMaterial3 = booleanPreferencesKey("material3")
     private val kFont = stringPreferencesKey("app_font")
     private val kBoldIcons = booleanPreferencesKey("bold_icons")
+    private val kTabBar = stringPreferencesKey("tab_bar")
     private val kNewsSeen = intPreferencesKey("news_seen")
     private val kLocalFolders = stringSetPreferencesKey("local_folders")
     private val kEnrichLocal = booleanPreferencesKey("enrich_local")
@@ -191,6 +197,8 @@ class Prefs(private val context: Context) : TrustedGuests {
             material3 = p[kMaterial3] ?: false,
             font = AppFont.entries.firstOrNull { it.name == p[kFont] } ?: AppFont.THEME,
             boldIcons = p[kBoldIcons],
+            loaded = true,
+            tabBar = TabBarStyle.entries.firstOrNull { it.name == p[kTabBar] } ?: TabBarStyle.PILL,
             localFolders = p[kLocalFolders] ?: emptySet(),
             enrichLocal = p[kEnrichLocal] ?: true,
         )
@@ -263,6 +271,7 @@ class Prefs(private val context: Context) : TrustedGuests {
     suspend fun setMaterial3(on: Boolean) { context.store.edit { it[kMaterial3] = on } }
     suspend fun setFont(font: AppFont) { context.store.edit { it[kFont] = font.name } }
     suspend fun setBoldIcons(on: Boolean?) { context.store.edit { if (on == null) it.remove(kBoldIcons) else it[kBoldIcons] = on } }
+    suspend fun setTabBar(style: TabBarStyle) { context.store.edit { it[kTabBar] = style.name } }
     suspend fun setLocalFolders(folders: Set<String>) { context.store.edit { it[kLocalFolders] = folders } }
     suspend fun setEnrichLocal(on: Boolean) { context.store.edit { it[kEnrichLocal] = on } }
 

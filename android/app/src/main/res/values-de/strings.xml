@@ -1009,6 +1009,10 @@
     <string name="cover_shapes">Formen</string>
     <string name="shaped_cover">Geformtes Cover</string>
     <string name="a_cover_too_small_keeps_its_shape">Ein Cover, das zu klein für den Bildschirm ist, behält seine Form.</string>
+    <string name="tab_bar">Navigationsleiste</string>
+    <string name="tab_bar_standard">Standard</string>
+    <string name="tab_bar_pill">Pille</string>
+    <string name="tab_bar_split">Suche getrennt</string>
     <string name="font">Schriftart</string>
     <string name="font_theme">Die des Designs</string>
     <string name="font_theme_unison">Inter und Montserrat</string>

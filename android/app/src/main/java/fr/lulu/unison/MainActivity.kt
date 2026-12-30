@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.view.ViewTreeObserver
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import fr.lulu.unison.BuildConfig
 import fr.lulu.unison.auto.CarBluetooth
@@ -172,6 +174,7 @@ import fr.lulu.unison.ui.screens.UpdateCard
 import fr.lulu.unison.ui.screens.WrappedListScreen
 import fr.lulu.unison.ui.screens.WrappedQuizScreen
 import fr.lulu.unison.ui.screens.WrappedStoryScreen
+import fr.lulu.unison.ui.theme.TabBarStyle
 import fr.lulu.unison.wrapped.WrappedShare
 import fr.lulu.unison.ui.screens.isActionable
 import fr.lulu.unison.ui.screens.rememberDuration
@@ -217,7 +220,7 @@ class MainActivity : ComponentActivity() {
 
     /** Garde le logo du lancement tant qu'on ne sait ni s'il faut montrer la présentation, ni quel habillage : plutôt lui qu'un écran noir. */
     private fun holdSplash() {
-        if (onboarding.gate.value != OnboardingGate.Undecided && vm.skin.ready.value) return
+        if (onboarding.gate.value != OnboardingGate.Undecided && vm.skin.ready.value && vm.settings.value.loaded) return
         val content = findViewById<View>(android.R.id.content)
         val deadline = SystemClock.uptimeMillis() + SPLASH_MAX_MS
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
@@ -307,7 +310,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     // Le fond de l'app ne bouge plus quand le lecteur le couvre entièrement.
     val gate by onboarding.gate.collectAsStateWithLifecycle()
     val skinReady by vm.skin.ready.collectAsStateWithLifecycle()
-    SideEffect { if (gate != OnboardingGate.Undecided && skinReady) onReady() }
+    SideEffect { if (gate != OnboardingGate.Undecided && skinReady && settings.loaded) onReady() }
     val playerCovers by remember { derivedStateOf { sheet.progress >= 1f } }
     var togetherOpen by rememberSaveable { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
@@ -481,6 +484,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                 }
             }
 
+            if (expressive && settings.tabBar != TabBarStyle.STANDARD) DockVeil(bottomInset, Modifier.align(Alignment.BottomCenter))
             Column(Modifier.align(Alignment.BottomCenter).then(hidden).fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
                 if (gate == OnboardingGate.Closed) Toast(message, settings.reduceMotion, onDismiss = vm::dismissMessage)
                 if (current != null) {
@@ -488,7 +492,8 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                     Spacer(Modifier.fillMaxWidth().height(64.dp).onGloballyPositioned { sheet.collapsed = it.boundsInRoot() })
                     Spacer(Modifier.height(8.dp))
                 }
-                BottomBar(navController, backdrop)
+                // Pas de barre d'origine le temps d'une image, si une autre a été choisie.
+                if (settings.loaded || !expressive) BottomBar(navController, backdrop, settings.tabBar) else Spacer(Modifier.fillMaxWidth().height(EXPRESSIVE_TABS))
             }
 
             CompositionLocalProvider(LocalNav provides nav) {
@@ -666,14 +671,25 @@ private fun NavHostController.openTab(tab: Tab) {
     }
 }
 
+/** Le bas de la page fond vers la couleur du thème : la barre et le mini-lecteur s'en détachent. */
+@Composable
+private fun DockVeil(height: Dp, modifier: Modifier) {
+    val color = Ink.Canvas
+    Box(
+        modifier.fillMaxWidth().height(height + 40.dp)
+            .background(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.75f to color.copy(alpha = 0.92f), 1f to color)),
+    )
+}
+
 /** Barre d'onglets : une pastille glisse en ressort sous l'onglet choisi, dont l'icône rebondit. */
 @Composable
-private fun BottomBar(navController: NavHostController, backdrop: Backdrop) {
+private fun BottomBar(navController: NavHostController, backdrop: Backdrop, style: TabBarStyle) {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val selected = Tab.entries.indexOfFirst { it.route == route }
+    // À la toute première image, aucune page n'est encore posée : ce sera l'accueil.
+    val selected = if (entry == null) Tab.Home.ordinal else Tab.entries.indexOfFirst { it.route == route }
     val haptics = LocalHapticFeedback.current
-    if (expressive) return ExpressiveTabs(selected) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); navController.openTab(it) }
+    if (expressive) return ExpressiveTabs(style, selected) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); navController.openTab(it) }
     // Hors des onglets (album, réglages…), la pastille s'efface sur place.
     val lastSelected = remember { intArrayOf(0) }
     if (selected >= 0) lastSelected[0] = selected

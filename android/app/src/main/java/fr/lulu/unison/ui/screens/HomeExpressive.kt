@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,12 +24,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.CarouselDefaults
@@ -68,7 +64,6 @@ import fr.lulu.unison.library.Recommend
 import fr.lulu.unison.library.PlayContext
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.ui.LocalReduceMotion
-import fr.lulu.unison.Tab
 import fr.lulu.unison.ui.components.Avatar
 import fr.lulu.unison.ui.components.Cover
 import fr.lulu.unison.ui.components.Glyph
@@ -264,23 +259,3 @@ internal fun HotSegments(tracks: List<Track>, rows: Int, seed: Int, currentId: S
         }
     }
 }
-
-/** Barre d'onglets de Material, posée comme une pilule sous le mini-lecteur ; [selected] vaut -1 hors des onglets. */
-@Composable
-internal fun ExpressiveTabs(selected: Int, onOpen: (Tab) -> Unit) {
-    // Sans largeur ni hauteur imposées : la barre remplit la place d'elle-même, et une largeur minimale vaudrait pour chaque onglet.
-    ShortNavigationBar(
-        Modifier.clip(Radius.Panel), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, windowInsets = WindowInsets(0),
-    ) {
-        Tab.entries.forEachIndexed { i, tab ->
-            ShortNavigationBarItem(
-                selected = i == selected, onClick = { if (i != selected) onOpen(tab) },
-                icon = { Glyph(if (i == selected) tab.fill else tab.line, tint = LocalContentColor.current, size = 24.dp) },
-                label = { Text(stringResource(tab.label), style = Type.Caption, maxLines = 1) },
-            )
-        }
-    }
-}
-
-/** Hauteur de la barre d'onglets de Material. */
-internal val EXPRESSIVE_TABS = 64.dp
