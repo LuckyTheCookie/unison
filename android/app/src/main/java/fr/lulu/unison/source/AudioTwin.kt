@@ -5,37 +5,66 @@ import fr.lulu.unison.lyrics.LyricsQuery
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.youtube.YtParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+
+/** Ce qu'on entend quand on lit un clip vidéo : sa version audio, ou le clip lui-même. */
+interface ClipAudio {
+    /** La version audio de [clip], ou null s'il n'y en a pas de sûre ou qu'elle n'est pas trouvée en [patienceMs]. */
+    suspend fun of(clip: Track, patienceMs: Long = 6_000): Track?
+
+    /**
+     * Le clip [id] se lit tel quel, et le restera jusqu'à la fermeture de l'app : un saut ou une reprise rouvre le
+     * fichier, qui ne doit pas devenir un autre enregistrement en plein titre.
+     */
+    fun keepClip(id: String)
+}
 
 /**
  * La version audio d'un clip vidéo. Un clip ajoute des scènes sans musique (intro, dialogues) : les paroles,
  * minutées sur le morceau, tombent alors trop tôt.
  */
-class AudioTwin(private val songs: suspend (query: String) -> List<Track>) {
+class AudioTwin(private val songs: suspend (query: String) -> List<Track>) : ClipAudio {
     private class Answer(val track: Track?)
 
     private val known = ConcurrentHashMap<String, Answer>()
+    private val searching = ConcurrentHashMap<String, Mutex>()
 
-    /** La version audio de [clip], ou null s'il n'y en a pas de sûre (ou pas de réseau : redemandé plus tard). */
-    suspend fun of(clip: Track): Track? {
+    override suspend fun of(clip: Track, patienceMs: Long): Track? {
         known[clip.id]?.let { return it.track }
-        val wanted = LyricsQuery.clean(clip)
-        val found = try {
-            withTimeoutOrNull(SEARCH_TIMEOUT_MS) { songs("${wanted.artist} ${wanted.title}".trim()) }
+        // Le son et les paroles demandent le même clip en même temps : une seule recherche, et la même réponse.
+        val lock = searching.getOrPut(clip.id) { Mutex() }
+        try {
+            withTimeoutOrNull(patienceMs) {
+                lock.withLock {
+                    if (known[clip.id] == null) {
+                        val wanted = LyricsQuery.clean(clip)
+                        val found = songs("${wanted.artist} ${wanted.title}".trim())
+                        known.putIfAbsent(clip.id, Answer(pick(wanted, found)))
+                    }
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null
-        } ?: return null
-        val twin = pick(wanted, found)
-        known[clip.id] = Answer(twin)
-        return twin
+            // Pas de réseau : redemandé plus tard, sauf si le clip se lit entre-temps ([keepClip]).
+        }
+        return known[clip.id]?.track
+    }
+
+    override fun keepClip(id: String) {
+        known[id] = Answer(null)
     }
 
     companion object {
-        private const val SEARCH_TIMEOUT_MS = 6_000L
         /** Au-delà, ce n'est plus le même morceau avec quelques scènes en plus. */
         private const val MAX_GAP_MS = 90_000L
 

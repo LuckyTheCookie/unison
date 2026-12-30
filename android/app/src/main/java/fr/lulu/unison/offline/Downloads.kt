@@ -130,10 +130,13 @@ class Downloads(
             val quality = runBlocking { prefs.settings.first() }.quality
             val stream = runBlocking { streams.resolve(ref, quality.toRequest(), StreamResolver.Purpose.DOWNLOAD) }
             // Reprise avec une autre qualité ou une autre source : la suite ne se raccorderait pas au début enregistré.
-            if (spec.position > 0 && !sameFile(runBlocking { library.download(id) }, stream)) {
+            val audioKey = "$KEY_AUDIO$id"
+            val started = if (ref.clip) pausePrefs.getString(audioKey, null) else null
+            if (spec.position > 0 && !sameFile(runBlocking { library.download(id) }, stream, started)) {
                 restart += id
                 throw IOException(tr(R.string.the_file_has_changed_since_the_download))
             }
+            if (ref.clip && started != stream.cacheKey) pausePrefs.edit().putString(audioKey, stream.cacheKey).apply()
             if (stream.loudnessDb == null) loudness -= id else loudness[id] = stream.loudnessDb
             runBlocking { library.setDownloadFormat(id, stream) }
             spec.buildUpon().setUri(Uri.parse(stream.url)).setHttpRequestHeaders(stream.headers).build()
@@ -250,6 +253,9 @@ class Downloads(
         return id in completed
     }
 
+    /** Le fichier du clip [id] est en fait celui de sa version audio. */
+    fun isAudioVersion(id: String): Boolean = pausePrefs.getString("$KEY_AUDIO$id", null)?.let { !it.startsWith("$id.") } == true
+
     fun loudnessOf(id: String): Double? = loudness[id]
 
     /** Télécharge ces titres (ceux déjà présents sont ignorés, ceux en échec sont relancés). */
@@ -337,6 +343,7 @@ class Downloads(
     private fun removed(id: String) {
         completed -= id
         loudness -= id
+        pausePrefs.edit().remove("$KEY_AUDIO$id").apply()
         scope.launch(Dispatchers.IO) {
             val cover = library.download(id)?.track?.cover
             library.deleteDownload(id)
@@ -373,6 +380,8 @@ class Downloads(
         private const val TAG = "UnisonDownloads"
         private const val STOP_USER = 1
         private const val KEY_PAUSED = "paused"
+        /** Suivi d'un clip : l'enregistrement (clip ou version audio) que contient son téléchargement. */
+        private const val KEY_AUDIO = "audio:"
         const val KEY_PREFIX = "dl:"
 
         /** Motif d'arrêt avec lequel redemander un titre noté [state] mais inconnu du gestionnaire ; null : ne pas le redemander. */
@@ -382,8 +391,12 @@ class Downloads(
             else -> null
         }
 
-        /** Vrai si [stream] est le fichier déjà commencé dans [row], ou si son format n'a pas été noté. */
-        fun sameFile(row: DownloadRow?, stream: StreamInfo): Boolean = when {
+        /**
+         * Vrai si [stream] est le fichier déjà commencé dans [row], ou si son format n'a pas été noté. [started] : pour un
+         * clip, l'enregistrement commencé ; le clip et sa version audio ont souvent le même format.
+         */
+        fun sameFile(row: DownloadRow?, stream: StreamInfo, started: String? = null): Boolean = when {
+            started != null && started != stream.cacheKey -> false
             row == null || (row.sourceId == SourceIds.YOUTUBE && row.itag == 0) -> true
             row.sourceId != stream.sourceId -> false
             row.sourceId == SourceIds.YOUTUBE -> row.itag == stream.itag

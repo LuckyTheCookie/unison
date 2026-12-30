@@ -35,12 +35,15 @@ class DownloadStateTest {
     }
 
     @Test fun aResumedDownloadNeverMixesTwoFiles() {
-        fun yt(itag: Int) = StreamInfo("https://a", expiresAtMs = 0, sourceId = SourceIds.YOUTUBE, cacheKey = "", itag = itag)
+        fun yt(itag: Int, key: String = "") = StreamInfo("https://a", expiresAtMs = 0, sourceId = SourceIds.YOUTUBE, cacheKey = key, itag = itag)
         fun saavn(kbps: Int) = StreamInfo("https://a", expiresAtMs = 0, sourceId = "saavn", cacheKey = "", codec = "aac", bitrateKbps = kbps)
         val started = row(DownloadState.PAUSED, 10, 100)
         assertTrue("format pas encore noté", Downloads.sameFile(started, yt(251)))
         assertTrue(Downloads.sameFile(started.copy(itag = 251), yt(251)))
         assertFalse("autre qualité", Downloads.sameFile(started.copy(itag = 251), yt(140)))
+        val clip = started.copy(itag = 251)
+        assertTrue(Downloads.sameFile(clip, yt(251, "audio.251"), "audio.251"))
+        assertFalse("clip puis version audio", Downloads.sameFile(clip, yt(251, "audio.251"), "clip.251"))
         val other = started.copy(sourceId = "saavn", codec = "aac", bitrateKbps = 320)
         assertTrue(Downloads.sameFile(other, saavn(320)))
         assertFalse(Downloads.sameFile(other, saavn(160)))

@@ -89,8 +89,8 @@ class SourceResolver(
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Adresse du fichier d'un titre des dossiers du téléphone, ou null s'il n'est pas sur celui-ci. */
     private val localUri: (id: String) -> String? = { null },
-    /** Version audio d'un clip (voir [AudioTwin]), ou null s'il n'y en a pas. */
-    private val audioOf: suspend (Track) -> Track? = { null },
+    /** Version audio des clips (voir [AudioTwin]) ; null : les clips se lisent tels quels. */
+    private val clips: ClipAudio? = null,
 ) : StreamResolver {
     private class Match(val trackId: String?, val until: Long)
     private class Found(val source: MusicSource, val trackId: String, val info: StreamInfo)
@@ -112,11 +112,35 @@ class SourceResolver(
     override val ranking get() = settings().sources
 
     override suspend fun resolve(ref: TrackRef, request: StreamRequest, purpose: StreamResolver.Purpose): StreamInfo {
-        val twin = if (ref.clip) audioOf(Track(ref.id, ref.title, ref.artist, ref.album, durationMs = ref.durationMs)) else null
-        // Le titre garde son identifiant (favoris, file, cache des correspondances) ; seul l'audio change.
-        val youtubeId = twin?.id ?: ref.id
-        @Suppress("NAME_SHADOWING")
-        val ref = if (twin == null) ref else ref.copy(title = twin.title, artist = twin.artist, durationMs = twin.durationMs)
+        val twin = audioOf(ref, if (purpose == StreamResolver.Purpose.PLAY) CLIP_PATIENCE_MS else DOWNLOAD_BUDGET_MS)
+        if (twin != null) {
+            try {
+                return resolve(ref.playedAs(twin), twin.id, request, purpose)
+            } catch (e: StreamUnavailableException) {
+                Log.i(TAG, "version audio illisible, le clip la remplace")
+            }
+        }
+        // Retenu seulement une fois le clip lisible : sans réseau, rien n'est encore choisi.
+        return resolve(ref, ref.id, request, purpose).also { if (ref.clip) clips?.keepClip(ref.id) }
+    }
+
+    private suspend fun audioOf(ref: TrackRef, patienceMs: Long): Track? =
+        if (ref.clip) clips?.of(Track(ref.id, ref.title, ref.artist, ref.album, durationMs = ref.durationMs), patienceMs) else null
+
+    /** Le titre garde son identifiant (favoris, file, cache des correspondances) ; seul l'enregistrement cherché change. */
+    private fun TrackRef.playedAs(twin: Track) = copy(title = twin.title, artist = twin.artist, durationMs = twin.durationMs)
+
+    /** La version audio de [clip] si elle se lit vraiment : de quoi la mettre à sa place dans une file partagée. */
+    suspend fun playableAudio(clip: Track): Track? {
+        val twin = clips?.of(clip) ?: return null
+        return try {
+            twin.takeIf { youtube.stream(it.id, StreamRequest.Best) != null }
+        } catch (e: StreamUnavailableException) {
+            null
+        }
+    }
+
+    private suspend fun resolve(ref: TrackRef, youtubeId: String, request: StreamRequest, purpose: StreamResolver.Purpose): StreamInfo {
         val s = settings()
         val budget = if (purpose == StreamResolver.Purpose.DOWNLOAD) DOWNLOAD_BUDGET_MS else PLAY_BUDGET_MS
         if (LocalTrackId.isLocal(ref.id)) return resolveLocal(ref, request, purpose, budget)
@@ -197,7 +221,10 @@ class SourceResolver(
     }
 
     override suspend fun upgrade(ref: TrackRef, request: StreamRequest): StreamInfo? {
-        return findFirst(substitutesFor(ref, request), ref, request)?.info
+        val sources = substitutesFor(ref, request)
+        if (sources.isEmpty()) return null
+        val heard = audioOf(ref, CLIP_PATIENCE_MS)?.let { ref.playedAs(it) } ?: ref
+        return findFirst(sources, heard, request)?.info
     }
 
     override fun readySource(ref: TrackRef, request: StreamRequest): String? =
@@ -399,6 +426,8 @@ class SourceResolver(
         const val TAG = "UnisonSources"
         /** Temps accordé à une source importée avant de passer à YouTube Music, en lecture. */
         const val PLAY_BUDGET_MS = 6_000L
+        /** Attente, avant de lancer un clip, de sa version audio : au-delà, le clip part tel quel. */
+        private const val CLIP_PATIENCE_MS = 2_500L
         /** Sans réponse d'une source après ce délai, la suivante est interrogée à son tour. */
         const val HEDGE_MS = 2_500L
         /** Titres de suite en échec avant de mettre une source de côté, et pour combien de temps. */

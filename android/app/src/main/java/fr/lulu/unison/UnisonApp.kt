@@ -82,6 +82,7 @@ import fr.lulu.unison.youtube.MusicCatalog
 import fr.lulu.unison.youtube.YouTubeCatalog
 import fr.lulu.unison.youtube.YouTubeAccountStore
 import fr.lulu.unison.youtube.YouTubeEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -168,7 +169,7 @@ class AppGraph(private val app: Application) {
         },
         shared = { sessions.snapshot.value.shared },
         localUri = localMusic::uri,
-        audioOf = audioTwin::of,
+        clips = audioTwin,
     )
     val library = Library(app)
     /** Chaque écoute, datée : la matière des Wrapped (mensuels et annuel). */
@@ -250,7 +251,10 @@ class AppGraph(private val app: Application) {
     val smallWindow = MutableStateFlow(false)
     /** D'où vient la file en cours (playlist, album…), pour l'historique et l'accueil. */
     val nowPlaying = NowPlayingContext(File(app.noBackupFilesDir, "now-playing.json"))
-    val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics"), audioTwin::of)
+    val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics")) { clip ->
+        // À plusieurs, un clip resté dans la file se lit tel quel.
+        if (sessions.snapshot.value.shared) null else audioTwin.of(clip)
+    }
     val sessions = SessionManager(app, prefs)
     /** Base partagée par le cache de lecture et celui des téléchargements. */
     private val mediaDb = StandaloneDatabaseProvider(app)
@@ -444,6 +448,25 @@ class AppGraph(private val app: Application) {
                 }
             }
         }
+        // Session ouverte aux invités : les clips laissent leur place dans la file à leur version audio, avant que
+        // chacun les charge. Tous jouent alors le même enregistrement, PC et anciennes versions compris.
+        scope.launch {
+            combine(sessions.local.joinInfo, sessions.local.snapshot) { info, s ->
+                if (info == null || s.blind != null) emptyList()
+                else (listOfNotNull(s.anchor.item.takeUnless { s.shared }) + s.queue.take(SHARED_CLIPS_AHEAD)).filter { AudioTwin.isClip(it.track) }
+            }.distinctUntilChanged().collectLatest { clips ->
+                for (item in clips) {
+                    val audio = try {
+                        withContext(Dispatchers.IO) { resolver.playableAudio(item.track) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    } ?: continue
+                    sessions.local.useAudio(item.uid, item.track.id, audio)
+                }
+            }
+        }
         // Historique, comptes et Wrapped : ce qui a réellement joué sur ce téléphone (voir [ListenCounter]).
         scope.launch {
             val counter = ListenCounter()
@@ -531,6 +554,8 @@ class AppGraph(private val app: Application) {
 
     private companion object {
         const val LOCAL_RESCAN_DEBOUNCE_MS = 2_000L
+        /** Titres à suivre d'une session ouverte dont on cherche déjà la version audio. */
+        const val SHARED_CLIPS_AHEAD = 3
         private const val SYNC_AFTER_CHANGE_MS = 2_000L
         private const val SHARE_PLAYBACK_TICK_MS = 1_000L
         private const val SYNC_EVERY_MS = 5 * 60_000L
