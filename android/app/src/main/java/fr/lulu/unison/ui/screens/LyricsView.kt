@@ -55,9 +55,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -179,7 +181,8 @@ private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
                 val isActive = i == active
                 val past = i < active
                 val distance = if (active < 0) i + 1 else abs(i - active)
-                val alpha by animateFloatAsState(
+                // Lus dans le calque seulement : changer de ligne ne recompose pas toutes les autres à chaque image.
+                val alpha = animateFloatAsState(
                     when {
                         isActive -> 1f
                         browsing -> 0.75f
@@ -188,11 +191,11 @@ private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
                     },
                     if (reduce) snap() else tween(420, easing = Motion.Ease), label = "a",
                 )
-                val scale by animateFloatAsState(
+                val scale = animateFloatAsState(
                     if (isActive) 1f else 0.94f,
                     if (reduce) snap() else spring(dampingRatio = 0.85f, stiffness = 180f), label = "s",
                 )
-                val blur by animateDpAsState(
+                val blur = animateDpAsState(
                     if (reduce || browsing || isActive) 0.dp else (min(distance, 4) * 1.1f).dp,
                     if (reduce) snap() else tween(500), label = "flou",
                 )
@@ -206,8 +209,10 @@ private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
                     glow = !reduce,
                     rise = !reduce,
                     modifier = Modifier.fillMaxWidth()
-                        .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0.5f) }
-                        .then(if (blur > 0.05.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier)
+                        .graphicsLayer {
+                            this.alpha = alpha.value; scaleX = scale.value; scaleY = scale.value; transformOrigin = TransformOrigin(0f, 0.5f)
+                            renderEffect = blur.value.takeIf { it > 0.05.dp }?.toPx()?.let { BlurEffect(it, it, TileMode.Decal) }
+                        }
                         .pressable(scale = 0.99f) { vm.send(Cmd.Seek(line.timeMs)) }
                         .padding(horizontal = 28.dp, vertical = 12.dp),
                 )

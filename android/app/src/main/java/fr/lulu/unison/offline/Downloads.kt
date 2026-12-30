@@ -357,6 +357,18 @@ class Downloads(
         }
     }
 
+    /**
+     * Redemande les paroles et les pochettes qu'une panne a empêché de garder à la fin du téléchargement. Un titre à la
+     * fois, et pas tous d'un coup : personne n'attend.
+     */
+    suspend fun completeExtras() = withContext(Dispatchers.IO) {
+        ready.first { it }
+        library.allDownloads()
+            .filter { it.state == DownloadState.DONE && (lyrics.offlineDue(it.track.trackId) || it.track.cover.isNotBlank() && !coverFile(it.track.trackId).exists()) }
+            .take(EXTRAS_AT_ONCE)
+            .forEach { keepExtras(it.track.trackId) }
+    }
+
     /** Paroles et pochette d'un titre complet, pour qu'il s'affiche entièrement hors ligne. */
     private suspend fun keepExtras(id: String) {
         val track = library.download(id)?.track?.toTrack() ?: return
@@ -380,6 +392,7 @@ class Downloads(
         private const val TAG = "UnisonDownloads"
         private const val STOP_USER = 1
         private const val KEY_PAUSED = "paused"
+        private const val EXTRAS_AT_ONCE = 40
         /** Suivi d'un clip : l'enregistrement (clip ou version audio) que contient son téléchargement. */
         private const val KEY_AUDIO = "audio:"
         const val KEY_PREFIX = "dl:"
