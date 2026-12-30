@@ -132,7 +132,8 @@ private fun visibleItem(s: fr.lulu.unison.model.SessionSnapshot): QueueItem? = i
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
-    data class Failed(val message: String) : Load<Nothing>
+    /** [report] : l'erreur technique à montrer et à faire envoyer, quand on en veut le signalement. */
+    data class Failed(val message: String, val report: String? = null) : Load<Nothing>
 }
 
 sealed interface LyricsUi {
@@ -1171,7 +1172,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r: Load<List<YtItem>> = if (source != null) {
                 catching { graph.resolver.searchIn(source.id, q).map { SongItem(it) } }
                     .fold({ Load.Ready(it) }, { Load.Failed(tr(R.string.the_source_isnt_responding_try_again, source.name)) })
-            } else catching { catalog.search(q, f) }.fold({ Load.Ready(it) }, { Load.Failed(OFFLINE) })
+            } else catching { catalog.search(q, f) }.fold({ Load.Ready(it) }, { e ->
+                Log.w("UnisonSearch", "recherche « $q » ($f)", e)
+                // Sans réseau, l'échec est normal : le message habituel suffit, rien à signaler.
+                Load.Failed(OFFLINE, if (online.value) fr.lulu.unison.diag.ErrorReport.summary(e) else null)
+            })
             val now = _search.value
             if (now.query == q && now.filter == f && now.sourceId == source?.id) _search.value = now.copy(results = r)
         }
