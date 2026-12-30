@@ -41,18 +41,21 @@ sealed interface MicroGState {
 
 /** Ce qu'on accepte d'installer comme microG RE. Sans Android, pour être testé. */
 internal object MicroGRelease {
-    const val REPO = "MorpheApp/MicroG-RE"
+    private const val OWNER = "MorpheApp"
+    const val REPO = "$OWNER/morphe-microg"
     const val PAGE = "https://github.com/$REPO/releases/latest"
-    const val PACKAGE = "app.revanced.android.gms"
-    /** Certificat de signature de MorpheApp, relevé sur la version 7.6.2 (décembre 2026). */
+    /** Depuis la version 8 ; avant, `app.revanced.android.gms` (voir [MicroG.ACCOUNT_TYPES]). */
+    const val PACKAGE = "app.morphe.android.gms"
+    /** Certificat de signature de MorpheApp, le même des versions 7.6.2 à 8.0.2 (décembre 2026). */
     const val CERTIFICATE = "0b6c9515afb195fac59601696ba0a7907a0b217ccf720b43148427ccf64343e7"
 
     /**
      * Le fichier fait pour le processeur [abi], sinon celui qui convient à tous (plus lourd). Null si aucun n'est
-     * sûr : il doit venir de la page officielle, avec son empreinte.
+     * sûr : il doit venir d'un dépôt de MorpheApp, avec son empreinte. Le nom du dépôt n'est pas exigé : GitHub donne
+     * les adresses du nouveau nom quand il change, et la signature est contrôlée avant d'installer.
      */
     fun pick(gh: GhRelease, abi: String): Release? {
-        val safe = gh.assets.filter { it.browser_download_url.startsWith(GitHub.downloads(REPO)) && it.sha256 != null }
+        val safe = gh.assets.filter { it.browser_download_url.startsWith("https://github.com/$OWNER/") && it.sha256 != null }
         val apk = safe.firstOrNull { it.name == "microg-${gh.tag_name}-icon-$abi.apk" }
             ?: safe.firstOrNull { it.name == "microg-${gh.tag_name}.apk" } ?: return null
         return Release(gh.tag_name, "", apk.browser_download_url, apk.size, apk.sha256)
