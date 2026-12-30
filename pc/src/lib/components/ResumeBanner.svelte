@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import * as api from "$lib/api";
@@ -30,7 +31,7 @@
       armed = false;
       try {
         const name = await api.autoResume();
-        if (name) player.toast("Lecture reprise depuis " + name);
+        if (name) player.toast(tr("Lecture reprise depuis {device}", { device: name }));
       } catch (e) { player.toast(String(e)); }
     }
     api.remoteStatus().then(takeOver, () => {});
@@ -69,11 +70,11 @@
   <div class="resume glass">
     <Cover src={shown.track.cover} size="46px" radius={12} />
     <div class="text">
-      <div class="muted small">{shown.live ? "En cours" : "Écouté"} sur {shown.deviceName} · {clock(shown.positionMs)}</div>
+      <div class="muted small">{tr(shown.live ? "En cours sur {device} · {time}" : "Écouté sur {device} · {time}", { device: shown.deviceName, time: clock(shown.positionMs) })}</div>
       <div class="title">{shown.track.title} <span class="muted">· {shown.track.artist}</span></div>
     </div>
-    <button class="btn primary" onclick={resume}>Reprendre ici</button>
-    <button class="btn ghost" aria-label="Ignorer" onclick={() => (dismissed = shown.track.id)}>✕</button>
+    <button class="btn primary" onclick={resume}>{tr("Reprendre ici")}</button>
+    <button class="btn ghost" aria-label={tr("Ignorer")} onclick={() => (dismissed = shown.track.id)}>✕</button>
   </div>
 {/if}
 

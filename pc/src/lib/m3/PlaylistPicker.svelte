@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import * as api from "../api";
   import Icon from "./Icon.svelte";
   import { player } from "../player.svelte";
@@ -9,7 +10,7 @@
   let { tracks, album, above = false, big = false, onchoose }: { tracks: Track[]; album?: string; above?: boolean; big?: boolean; onchoose?: () => void } = $props();
   let root: HTMLDivElement;
   let lists = $state<Promise<PlaylistSummary[]> | null>(null);
-  const label = $derived(album ? "Ajouter l'album à une playlist" : "Ajouter à une playlist");
+  const label = $derived(album ? tr("Ajouter l'album à une playlist") : tr("Ajouter à une playlist"));
 
   async function choose(pid?: number) {
     const items = tracks;
@@ -19,8 +20,8 @@
     try {
       const target = pid ?? (await api.createPlaylist(name));
       const n = await api.addToPlaylist(target, items);
-      if (pid === undefined) player.toast(`Playlist « ${name} » créée`);
-      else player.toast(n ? `${plural(n, "titre", "titres")} dans la playlist` : "Déjà dans la playlist");
+      if (pid === undefined) player.toast(tr("Playlist « {name} » créée", { name }));
+      else player.toast(n ? tr("{tracks} dans la playlist", { tracks: plural(n, "titre", "titres") }) : tr("Déjà dans la playlist"));
     } catch (e) { player.toast(String(e)); }
   }
 </script>
@@ -31,10 +32,10 @@
   <button class={big ? "m3-btn low huge icon" : "m3-round"} onclick={() => (lists = lists ? null : api.playlists())} aria-label={label} title={label} aria-expanded={!!lists} disabled={!tracks.length}><Icon name="playlist_add" size={big ? 26 : 24} /></button>
   {#if lists}
     <div class="m3-menu" class:above>
-      <button onclick={() => choose()}><Icon name="add" size={22} />Nouvelle playlist</button>
-      {#await lists}<p>Chargement…</p>
+      <button onclick={() => choose()}><Icon name="add" size={22} />{tr("Nouvelle playlist")}</button>
+      {#await lists}<p>{tr("Chargement…")}</p>
       {:then all}{#each all as p (p.pid)}<button onclick={() => choose(p.pid)}><Icon name="queue_music" size={22} /><span class="ellipsis">{p.name}</span><small>{p.count}</small></button>{/each}
-      {:catch}<p>Impossible de charger les playlists.</p>{/await}
+      {:catch}<p>{tr("Impossible de charger les playlists.")}</p>{/await}
     </div>
   {/if}
 </div>

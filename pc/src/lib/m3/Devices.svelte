@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import * as api from "../api";
   import Icon from "./Icon.svelte";
   import Shape from "./Shape.svelte";
@@ -15,18 +16,18 @@
   <div class="m3-list">
     <button class="dev" aria-pressed={here} onclick={() => api.remoteChoose(null)}>
       <Shape shape="cookie4" size="50px" color={here ? "var(--md-on-primary-container)" : "var(--md-primary)"}><span style="color:{here ? 'var(--md-primary-container)' : 'var(--md-on-primary)'}"><Icon name="computer" /></span></Shape>
-      <span><b>Ce PC</b><small>{here ? "La musique joue ici" : "Reprendre la musique ici"}</small></span>
+      <span><b>{tr("Ce PC")}</b><small>{here ? tr("La musique joue ici") : tr("Reprendre la musique ici")}</small></span>
     </button>
     {#each remote.status.devices as d (d.id)}
       {@const on = remote.status.target === d.id}
       <button class="dev" aria-pressed={on} disabled={!d.pickable} onclick={() => api.remoteChoose(d.id)}>
         <Shape shape={shapeFor(d.id)} size="50px" color={on ? "var(--md-on-primary-container)" : "var(--md-secondary-container)"}><span style="color:{on ? 'var(--md-primary-container)' : 'var(--md-on-secondary-container)'}"><Icon name="smartphone" /></span></Shape>
-        <span><b class="ellipsis">{d.name}</b><small>{!d.pickable ? "À mettre à jour" : on ? "La musique joue là-bas" : d.playing ? "En train de jouer" : "Disponible"}</small></span>
+        <span><b class="ellipsis">{d.name}</b><small>{!d.pickable ? tr("À mettre à jour") : on ? tr("La musique joue là-bas") : d.playing ? tr("En train de jouer") : tr("Disponible")}</small></span>
       </button>
     {/each}
   </div>
-  {#if !remote.status.devices.length}<p>Ouvre Unison sur ton téléphone, avec le même compte, pour le voir ici.</p>{/if}
-  <div class="auto"><span>Reprendre automatiquement sur ce PC au démarrage</span><Switch on={auto} label="Reprise automatique" onchange={resume} /></div>
+  {#if !remote.status.devices.length}<p>{tr("Ouvre Unison sur ton téléphone, avec le même compte, pour le voir ici.")}</p>{/if}
+  <div class="auto"><span>{tr("Reprendre automatiquement sur ce PC au démarrage")}</span><Switch on={auto} label={tr("Reprise automatique")} onchange={resume} /></div>
 </div>
 
 <style>

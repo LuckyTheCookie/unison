@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { Heart, Volume2, VolumeX, Volume1, ChevronUp, ListMusic, Mic2 } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import Transport from "./Transport.svelte";
@@ -18,12 +19,12 @@
   <button class="now" onclick={() => (player.nowPlayingOpen = true)} disabled={!t}>
     <Cover src={t?.cover} size={60} radius={12} />
     <div class="meta">
-      <div class="title ellipsis">{t?.title ?? "Rien en lecture"}</div>
-      <div class="artist ellipsis muted">{t?.artist ?? "Choisis un titre pour commencer"}</div>
+      <div class="title ellipsis">{t?.title ?? tr("Rien en lecture")}</div>
+      <div class="artist ellipsis muted">{t?.artist ?? tr("Choisis un titre pour commencer")}</div>
     </div>
   </button>
   {#if t}
-    <button class="icon-btn" class:on={fav} onclick={() => player.toggleFav(t)} aria-label="Favori"><Heart size={19} fill={fav ? "currentColor" : "none"} /></button>
+    <button class="icon-btn" class:on={fav} onclick={() => player.toggleFav(t)} aria-label={tr("Favori")}><Heart size={19} fill={fav ? "currentColor" : "none"} /></button>
   {/if}
 
   <div class="center">
@@ -33,14 +34,14 @@
 
   <div class="right">
     <DevicePicker />
-    <button class="icon-btn" onclick={() => { player.panel = "lyrics"; player.nowPlayingOpen = true; }} aria-label="Paroles" disabled={!t}><Mic2 size={18} /></button>
-    <button class="icon-btn" onclick={() => { player.panel = "queue"; player.nowPlayingOpen = true; }} aria-label="File d'attente" disabled={!t}><ListMusic size={18} /></button>
+    <button class="icon-btn" onclick={() => { player.panel = "lyrics"; player.nowPlayingOpen = true; }} aria-label={tr("Paroles")} disabled={!t}><Mic2 size={18} /></button>
+    <button class="icon-btn" onclick={() => { player.panel = "queue"; player.nowPlayingOpen = true; }} aria-label={tr("File d'attente")} disabled={!t}><ListMusic size={18} /></button>
     <SleepButton />
-    <button class="icon-btn" onclick={mute} aria-label="Volume">
+    <button class="icon-btn" onclick={mute} aria-label={tr("Volume")}>
       {#if player.volume === 0}<VolumeX size={18} />{:else if player.volume < 0.5}<Volume1 size={18} />{:else}<Volume2 size={18} />{/if}
     </button>
-    <div class="vol"><Slider value={player.volume} max={1} step={0.05} label="Volume" live oninput={(v) => player.setVolume(v)} /></div>
-    <button class="icon-btn" onclick={() => (player.nowPlayingOpen = true)} aria-label="Agrandir" disabled={!t}><ChevronUp size={20} /></button>
+    <div class="vol"><Slider value={player.volume} max={1} step={0.05} label={tr("Volume")} live oninput={(v) => player.setVolume(v)} /></div>
+    <button class="icon-btn" onclick={() => (player.nowPlayingOpen = true)} aria-label={tr("Agrandir")} disabled={!t}><ChevronUp size={20} /></button>
   </div>
 </div>
 

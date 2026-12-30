@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Switch from "./Switch.svelte";
@@ -31,7 +32,7 @@
 
 <div class="queue">
   {#if q.length}
-    <div class="sum"><span>{plural(q.length, "titre", "titres")}{#if total}&nbsp;· {longDuration(total)}{/if}</span><button class="m3-btn low" onclick={() => player.removePending(null)}><Icon name="delete" size={20} />Vider</button></div>
+    <div class="sum"><span>{plural(q.length, "titre", "titres")}{#if total}&nbsp;· {longDuration(total)}{/if}</span><button class="m3-btn low" onclick={() => player.removePending(null)}><Icon name="delete" size={20} />{tr("Vider")}</button></div>
   {/if}
   <div class="m3-list" role="list" ondragover={(e) => e.preventDefault()}>
     {#each shown as item, i (item.uid)}
@@ -40,16 +41,16 @@
         oncontextmenu={(e) => menu.show(e, item.track)}>
         <button class="main" onclick={() => player.cmd({ t: "playNow", uid: item.uid })} onkeydown={(e) => key(e, item.uid, i)}>
           <span class="art"><Art src={item.track.cover} size={120} /></span>
-          <span class="n"><b class="ellipsis">{item.track.title}</b><small class="ellipsis">{#if item.addedBy === "auto"}<span class="auto" title="Ajouté par la radio"><Icon name="auto_awesome" size={13} /></span>{/if}{item.track.artist}</small></span>
+          <span class="n"><b class="ellipsis">{item.track.title}</b><small class="ellipsis">{#if item.addedBy === "auto"}<span class="auto" title={tr("Ajouté par la radio")}><Icon name="auto_awesome" size={13} /></span>{/if}{item.track.artist}</small></span>
         </button>
         {#if item.track.durationMs > 0}<time>{duration(item.track.durationMs)}</time>{/if}
-        <button class="m3-round rm" onclick={() => player.removePending(item.uid)} aria-label="Retirer {item.track.title}"><Icon name="close" size={20} /></button>
+        <button class="m3-round rm" onclick={() => player.removePending(item.uid)} aria-label="{tr("Retirer")} {item.track.title}"><Icon name="close" size={20} /></button>
       </div>
     {/each}
   </div>
-  {#if !q.length}<p class="empty">La file est vide.{#if player.snap.autoplay} La radio la remplira automatiquement.{/if}</p>{/if}
+  {#if !q.length}<p class="empty">{tr("La file est vide.")}{#if player.snap.autoplay}{" "}{tr("La radio la remplira automatiquement.")}{/if}</p>{/if}
   {#if shown.length < q.length}<div style="height:1px" use:progressive.sentinel></div>{/if}
-  <div class="radio"><span><b>Radio automatique</b><small>Prolonge la file avec des titres proches</small></span><Switch on={player.snap.autoplay} label="Radio automatique" onchange={(on) => player.cmd({ t: "autoplay", on })} /></div>
+  <div class="radio"><span><b>{tr("Radio automatique")}</b><small>{tr("Prolonge la file avec des titres proches")}</small></span><Switch on={player.snap.autoplay} label={tr("Radio automatique")} onchange={(on) => player.cmd({ t: "autoplay", on })} /></div>
 </div>
 
 <style>

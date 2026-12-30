@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   let { title, more, children }: { title: string; more?: { href: string; label?: string }; children: Snippet } = $props();
@@ -17,9 +18,9 @@
   <div class="section-head">
     <h2>{title}</h2>
     <div class="ctrl">
-      {#if more}<a class="more muted" href={more.href}>{more.label ?? "Tout voir"}</a>{/if}
-      <button class="icon-btn" disabled={atStart} onclick={() => go(-1)} aria-label="Précédent"><ChevronLeft size={20} /></button>
-      <button class="icon-btn" disabled={atEnd} onclick={() => go(1)} aria-label="Suivant"><ChevronRight size={20} /></button>
+      {#if more}<a class="more muted" href={more.href}>{more.label ?? tr("Tout voir")}</a>{/if}
+      <button class="icon-btn" disabled={atStart} onclick={() => go(-1)} aria-label={tr("Précédent")}><ChevronLeft size={20} /></button>
+      <button class="icon-btn" disabled={atEnd} onclick={() => go(1)} aria-label={tr("Suivant")}><ChevronRight size={20} /></button>
     </div>
   </div>
   <div class="scroller" bind:this={scroller} onscroll={update}>{@render children()}</div>

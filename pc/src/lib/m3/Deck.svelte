@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Row from "./Row.svelte";
@@ -18,7 +19,7 @@
     {@const open = shown.some((i) => i.key === on) ? on : shown[0]?.key}
     <div class="deck">
       {#each shown as i (i.key)}
-        <button class="card" class:on={i.key === open} aria-label="{i.href ? 'Ouvrir' : 'Lire'} {i.title}, {i.subtitle}" onpointerenter={() => (on = i.key)} onfocus={() => (on = i.key)} onclick={() => go(i)}
+        <button class="card" class:on={i.key === open} aria-label="{tr(i.href ? "Ouvrir {title}" : "Lire {title}", { title: i.title })}, {i.subtitle}" onpointerenter={() => (on = i.key)} onfocus={() => (on = i.key)} onclick={() => go(i)}
           oncontextmenu={(e) => i.track && menu.show(e, i.track)}>
           <Art src={i.cover} size={544} empty={i.href ? "album" : "music_note"} />
           <span class="txt"><span class="n"><b class="ellipsis">{i.title}</b><span class="ellipsis">{i.subtitle}</span></span>

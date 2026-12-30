@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { type Key, tr } from "../../i18n";
   import * as api from "$lib/api";
   import { libraryMix, smartPlaylists } from "$lib/collected";
   import { player } from "$lib/player.svelte";
@@ -34,31 +35,31 @@
     mixing = true;
     try {
       const tracks = await libraryMix();
-      if (tracks.length) { await player.playAll(tracks); player.toast(`Mix de ${plural(tracks.length, "titre", "titres")}`); }
-      else player.toast("Ajoute des favoris ou une playlist pour lancer un mix");
+      if (tracks.length) { await player.playAll(tracks); player.toast(tr("Mix de {tracks}", { tracks: plural(tracks.length, "titre", "titres") })); }
+      else player.toast(tr("Ajoute des favoris ou une playlist pour lancer un mix"));
     } catch (e) { player.toast(String(e)); }
     mixing = false;
   }
 
-  const count = (n: number, one: string, many: string, none: string) => (n ? plural(n, one, many) : none);
+  const count = (n: number, one: Key, many: Key, none: string) => (n ? plural(n, one, many) : none);
   const tiles = $derived<[string, string, string, IconName, ShapeName][]>([
-    ["favorites", "Favoris", count(player.favIds.size, "titre", "titres", "Aucun titre"), "favorite_fill", "cookie12"],
-    ["playlists", "Playlists", count(lists.length, "playlist", "playlists", "Aucune playlist"), "queue_music", "clover4"],
-    ["albums", "Albums", count(albums.length, "enregistré", "enregistrés", "Rien d'enregistré"), "album_fill", "sunny"],
-    ["artists", "Artistes", count(artists.length, "suivi", "suivis", "Aucun artiste suivi"), "mic", "cookie6"],
-    ["downloads", "Téléchargements", count(saved, "titre sur ce PC", "titres sur ce PC", "Aucun titre"), "download_done", "cookie9"],
-    ["files", "Mes fichiers", "La musique de tes dossiers", "computer", "pentagon"],
+    ["favorites", tr("Favoris"), count(player.favIds.size, "titre", "titres", tr("Aucun titre")), "favorite_fill", "cookie12"],
+    ["playlists", tr("Playlists"), count(lists.length, "playlist", "playlists", tr("Aucune playlist")), "queue_music", "clover4"],
+    ["albums", tr("Albums"), count(albums.length, "enregistré", "enregistrés", tr("Rien d'enregistré")), "album_fill", "sunny"],
+    ["artists", tr("Artistes"), count(artists.length, "suivi", "suivis", tr("Aucun artiste suivi")), "mic", "cookie6"],
+    ["downloads", tr("Téléchargements"), count(saved, "titre sur ce PC", "titres sur ce PC", tr("Aucun titre")), "download_done", "cookie9"],
+    ["files", tr("Mes fichiers"), tr("La musique de tes dossiers"), "computer", "pentagon"],
   ]);
 </script>
 
-<Head title="Bibliothèque" shape="clover4" />
+<Head title={tr("Bibliothèque")} shape="clover4" />
 <div class="top">
 <button class="mix" onclick={startMix} aria-busy={mixing}>
   <span class="flower"><Shape shape="softBurst" color="color-mix(in srgb, var(--md-on-primary) 12%, transparent)" spin={40} /></span>
-  <span class="say"><b>Ton mix</b><small>Tes favoris, playlists et albums, mélangés</small></span>
+  <span class="say"><b>{tr("Ton mix")}</b><small>{tr("Tes favoris, playlists et albums, mélangés")}</small></span>
   <span class="go"><Shape shape="cookie9" size="92px" color="var(--md-on-primary)"><span class="play"><Icon name="play_arrow" size={46} /></span></Shape></span>
 </button>
-<a class="tile c1" href="/library/history"><span class="mark"><Shape shape="cookie6" size="66px" color="var(--fill)"><span class="g"><Icon name="history" size={30} /></span></Shape></span><span><b>Historique</b><small>Tes dernières écoutes</small></span></a>
+<a class="tile c1" href="/library/history"><span class="mark"><Shape shape="cookie6" size="66px" color="var(--fill)"><span class="g"><Icon name="history" size={30} /></span></Shape></span><span><b>{tr("Historique")}</b><small>{tr("Tes dernières écoutes")}</small></span></a>
 </div>
 <div class="tiles">
   {#each tiles as [tab, name, note, icon, shape], i (tab)}
@@ -68,19 +69,19 @@
 {#if smart}
   {@const found = KINDS.filter((k) => smart?.[k])}
   <section>
-    <h2>Playlists intelligentes</h2>
+    <h2>{tr("Playlists intelligentes")}</h2>
     {#if found.length}
       <div class="smart">
         {#each found as k (k)}
-          <a class="morph" href="/library/smart/{k}"><Shape shape={SMART_LOOK[k].shape} size="58px" color="var(--md-tertiary-container)"><span class="ink"><Icon name={SMART_LOOK[k].icon} size={28} /></span></Shape><span><b>{SMART[k].title}</b><small>{plural(smart[k]?.length ?? 0, "titre", "titres")}</small></span></a>
+          <a class="morph" href="/library/smart/{k}"><Shape shape={SMART_LOOK[k].shape} size="58px" color="var(--md-tertiary-container)"><span class="ink"><Icon name={SMART_LOOK[k].icon} size={28} /></span></Shape><span><b>{tr(SMART[k].title)}</b><small>{plural(smart[k]?.length ?? 0, "titre", "titres")}</small></span></a>
         {/each}
       </div>
-    {:else}<p>Elles se composent toutes seules d'après tes écoutes. Écoute encore quelques titres et elles apparaîtront ici.</p>{/if}
+    {:else}<p>{tr("Elles se composent toutes seules d'après tes écoutes. Écoute encore quelques titres et elles apparaîtront ici.")}</p>{/if}
   </section>
 {/if}
-{#if lists.length}<Deck title="Tes playlists" items={lists.map((p) => ({ key: `${p.pid}`, title: p.name, subtitle: plural(p.count, "titre", "titres"), cover: p.cover ?? "", href: `/playlist/${p.pid}` }))} />{/if}
-{#if albums.length}<Deck title="Tes albums" items={albums.map((a) => ({ key: a.browseId, title: a.title, subtitle: a.subtitle, cover: a.thumbnail, href: `/collection/${encodeURIComponent(a.browseId)}` }))} />{/if}
-{#if artists.length}<People title="Tes artistes" items={artists.map((a) => ({ id: a.browseId, name: a.name, cover: a.thumbnail }))} />{/if}
+{#if lists.length}<Deck title={tr("Tes playlists")} items={lists.map((p) => ({ key: `${p.pid}`, title: p.name, subtitle: plural(p.count, "titre", "titres"), cover: p.cover ?? "", href: `/playlist/${p.pid}` }))} />{/if}
+{#if albums.length}<Deck title={tr("Tes albums")} items={albums.map((a) => ({ key: a.browseId, title: a.title, subtitle: a.subtitle, cover: a.thumbnail, href: `/collection/${encodeURIComponent(a.browseId)}` }))} />{/if}
+{#if artists.length}<People title={tr("Tes artistes")} items={artists.map((a) => ({ id: a.browseId, name: a.name, cover: a.thumbnail }))} />{/if}
 
 <style>
   .top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 5px; margin-bottom: 5px; } .top .tile { border-radius: 36px; } .top .tile:is(:hover, :focus-visible) { border-radius: 64px; }

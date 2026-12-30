@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "../i18n";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { togetherLeave } from "../api";
@@ -65,8 +66,8 @@
     if (!game.config.expert && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && /^[1-9]$/.test(e.key) && Number(e.key) <= (round?.choices.length ?? 0)) answer(Number(e.key) - 1);
   }
   async function leave() {
-    const title = !hosting ? "Quitter la session ?" : player.shared ? "Arrêter la partie pour tout le monde ?" : "Arrêter la partie ?";
-    if (game.phase !== "DONE" && !(await dialog.ask({ title, yes: hosting ? "Arrêter" : "Quitter" }))) return;
+    const title = !hosting ? tr("Quitter la session ?") : player.shared ? tr("Arrêter la partie pour tout le monde ?") : tr("Arrêter la partie ?");
+    if (game.phase !== "DONE" && !(await dialog.ask({ title, yes: hosting ? tr("Arrêter") : tr("Quitter") }))) return;
     if (hosting) await invoke("shared_blind_end");
     else await togetherLeave();
   }
@@ -77,46 +78,46 @@
 <div class="arena">
   <Game>
     {#snippet header()}
-      <span class="who"><Icon name="group_fill" />{player.shared ? `Ensemble · ${player.snap.members.length}` : "Solo"}</span>
-      <span>{game.phase === "DONE" ? "Résultats" : `Manche ${game.round + 1} / ${game.rounds.length}`}</span>
-      <button class="m3-btn low" onclick={leave}>{hosting ? (game.phase === "DONE" ? "Terminer" : "Arrêter") : "Quitter la session"}</button>
+      <span class="who"><Icon name="group_fill" />{player.shared ? `${tr("Ensemble")} · ${player.snap.members.length}` : tr("Solo")}</span>
+      <span>{game.phase === "DONE" ? tr("Résultats") : tr("Manche {n} / {total}", { n: game.round + 1, total: game.rounds.length })}</span>
+      <button class="m3-btn low" onclick={leave}>{hosting ? (game.phase === "DONE" ? tr("Terminer") : tr("Arrêter")) : tr("Quitter la session")}</button>
     {/snippet}
 
     {#if game.phase === "DONE"}
       <Shape shape="verySunny" size="min(260px, 34vh)" color="var(--md-primary)" spin={30} steady><span class="cup"><Icon name="trophy" size={96} /></span></Shape>
       {#if game.config.teams}
-        <h1>Équipe {teams[0].label}</h1>
-        {#each teams as t}<p><b>Équipe {t.label} · {Math.floor(t.points)} points en moyenne</b><br />{t.members.map((s) => s.name).join(", ")}</p>{/each}
-      {:else if ranking.length}<h1>{ranking[0].name}</h1><p>{ranking[0].points} points</p>{/if}
-      {#if !hosting}<p>L'hôte peut relancer une partie.</p>{/if}
-    {:else if !round || !me}<Loading /><h1>Synchronisation…</h1>
+        <h1>{tr("Équipe {team}", { team: teams[0].label })}</h1>
+        {#each teams as t}<p><b>{tr("Équipe {team} · {n} points en moyenne", { team: t.label, n: Math.floor(t.points) })}</b><br />{t.members.map((s) => s.name).join(", ")}</p>{/each}
+      {:else if ranking.length}<h1>{ranking[0].name}</h1><p>{tr("{n} points", { n: ranking[0].points })}</p>{/if}
+      {#if !hosting}<p>{tr("L'hôte peut relancer une partie.")}</p>{/if}
+    {:else if !round || !me}<Loading /><h1>{tr("Synchronisation…")}</h1>
     {:else if game.phase === "GUESS"}
-      {#if now < game.roundStartMs}<Countdown left={game.roundStartMs - now} total={0} size={240} /><h1>Prêt à jouer ?</h1>
+      {#if now < game.roundStartMs}<Countdown left={game.roundStartMs - now} total={0} size={240} /><h1>{tr("Prêt à jouer ?")}</h1>
       {:else}
-        {#if game.config.challenge === "survival"}<span class="tag">{#if out}Éliminé · spectateur{:else}{#each [1, 2, 3] as l}<Icon name={l <= lives ? "favorite_fill" : "favorite"} size={22} />{/each}{/if}</span>{/if}
-        {#if game.config.challenge === "blitz"}<span class="tag">Blitz · {Math.max(0, Math.ceil((30000 - game.blitzUsedMs - clip + remaining) / 1000))} s</span>{/if}
+        {#if game.config.challenge === "survival"}<span class="tag">{#if out}{tr("Éliminé · spectateur")}{:else}{#each [1, 2, 3] as l}<Icon name={l <= lives ? "favorite_fill" : "favorite"} size={22} />{/each}{/if}</span>{/if}
+        {#if game.config.challenge === "blitz"}<span class="tag">{tr("Blitz · {s} s", { s: Math.max(0, Math.ceil((30000 - game.blitzUsedMs - clip + remaining) / 1000)) })}</span>{/if}
         <div class="line">{#if game.config.challenge === "pixel"}<PixelCover src={round.track.cover} progress={1 - remaining / clip} />{/if}<Countdown left={remaining} total={clip} size={game.config.challenge === "pixel" ? 130 : 170} /></div>
-        <h1>{game.config.challenge === "pixel" ? "Quel album ?" : round.prompt || (game.config.artistOnly ? "Qui chante ?" : "Quel est ce titre ?")}</h1>
+        <h1>{game.config.challenge === "pixel" ? tr("Quel album ?") : native(round.prompt ?? "") || (game.config.artistOnly ? tr("Qui chante ?") : tr("Quel est ce titre ?"))}</h1>
         {#if game.config.expert}
-          {@const ask = round.prompt ? "Mot manquant" : "Titre"}
-          {#if ready && !mine}<form onsubmit={(e) => { e.preventDefault(); answer(-1); }}><label class="m3-field"><input use:focus bind:value={input} maxlength="256" placeholder={ask} aria-label={ask} autocomplete="off" /></label><button class="m3-btn main" disabled={!input.trim() || pending !== null}>Valider</button></form>{/if}
+          {@const ask = round.prompt ? tr("Mot manquant") : tr("Titre")}
+          {#if ready && !mine}<form onsubmit={(e) => { e.preventDefault(); answer(-1); }}><label class="m3-field"><input use:focus bind:value={input} maxlength="256" placeholder={ask} aria-label={ask} autocomplete="off" /></label><button class="m3-btn main" disabled={!input.trim() || pending !== null}>{tr("Valider")}</button></form>{/if}
         {:else}<Answers choices={round.choices} chosen={mine?.choice ?? pending} disabled={!ready || !!mine || pending !== null} onpick={answer} />{/if}
-        <p aria-live="polite">{mine ? "Réponse envoyée · " : ""}{game.guesses.length} / {player.snap.members.length} réponses</p>
+        <p aria-live="polite">{mine ? `${tr("Réponse envoyée")} · ` : ""}{tr("{n} / {total} réponses", { n: game.guesses.length, total: player.snap.members.length })}</p>
       {/if}
     {:else}
       <Shape shape={shapeFor(round.track.id)} size="min(230px, 30vh)"><Art src={round.track.cover} size={360} zoom={1.08} /></Shape>
       {#if game.config.challenge === "pixel"}<h2>{round.track.album}</h2>{/if}
       <h1>{round.track.title}</h1><p>{round.track.artist}</p>{#if round.prompt}<h2>{round.choices[round.correct]}</h2>{/if}
-      <span class="tag" class:bad={!mine?.points}>{mine?.points ? `+${mine.points} points` : mine ? "Raté" : "Temps écoulé"}</span>
-      <p>Suite dans {Math.ceil(remaining / 1000)} s</p>
+      <span class="tag" class:bad={!mine?.points}>{mine?.points ? tr("+{n} points", { n: mine.points }) : mine ? tr("Raté") : tr("Temps écoulé")}</span>
+      <p>{tr("Suite dans {s} s", { s: Math.ceil(remaining / 1000) })}</p>
     {/if}
 
     {#snippet side()}
-      <h2>Classement</h2>
+      <h2>{tr("Classement")}</h2>
       <div class="m3-list">
         {#each ranking as s, i (s.memberId)}
           <div class="score" class:self={s.memberId === me}><Shape shape={i ? "circle" : "sunny"} size="44px" color={i ? "var(--md-surface-container-highest)" : "var(--md-tertiary)"}><b class:first={!i}>{i + 1}</b></Shape>
-            <span class="n"><span class="ellipsis">{s.name}{s.memberId === me ? " (toi)" : ""}</span><small>{#if game.config.teams}Équipe {game.scores.indexOf(s) % 2 ? "B" : "A"} · {/if}{s.correct} / {s.history.length} correctes</small></span><strong>{s.points}</strong></div>
+            <span class="n"><span class="ellipsis">{s.name}{s.memberId === me ? ` ${tr("(toi)")}` : ""}</span><small>{#if game.config.teams}{tr("Équipe {team}", { team: game.scores.indexOf(s) % 2 ? "B" : "A" })} · {/if}{tr("{n} / {total} correctes", { n: s.correct, total: s.history.length })}</small></span><strong>{s.points}</strong></div>
         {/each}
       </div>
     {/snippet}

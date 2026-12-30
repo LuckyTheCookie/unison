@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { plural } from "../format";
+  import { tr } from "../i18n";
   import { ChevronDown, Heart, Mic2, ListMusic, Users } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import Transport from "./Transport.svelte";
@@ -23,14 +25,14 @@
   <div class="veil"></div>
 
   <header>
-    <button class="icon-btn" onclick={() => (player.nowPlayingOpen = false)} aria-label="Réduire"><ChevronDown size={26} /></button>
+    <button class="icon-btn" onclick={() => (player.nowPlayingOpen = false)} aria-label={tr("Réduire")}><ChevronDown size={26} /></button>
     <div class="ctx">
-      <span class="kicker">{player.shared ? "Écoute partagée" : "En lecture"}</span>
-      {#if player.shared}<span class="who"><Users size={13} />{player.snap.members.length} auditeurs</span>{/if}
+      <span class="kicker">{player.shared ? tr("Écoute partagée") : tr("En lecture")}</span>
+      {#if player.shared}<span class="who"><Users size={13} />{plural(player.snap.members.length, "auditeur", "auditeurs")}</span>{/if}
     </div>
     <div class="tabs">
-      <button class:active={player.panel === "lyrics"} onclick={() => (player.panel = "lyrics")}><Mic2 size={16} />Paroles</button>
-      <button class:active={player.panel === "queue"} onclick={() => (player.panel = "queue")}><ListMusic size={16} />File{#if player.snap.queue.length}<b>{player.snap.queue.length}</b>{/if}</button>
+      <button class:active={player.panel === "lyrics"} onclick={() => (player.panel = "lyrics")}><Mic2 size={16} />{tr("Paroles")}</button>
+      <button class:active={player.panel === "queue"} onclick={() => (player.panel = "queue")}><ListMusic size={16} />{tr("File")}{#if player.snap.queue.length}<b>{player.snap.queue.length}</b>{/if}</button>
     </div>
   </header>
 
@@ -45,7 +47,7 @@
           <h1 class="clamp2">{t?.title ?? ""}</h1>
           <div class="artist ellipsis">{t?.artist ?? ""}{#if t?.album}<span class="muted">&nbsp;· {t.album}</span>{/if}</div>
         </div>
-        {#if t}<button class="icon-btn" class:on={fav} onclick={() => player.toggleFav(t)} aria-label="Favori"><Heart size={24} fill={fav ? "currentColor" : "none"} /></button>{/if}
+        {#if t}<button class="icon-btn" class:on={fav} onclick={() => player.toggleFav(t)} aria-label={tr("Favori")}><Heart size={24} fill={fav ? "currentColor" : "none"} /></button>{/if}
       </div>
       <div class="prog"><Progress active={player.nowPlayingOpen} /></div>
       <div class="ctl"><Transport size="lg" /><div class="sleep"><SleepButton /></div></div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { matchingIndices } from "../trackSearch";
   import { tick, type Snippet } from "svelte";
   import { Search, X } from "@lucide/svelte";
@@ -35,18 +36,18 @@
 <div class="search">
   {#if open}
     <Search size={18} />
-    <input bind:this={input} type="search" bind:value={query} placeholder="Titre, artiste ou album"
-      aria-label="Rechercher dans cette liste" onkeydown={e => { if (e.key === "Escape") change(false); }} />
+    <input bind:this={input} type="search" bind:value={query} placeholder={tr("Titre, artiste ou album")}
+      aria-label={tr("Rechercher dans cette liste")} onkeydown={e => { if (e.key === "Escape") change(false); }} />
     <span class="muted" aria-live="polite">{indices.length} / {tracks.length}</span>
-    <button class="icon-btn" onclick={() => change(false)} aria-label="Fermer la recherche"><X size={18} /></button>
+    <button class="icon-btn" onclick={() => change(false)} aria-label={tr("Fermer la recherche")}><X size={18} /></button>
   {:else}
-    <button class="btn" bind:this={toggle} onclick={() => change(true)}><Search size={17} />Rechercher</button>
+    <button class="btn" bind:this={toggle} onclick={() => change(true)}><Search size={17} />{tr("Rechercher")}</button>
   {/if}
 </div>
 {#each shown as i (i)}
   {@render children(i)}
 {:else}
-  {#if tracks.length}<p class="muted">Aucun titre ne correspond à cette recherche.</p>{/if}
+  {#if tracks.length}<p class="muted">{tr("Aucun titre ne correspond à cette recherche.")}</p>{/if}
 {/each}
 {#if shown.length < indices.length}<div class="more" use:progressive.sentinel></div>{/if}
 

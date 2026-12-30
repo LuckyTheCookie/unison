@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import PanelView from "./PanelView.svelte";
@@ -15,17 +16,17 @@
   const open = $derived(player.nowPlayingOpen);
   const fav = $derived(t ? player.isFav(t.id) : false);
   const decor = $derived(decorFor(t?.id ?? ""));
-  const tabs: [View, string][] = [["lyrics", "Paroles"], ["queue", "File"]];
+  const tabs: [View, string][] = [["lyrics", tr("Paroles")], ["queue", tr("File")]];
 </script>
 
 <svelte:window onkeydown={(e) => open && e.key === "Escape" && (player.nowPlayingOpen = false)} />
 
-<section class="full" class:open class:still={!open} inert={!open} aria-label="Lecteur plein écran">
+<section class="full" class:open class:still={!open} inert={!open} aria-label={tr("Lecteur plein écran")}>
   <header>
-    <button class="m3-btn low" onclick={() => (player.nowPlayingOpen = false)}><Icon name="keyboard_arrow_down" />Réduire</button>
+    <button class="m3-btn low" onclick={() => (player.nowPlayingOpen = false)}><Icon name="keyboard_arrow_down" />{tr("Réduire")}</button>
     {#if player.shared}<span class="who"><Icon name="group_fill" size={20} />{plural(player.snap.members.length, "auditeur", "auditeurs")}</span>{/if}
     <div class="tabs">
-      <button class="m3-round" class:lit={view === "sleep"} aria-pressed={view === "sleep"} aria-label="Minuteur de sommeil" title="Minuteur de sommeil" onclick={() => (view = view === "sleep" ? "lyrics" : "sleep")}><Icon name="bedtime" /></button>
+      <button class="m3-round" class:lit={view === "sleep"} aria-pressed={view === "sleep"} aria-label={tr("Minuteur de sommeil")} title={tr("Minuteur de sommeil")} onclick={() => (view = view === "sleep" ? "lyrics" : "sleep")}><Icon name="bedtime" /></button>
       {#each tabs as [v, label]}<button class="tab" aria-pressed={view === v} onclick={() => (view = v)}>{label}</button>{/each}
     </div>
   </header>
@@ -37,7 +38,7 @@
     </div></div>
     <div class="ttl">
       <div><h1 class="clamp2" class:long={(t?.title.length ?? 0) > 18}>{t?.title ?? ""}</h1><p class="ellipsis">{t?.artist ?? ""}{#if t?.album}&nbsp;· {t.album}{/if}</p></div>
-      {#if t}<button class="m3-round heart" class:lit={fav} aria-pressed={fav} aria-label="Favori" onclick={() => player.toggleFav(t)}><Icon name={fav ? "favorite_fill" : "favorite"} size={28} /></button>{/if}
+      {#if t}<button class="m3-round heart" class:lit={fav} aria-pressed={fav} aria-label={tr("Favori")} onclick={() => player.toggleFav(t)}><Icon name={fav ? "favorite_fill" : "favorite"} size={28} /></button>{/if}
     </div>
     <Transport big />
     <div class="line"><Seek active={open} /></div>

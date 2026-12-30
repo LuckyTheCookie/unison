@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import * as api from "../api";
   import { player } from "../player.svelte";
   import Icon from "./Icon.svelte";
@@ -26,30 +27,30 @@
   }
 
   async function start(minutes: number | null) {
-    if (!(await api.setSleepTimer(minutes))) return player.toast("Le minuteur n'est disponible qu'en écoute seul");
-    player.toast(minutes === null ? "La musique s'arrêtera à la fin du titre" : `La musique s'arrêtera dans ${minutes} min`);
+    if (!(await api.setSleepTimer(minutes))) return player.toast(tr("Le minuteur n'est disponible qu'en écoute seul"));
+    player.toast(minutes === null ? tr("La musique s'arrêtera à la fin du titre") : tr("La musique s'arrêtera dans {m} min", { m: minutes }));
   }
   function submit(e: SubmitEvent) {
     e.preventDefault();
     const m = Math.min(MAX, Math.floor(Number(custom)));
     if (m >= 1) { start(m); custom = ""; }
   }
-  function stop() { api.cancelSleepTimer(); player.toast("Minuteur désactivé"); }
+  function stop() { api.cancelSleepTimer(); player.toast(tr("Minuteur désactivé")); }
 </script>
 
 <div class="sleep">
   {#if !alone}
-    <p>Le minuteur n'est disponible qu'en écoute seul : une pause couperait la musique de tout le monde.</p>
+    <p>{tr("Le minuteur n'est disponible qu'en écoute seul : une pause couperait la musique de tout le monde.")}</p>
   {:else}
     <div class="clock"><Shape shape={timer ? "cookie12" : "cookie9"} size="190px" color={timer ? "var(--md-primary)" : "var(--md-surface-container-highest)"} spin={timer ? 40 : 0} steady>
-      <span class="face" class:on={!!timer}>{#if timer}{#if left === null}<small>Fin du titre</small>{:else}{clock(left)}{/if}{:else}<Icon name="bedtime" size={64} />{/if}</span>
+      <span class="face" class:on={!!timer}>{#if timer}{#if left === null}<small>{tr("Fin du titre")}</small>{:else}{clock(left)}{/if}{:else}<Icon name="bedtime" size={64} />{/if}</span>
     </Shape></div>
     <div class="presets">
-      {#each PRESETS as m}<button class="m3-btn low" onclick={() => start(m)}>{m === 60 ? "1 heure" : `${m} min`}</button>{/each}
-      <button class="m3-btn low" onclick={() => start(null)}>Fin du titre</button>
+      {#each PRESETS as m}<button class="m3-btn low" onclick={() => start(m)}>{m === 60 ? tr("1 heure") : tr("{m} min", { m })}</button>{/each}
+      <button class="m3-btn low" onclick={() => start(null)}>{tr("Fin du titre")}</button>
     </div>
-    <form onsubmit={submit}><input type="number" min="1" max={MAX} bind:value={custom} placeholder="Autre durée (min)" aria-label="Durée en minutes" /><button class="m3-btn main" type="submit">Lancer</button></form>
-    {#if timer}<button class="m3-btn" onclick={stop}>Désactiver le minuteur</button>{/if}
+    <form onsubmit={submit}><input type="number" min="1" max={MAX} bind:value={custom} placeholder={tr("Autre durée (min)")} aria-label={tr("Durée en minutes")} /><button class="m3-btn main" type="submit">{tr("Lancer")}</button></form>
+    {#if timer}<button class="m3-btn" onclick={stop}>{tr("Désactiver le minuteur")}</button>{/if}
   {/if}
 </div>
 

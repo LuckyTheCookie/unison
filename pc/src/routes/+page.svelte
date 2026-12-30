@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, native, tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { Play, Shuffle, Heart, ListMusic, Disc3, Mic2 } from "@lucide/svelte";
   import * as api from "$lib/api";
@@ -7,7 +8,7 @@
   import Shelf from "$lib/components/Shelf.svelte";
   import Card from "$lib/components/Card.svelte";
   import Cover from "$lib/components/Cover.svelte";
-  import { greeting, itemHref, songs, toTrack } from "$lib/nav";
+  import { contextTitle, greeting, itemHref, songs, toTrack } from "$lib/nav";
   import { events, fresh } from "$lib/wrapped/data";
   import { periodKey, periodLabel, type Period } from "$lib/wrapped/stats";
   import type { HistoryEntry, PlayContext, Section, Track, YtItem } from "$lib/types";
@@ -34,7 +35,7 @@
     api.history(24).then((h) => (recent = h)).catch(() => {});
     api.homePersonal().then((p) => (rawPersonal = p)).catch(() => {});
     api.subscriptions().then((v) => (subs = v)).catch(() => {});
-    try { rawSections = await api.home(); } catch (e) { error = String(e); }
+    try { rawSections = await api.home(); } catch (e) { error = native(String(e)); }
     loading = false;
   });
 
@@ -61,13 +62,13 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <div class="kicker muted">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div class="kicker muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
       <h1>{greeting()}.</h1>
     </div>
   </div>
 
   {#if wrapped}
-    <a class="wrapped" href="/wrapped/story?p={periodKey(wrapped)}">✨ Ton Wrapped de {periodLabel(wrapped)} est prêt</a>
+    <a class="wrapped" href="/wrapped/story?p={periodKey(wrapped)}">✨ {tr("Ton Wrapped de {period} est prêt", { period: periodLabel(wrapped) })}</a>
   {/if}
 
   {#if shortcuts.length}
@@ -76,15 +77,15 @@
         {@const Icon = key(c)}
         <a class="sc enter" style="animation-delay:{i * 40}ms" href={href(c)}>
           {#if c.thumbnail}<Cover src={c.thumbnail} size={64} radius={0} />{:else}<div class="ico"><Icon size={26} /></div>{/if}
-          <span class="n clamp2">{c.title}</span>
-          <button class="go" aria-label="Lire" onclick={(e) => playContext(c, e)}><Play size={18} fill="currentColor" /></button>
+          <span class="n clamp2">{contextTitle(c)}</span>
+          <button class="go" aria-label={tr("Lire")} onclick={(e) => playContext(c, e)}><Play size={18} fill="currentColor" /></button>
         </a>
       {/each}
     </div>
   {/if}
 
   {#if recentTracks.length}
-    <Shelf title="Réécouter">
+    <Shelf title={tr("Réécouter")}>
       {#each recentTracks.slice(0, 16) as t (t.id)}
         <Card track={t} title={t.title} subtitle={t.artist} image={t.cover} onplay={() => player.play(recentTracks, recentTracks.indexOf(t))} onclick={() => player.play(recentTracks, recentTracks.indexOf(t))} />
       {/each}
@@ -92,27 +93,27 @@
   {/if}
 
   {#if personal?.forYou.length}
-    <Shelf title="Pour toi">
+    <Shelf title={tr("Pour toi")}>
       {#each personal.forYou as t, i (t.id)}<Card track={t} title={t.title} subtitle={t.artist} image={t.cover} onplay={() => player.play(personal!.forYou, i)} onclick={() => player.play(personal!.forYou, i)} />{/each}
     </Shelf>
   {/if}
   {#if subs.length}
-    <Shelf title="Tes artistes">
-      {#each subs as a (a.browseId)}<Card title={a.name} subtitle="Artiste" image={a.thumbnail} round href="/artist/{encodeURIComponent(a.browseId)}" />{/each}
+    <Shelf title={tr("Tes artistes")}>
+      {#each subs as a (a.browseId)}<Card title={a.name} subtitle={tr("Artiste")} image={a.thumbnail} round href="/artist/{encodeURIComponent(a.browseId)}" />{/each}
     </Shelf>
   {/if}
   {#if personal?.discover.length}
-    <Shelf title="À découvrir">
+    <Shelf title={tr("À découvrir")}>
       {#each personal.discover as t, i (t.id)}<Card track={t} title={t.title} subtitle={t.artist} image={t.cover} onplay={() => player.play(personal!.discover, i)} onclick={() => player.play(personal!.discover, i)} />{/each}
     </Shelf>
   {/if}
   {#if personal?.similarArtists.length}
-    <Shelf title="Artistes proches de tes goûts">
+    <Shelf title={tr("Artistes proches de tes goûts")}>
       {#each personal.similarArtists as it}{#if it.type === "artist"}<Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} round href={itemHref(it)} />{/if}{/each}
     </Shelf>
   {/if}
   {#if personal?.mostPlayed.length}
-    <Shelf title="Les plus écoutés">
+    <Shelf title={tr("Les plus écoutés")}>
       {#each personal.mostPlayed as t, i (t.id)}<Card track={t} title={t.title} subtitle={t.artist} image={t.cover} onplay={() => player.play(personal!.mostPlayed, i)} onclick={() => player.play(personal!.mostPlayed, i)} />{/each}
     </Shelf>
   {/if}
@@ -120,17 +121,17 @@
   {#if loading}
     <div class="skeletons">{#each Array(6) as _}<div class="sk"></div>{/each}</div>
   {:else if error}
-    <div class="err glass">Impossible de charger l'accueil YouTube Music.<br /><span class="muted">{error}</span></div>
+    <div class="err glass">{tr("Impossible de charger l'accueil YouTube Music.")}<br /><span class="muted">{error}</span></div>
   {/if}
 
   {#each sections as s (s.title)}
     {#if quick(s.items)}
-      {@const tr = songs(s.items)}
+      {@const list = songs(s.items)}
       <section class="section">
         <div class="section-head"><h2>{s.title}</h2></div>
         <div class="quickgrid">
-          {#each tr.slice(0, 12) as t, i (t.id)}
-            <button class="q" oncontextmenu={(e) => menu.show(e, t)} onclick={() => player.play(tr, i)}>
+          {#each list.slice(0, 12) as t, i (t.id)}
+            <button class="q" oncontextmenu={(e) => menu.show(e, t)} onclick={() => player.play(list, i)}>
               <Cover src={t.cover} size={52} radius={10} />
               <span class="qi"><span class="ellipsis b">{t.title}</span><span class="ellipsis muted s">{t.artist}</span></span>
             </button>
@@ -141,8 +142,8 @@
       <Shelf title={s.title}>
         {#each s.items as it, i (it.type + (it.type === "song" ? it.id : it.browseId) + i)}
           {#if it.type === "song"}
-            {@const tr = songs(s.items)}
-            <Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(tr, tr.findIndex((x) => x.id === it.id))} onplay={() => player.play(tr, tr.findIndex((x) => x.id === it.id))} />
+            {@const list = songs(s.items)}
+            <Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} onplay={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
           {:else}
             <Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} href={itemHref(it)} round={it.type === "artist"} />
           {/if}

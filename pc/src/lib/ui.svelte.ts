@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as api from "./api";
 import { player } from "./player.svelte";
 import type { PlaylistSummary, Track } from "./types";
@@ -31,7 +32,7 @@ class MenuStore {
   async addToPlaylist(pid: number) {
     if (!this.track) return;
     const n = await api.addToPlaylist(pid, [this.track]);
-    player.toast(n ? "Ajouté à la playlist" : "Déjà dans la playlist");
+    player.toast(n ? tr("Ajouté à la playlist") : tr("Déjà dans la playlist"));
     this.close();
   }
 
@@ -40,13 +41,13 @@ class MenuStore {
     const name = this.track.title.slice(0, 40);
     const pid = await api.createPlaylist(name);
     await api.addToPlaylist(pid, [this.track]);
-    player.toast(`Playlist « ${name} » créée`);
+    player.toast(tr("Playlist « {name} » créée", { name }));
     this.close();
   }
 
   copyLink() {
     if (this.track) navigator.clipboard?.writeText(ytLink(this.track.id));
-    player.toast("Lien copié");
+    player.toast(tr("Lien copié"));
     this.close();
   }
 }

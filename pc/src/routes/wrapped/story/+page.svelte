@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, plural, tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -8,7 +9,7 @@
   import Cover from "$lib/components/Cover.svelte";
   import { events, markSeen } from "$lib/wrapped/data";
   import { cardOf, link, message } from "$lib/wrapped/share";
-  import { DAYS, MONTHS, PERSONAS, compute, dayPart, funFact, parsePeriod, periodLabel, type Wrapped } from "$lib/wrapped/stats";
+  import { PERSONAS, compute, dayName, dayPart, funFact, monthName, parsePeriod, periodLabel, type Wrapped } from "$lib/wrapped/stats";
 
   const SLIDE_MS = 6500;
 
@@ -25,7 +26,7 @@
   const slide = $derived(slides[at]);
   const last = $derived(at === slides.length - 1);
   const bestMonth = $derived(w?.monthlyMinutes.length ? w.monthlyMinutes.indexOf(Math.max(...w.monthlyMinutes)) : 0);
-  const num = (n: number) => n.toLocaleString("fr-FR");
+  const num = (n: number) => n.toLocaleString(locale());
 
   onMount(async () => {
     const period = parsePeriod(page.url.searchParams.get("p") ?? "");
@@ -66,8 +67,8 @@
   async function challenge() {
     try {
       await navigator.clipboard.writeText(await message(cardOf(w!, name)));
-      player.toast("Message copié : envoie-le à tes amis");
-    } catch { player.toast("Copie impossible"); }
+      player.toast(tr("Message copié : envoie-le à tes amis"));
+    } catch { player.toast(tr("Copie impossible")); }
   }
 
   async function tryQuiz() {
@@ -79,7 +80,7 @@
 
 <div>
 <div class="stories s{at % 4}" use:fullscreen>
-  <button class="close" onclick={close} aria-label="Fermer"><X size={24} /></button>
+  <button class="close" onclick={close} aria-label={tr("Fermer")}><X size={24} /></button>
 
   {#if w}
     <div class="bars">
@@ -96,50 +97,50 @@
       {#key at}
         <div class="slide">
           {#if slide === "intro"}
-            <p class="kicker">Ton Wrapped</p>
+            <p class="kicker">{tr("Ton Wrapped")}</p>
             <h1 class="huge">{periodLabel(w.period)}</h1>
-            <p>{num(w.plays)} écoutes à raconter.</p>
+            <p>{tr("{n} écoutes à raconter.", { n: num(w.plays) })}</p>
           {:else if slide === "minutes"}
-            <p class="kicker">Tu as écouté</p>
+            <p class="kicker">{tr("Tu as écouté")}</p>
             <h1 class="huge">{num(w.minutes)}</h1>
-            <h2>minutes de musique</h2>
+            <h2>{tr("minutes de musique")}</h2>
             <p>{funFact(w.minutes)}</p>
           {:else if slide === "artist"}
-            <p class="kicker">Ton artiste numéro un</p>
+            <p class="kicker">{tr("Ton artiste numéro un")}</p>
             <div class="cover"><Cover src={w.topArtists[0].cover} size={220} round /></div>
             <h1>{w.topArtists[0].name}</h1>
-            <p>{w.topArtists[0].plays} écoutes · {num(w.topArtists[0].minutes)} minutes</p>
+            <p>{tr("{plays} · {n} minutes", { plays: plural(w.topArtists[0].plays, "écoute", "écoutes"), n: num(w.topArtists[0].minutes) })}</p>
           {:else if slide === "artists"}
-            <p class="kicker">Tes artistes</p>
+            <p class="kicker">{tr("Tes artistes")}</p>
             <ol>
               {#each w.topArtists as a, i}<li style="animation-delay:{i * 120}ms"><b>{i + 1}</b><Cover src={a.cover} size={52} round /><span class="ellipsis">{a.name}</span><em>{a.plays}×</em></li>{/each}
             </ol>
           {:else if slide === "tracks"}
-            <p class="kicker">Tes titres</p>
+            <p class="kicker">{tr("Tes titres")}</p>
             <ol>
               {#each w.topTracks as t, i}<li style="animation-delay:{i * 120}ms"><b>{i + 1}</b><Cover src={t.cover} size={52} radius={10} /><span class="ellipsis">{t.title}<small>{t.artist}</small></span><em>{t.plays}×</em></li>{/each}
             </ol>
           {:else if slide === "habits"}
-            <p class="kicker">Tes habitudes</p>
-            <h1>{dayPart(w.peakHour)}, vers {w.peakHour} h</h1>
-            <div class="chart">{#each w.hours as h, i}<i class:top={i === w.peakHour} style="height:{(h / Math.max(...w.hours)) * 100}%; animation-delay:{i * 25}ms" title="{i} h : {h}"></i>{/each}</div>
-            <p>Ton jour préféré : <b>{DAYS[w.peakWeekday]}</b>.</p>
-            <p>{w.activeDays} jours avec de la musique, dont {w.longestStreak} d'affilée.</p>
+            <p class="kicker">{tr("Tes habitudes")}</p>
+            <h1>{tr("{moment}, vers {h} h", { moment: dayPart(w.peakHour), h: w.peakHour })}</h1>
+            <div class="chart">{#each w.hours as h, i}<i class:top={i === w.peakHour} style="height:{(h / Math.max(...w.hours)) * 100}%; animation-delay:{i * 25}ms" title={tr("{h} h : {n}", { h: i, n: h })}></i>{/each}</div>
+            <p>{tr("Ton jour préféré :")} <b>{dayName(w.peakWeekday)}</b>.</p>
+            <p>{tr("{days} jours avec de la musique, dont {streak} d'affilée.", { days: w.activeDays, streak: w.longestStreak })}</p>
           {:else if slide === "discover"}
-            <p class="kicker">Découvertes</p>
+            <p class="kicker">{tr("Découvertes")}</p>
             <h1 class="huge">{w.newArtists}</h1>
-            <h2>{w.newArtists > 1 ? "nouveaux artistes" : "nouvel artiste"}</h2>
-            <p>sur {w.distinctArtists} écoutés, et {w.distinctTracks} titres différents.</p>
+            <h2>{w.newArtists > 1 ? tr("nouveaux artistes") : tr("nouvel artiste")}</h2>
+            <p>{tr("sur {artists} écoutés, et {tracks} titres différents.", { artists: w.distinctArtists, tracks: w.distinctTracks })}</p>
           {:else if slide === "months"}
-            <p class="kicker">Ton meilleur mois</p>
-            <h1>{MONTHS[bestMonth]}</h1>
-            <div class="chart">{#each w.monthlyMinutes as m, i}<i class:top={i === bestMonth} style="height:{(m / Math.max(1, ...w.monthlyMinutes)) * 100}%; animation-delay:{i * 50}ms" title="{MONTHS[i]} : {m} min"></i>{/each}</div>
-            <p>{num(w.monthlyMinutes[bestMonth])} minutes.</p>
+            <p class="kicker">{tr("Ton meilleur mois")}</p>
+            <h1>{monthName(bestMonth)}</h1>
+            <div class="chart">{#each w.monthlyMinutes as m, i}<i class:top={i === bestMonth} style="height:{(m / Math.max(1, ...w.monthlyMinutes)) * 100}%; animation-delay:{i * 50}ms" title={tr("{month} : {n} min", { month: monthName(i), n: m })}></i>{/each}</div>
+            <p>{tr("{n} minutes.", { n: num(w.monthlyMinutes[bestMonth]) })}</p>
           {:else if slide === "persona"}
             <div class="confetti">{#each { length: 40 } as _, i}<i style="left:{(i * 37) % 100}%; animation-delay:{(i % 10) * 0.25}s; background:hsl({i * 47} 90% 65%)"></i>{/each}</div>
-            <p class="kicker">Ton profil d'auditeur</p>
-            <h1 class="big">{PERSONAS[w.persona].title}</h1>
-            <p>{PERSONAS[w.persona].tagline}</p>
+            <p class="kicker">{tr("Ton profil d'auditeur")}</p>
+            <h1 class="big">{tr(PERSONAS[w.persona].title)}</h1>
+            <p>{tr(PERSONAS[w.persona].tagline)}</p>
           {/if}
         </div>
       {/key}
@@ -147,13 +148,13 @@
 
     {#if last}
       <div class="actions">
-        <button class="btn primary" onclick={challenge}><Share2 size={17} />Défier mes amis</button>
-        <button class="btn" onclick={tryQuiz}><Gamepad2 size={17} />Essayer le quiz</button>
-        <button class="btn ghost" onclick={() => (at = 0)}><RotateCcw size={16} />Revoir</button>
+        <button class="btn primary" onclick={challenge}><Share2 size={17} />{tr("Défier mes amis")}</button>
+        <button class="btn" onclick={tryQuiz}><Gamepad2 size={17} />{tr("Essayer le quiz")}</button>
+        <button class="btn ghost" onclick={() => (at = 0)}><RotateCcw size={16} />{tr("Revoir")}</button>
       </div>
     {/if}
   {:else if missing}
-    <div class="slide"><h2>Pas assez d'écoutes sur cette période.</h2></div>
+    <div class="slide"><h2>{tr("Pas assez d'écoutes sur cette période.")}</h2></div>
   {/if}
 </div>
 </div>

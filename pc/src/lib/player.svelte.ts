@@ -1,3 +1,4 @@
+import { native, tr } from "./i18n";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
 import { downloadable } from "./format";
@@ -60,7 +61,7 @@ class PlayerStore {
       const next = new Set(this.hidden);
       if (hide) next.add(id); else next.delete(id);
       this.hidden = next;
-      this.toast(hide ? "Retiré des recommandations" : "Recommandations réactivées");
+      this.toast(hide ? tr("Retiré des recommandations") : tr("Recommandations réactivées"));
     } catch (e) { this.toast(String(e)); }
   }
 
@@ -105,6 +106,9 @@ class PlayerStore {
   private apply(s: Snapshot) {
     const before = this.snap.anchor;
     const prev = before.item?.uid;
+    // Blind test : la partie Rust remplace l'artiste par une consigne, en français.
+    const playing = s.anchor.item?.track;
+    if (playing?.id.startsWith("blind:")) playing.artist = native(playing.artist);
     this.snap = s;
     const now = s.anchor.item?.uid;
     if (prev !== now) {
@@ -167,7 +171,9 @@ class PlayerStore {
     r.setProperty("--c3", full[2]);
   }
 
+  /** [message] peut venir de la partie Rust, qui écrit en français. */
   toast(message: string) {
+    message = native(message);
     const id = ++this.errId;
     this.errors = [...this.errors, { id, message }];
     setTimeout(() => (this.errors = this.errors.filter((e) => e.id !== id)), 5000);
@@ -186,7 +192,7 @@ class PlayerStore {
     const next = new Set(this.favIds);
     on ? next.add(t.id) : next.delete(t.id);
     this.favIds = next;
-    this.toast(on ? "Ajouté aux favoris" : "Retiré des favoris");
+    this.toast(on ? tr("Ajouté aux favoris") : tr("Retiré des favoris"));
   }
 
   removal = $state<{ version: number; label: string } | null>(null);
@@ -197,7 +203,7 @@ class PlayerStore {
       const version = await api.removePending(uid);
       if (version === null) return;
       clearTimeout(this.undoTimer);
-      this.removal = { version, label: uid === null ? "File vidée" : "Titre retiré" };
+      this.removal = { version, label: uid === null ? tr("File vidée") : tr("Titre retiré") };
       this.undoTimer = setTimeout(() => this.removal = null, 6000);
     } catch (e) { this.toast(String(e)); }
   }
@@ -207,7 +213,7 @@ class PlayerStore {
     const { version } = this.removal;
     this.removal = null;
     try {
-      if (!await api.undoRemoval(version)) this.toast("La file a changé, annulation impossible");
+      if (!await api.undoRemoval(version)) this.toast(tr("La file a changé, annulation impossible"));
     } catch (e) { this.toast(String(e)); }
   }
 
@@ -251,19 +257,19 @@ class PlayerStore {
   }
 
   async addNext(t: Track) {
-    if (await this.cmd({ t: "add", track: t, playNext: true })) this.toast("Sera lu ensuite");
+    if (await this.cmd({ t: "add", track: t, playNext: true })) this.toast(tr("Sera lu ensuite"));
   }
 
   async addToQueue(t: Track) {
-    if (await this.cmd({ t: "add", track: t })) this.toast("Ajouté à la file");
+    if (await this.cmd({ t: "add", track: t })) this.toast(tr("Ajouté à la file"));
   }
 
   /** Enregistre les titres qui peuvent l'être, et dit combien. */
   download(tracks: Track[]) {
     const kept = tracks.filter((t) => downloadable(t.id));
-    if (!kept.length) return this.toast("Ces titres ne peuvent pas être téléchargés");
+    if (!kept.length) return this.toast(tr("Ces titres ne peuvent pas être téléchargés"));
     api.downloadTracks(kept);
-    this.toast(kept.length === 1 ? "Téléchargement lancé" : `Téléchargement de ${kept.length} titres`);
+    this.toast(kept.length === 1 ? tr("Téléchargement lancé") : tr("Téléchargement de {n} titres", { n: kept.length }));
   }
 
   setVolume(v: number) {

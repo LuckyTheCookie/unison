@@ -16,6 +16,8 @@ pub struct Settings {
     pub tray: bool,
     pub sources: Vec<SourceCfg>,
     pub yt_cookies_browser: String,
+    /// Dernière langue annoncée par l'interface, pour le démarrage suivant. Le choix lui-même est gardé par l'interface.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -24,7 +26,7 @@ impl Default for Settings {
         let mut r = rand::rng();
         let id: String = (0..16).map(|_| char::from(b"0123456789abcdef"[r.random_range(0..16)])).collect();
         let name = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "Moi".into());
-        Self { device_id: id, name, color: 0xFF8B5CF6u32 as i32, bass: 0, volume: 1.0, yt_dlp: "yt-dlp".into(), accent: None, discord_enabled: false, tray: true, sources: vec![], yt_cookies_browser: String::new() }
+        Self { device_id: id, name, color: 0xFF8B5CF6u32 as i32, bass: 0, volume: 1.0, yt_dlp: "yt-dlp".into(), accent: None, discord_enabled: false, tray: true, sources: vec![], yt_cookies_browser: String::new(), language: "fr".into() }
     }
 }
 

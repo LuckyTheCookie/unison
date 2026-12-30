@@ -1,12 +1,16 @@
 /** Calculs du Wrapped, portés de l'app Android. Les dates sont celles du fuseau de l'ordinateur. */
 
+import { locale, plural, tr } from "../i18n/index.ts";
+
 export interface PlayEvent { trackId: string; title: string; artist: string; album: string; cover: string; durationMs: number; playedAt: number }
 
 /** Un mois (`month` de 1 à 12) ou une année entière (`month` null). */
 export interface Period { year: number; month: number | null }
 
-export const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-export const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+/** Le nom d'un mois, de 0 à 11, dans la langue de l'app. */
+export const monthName = (month: number) => new Date(2024, month, 1).toLocaleDateString(locale(), { month: "long" });
+/** Le nom d'un jour, du lundi (0) au dimanche (6). */
+export const dayName = (day: number) => new Date(2024, 0, 1 + day).toLocaleDateString(locale(), { weekday: "long" });
 
 export const PERSONAS = {
   Repeater: { title: "Le Disque rayé", tagline: "Quand un titre te plaît, tu ne le lâches plus." },
@@ -25,7 +29,7 @@ const DEFAULT_TRACK_MS = 3 * 60_000;
 
 /** « 2026-11 » ou « 2026 ». */
 export const periodKey = (p: Period) => (p.month === null ? `${p.year}` : `${p.year}-${String(p.month).padStart(2, "0")}`);
-export const periodLabel = (p: Period) => (p.month === null ? `${p.year}` : `${MONTHS[p.month - 1]} ${p.year}`);
+export const periodLabel = (p: Period) => (p.month === null ? `${p.year}` : `${monthName(p.month - 1)} ${p.year}`);
 
 export function parsePeriod(key: string): Period | null {
   const m = /^(\d{4})(?:-(\d{1,2}))?$/.exec(key);
@@ -188,16 +192,13 @@ function persona(period: Period, plays: number, artists: RankedArtist[], tracks:
   return "Balanced";
 }
 
-export const DAY_PARTS = ["Le matin", "L'après-midi", "En soirée", "La nuit"];
-export const dayPart = (hour: number) => DAY_PARTS[hour >= 5 && hour <= 11 ? 0 : hour >= 12 && hour <= 17 ? 1 : hour >= 18 && hour <= 22 ? 2 : 3];
-
-const count = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+export const dayParts = () => [tr("Le matin"), tr("L'après-midi"), tr("En soirée"), tr("La nuit")];
+export const dayPart = (hour: number) => dayParts()[hour >= 5 && hour <= 11 ? 0 : hour >= 12 && hour <= 17 ? 1 : hour >= 18 && hour <= 22 ? 2 : 3];
 
 /** Une équivalence parlante pour un temps d'écoute. */
 export function funFact(minutes: number): string {
-  const albums = count(Math.max(1, Math.floor(minutes / 40)), "album");
-  if (minutes < 60) return `De quoi écouter ${albums} à peu près.`;
-  if (minutes < 1440) return `Soit ${Math.floor(minutes / 60)} h de musique, ou environ ${albums}.`;
-  const d = Math.floor(minutes / 1440);
-  return `Soit ${count(d, "jour")} entier${d > 1 ? "s" : ""} de musique sans dormir.`;
+  const albums = plural(Math.max(1, Math.floor(minutes / 40)), "album", "albums");
+  if (minutes < 60) return tr("De quoi écouter {albums} à peu près.", { albums });
+  if (minutes < 1440) return tr("Soit {h} h de musique, ou environ {albums}.", { h: Math.floor(minutes / 60), albums });
+  return tr("Soit {days} de musique sans dormir.", { days: plural(Math.floor(minutes / 1440), "jour entier", "jours entiers") });
 }

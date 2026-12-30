@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import "./m3.css";
   import { onMount, type Snippet } from "svelte";
   import Bar from "./Bar.svelte";
@@ -47,7 +48,7 @@
   // Le dernier panneau reste dessiné pendant qu'il se referme.
   let last = $state<View>("queue");
   $effect(() => { if (shell.panel) last = shell.panel; });
-  const TITLES: Record<View, string> = { queue: "À suivre", lyrics: "Paroles", devices: "Appareils", sleep: "Minuteur" };
+  const TITLES: Record<View, string> = { queue: tr("À suivre"), lyrics: tr("Paroles"), devices: tr("Appareils"), sleep: tr("Minuteur") };
 </script>
 
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
@@ -57,7 +58,7 @@
   <main bind:this={main} onwheel={() => cancelAnimationFrame(frame)}>{@render children()}</main>
   <aside class:open={!!shell.panel} inert={!shell.panel} aria-label={TITLES[last]}>
     <div class="in in-panel">
-      <header><h2>{TITLES[last]}</h2><button class="m3-round" onclick={() => shell.close()} aria-label="Fermer le panneau"><Icon name="close" /></button></header>
+      <header><h2>{TITLES[last]}</h2><button class="m3-round" onclick={() => shell.close()} aria-label={tr("Fermer le panneau")}><Icon name="close" /></button></header>
       <div class="view">{#if shell.panel}<PanelView view={shell.panel} visible={!player.nowPlayingOpen} />{/if}</div>
     </div>
   </aside>

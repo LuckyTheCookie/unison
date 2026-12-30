@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "$lib/i18n";
   import { tick } from "svelte";
   import { Search, X, Clock, TrendingUp } from "@lucide/svelte";
   import * as api from "$lib/api";
@@ -9,7 +10,7 @@
   import type { SearchFilter, Track, YtItem } from "$lib/types";
 
   const filters: { id: SearchFilter; label: string }[] = [
-    { id: "songs", label: "Titres" }, { id: "albums", label: "Albums" }, { id: "artists", label: "Artistes" }, { id: "playlists", label: "Playlists" },
+    { id: "songs", label: tr("Titres") }, { id: "albums", label: tr("Albums") }, { id: "artists", label: tr("Artistes") }, { id: "playlists", label: tr("Playlists") },
   ];
   let q = $state("");
   let filter = $state<SearchFilter>("songs");
@@ -71,7 +72,7 @@
       }
     } catch (e) {
       if (id !== last) return;
-      player.toast((srcId ? "Source : " : "Recherche impossible : ") + e);
+      player.toast(tr(srcId ? "Source : {error}" : "Recherche impossible : {error}", { error: native(String(e)) }));
       if (srcId) srcTracks = []; else results = [];
     }
     if (id === last) busy = false;
@@ -93,9 +94,9 @@
 <div class="page">
   <div class="bar glass" class:focus={focused}>
     <Search size={20} />
-    <input bind:this={input} bind:value={q} placeholder="Titres, albums, artistes, playlists…" oninput={typing} onfocus={() => (focused = true)} onblur={() => setTimeout(() => (focused = false), 150)}
+    <input bind:this={input} bind:value={q} placeholder={tr("Titres, albums, artistes, playlists…")} oninput={typing} onfocus={() => (focused = true)} onblur={() => setTimeout(() => (focused = false), 150)}
       onkeydown={(e) => e.key === "Enter" && run()} />
-    {#if q}<button class="icon-btn" onclick={clear} aria-label="Effacer"><X size={18} /></button>{/if}
+    {#if q}<button class="icon-btn" onclick={clear} aria-label={tr("Effacer")}><X size={18} /></button>{/if}
     {#if focused && (sugg.length || (!q && recent.length))}
       <div class="drop glass">
         {#each q ? sugg : recent as s}
@@ -111,22 +112,22 @@
   </div>
 
   {#if busy}
-    <div class="muted center">Recherche…</div>
+    <div class="muted center">{tr("Recherche…")}</div>
   {:else if searched && srcId && !srcTracks.length}
-    <div class="muted center">Aucun résultat dans cette source.</div>
+    <div class="muted center">{tr("Aucun résultat dans cette source.")}</div>
   {:else if searched && !srcId && !results.length}
-    <div class="muted center">Aucun résultat pour « {searched} ».</div>
+    <div class="muted center">{tr("Aucun résultat pour « {query} ».", { query: searched })}</div>
   {:else if !searched}
     <div class="hint">
       <Search size={42} />
-      <h2>Que veux-tu écouter ?</h2>
-      <p class="muted">Cherche un titre, un album, un artiste ou une playlist sur YouTube Music.</p>
+      <h2>{tr("Que veux-tu écouter ?")}</h2>
+      <p class="muted">{tr("Cherche un titre, un album, un artiste ou une playlist sur YouTube Music.")}</p>
     </div>
   {/if}
 
   {#if mine.length && !busy}
     <section class="section">
-      <div class="section-head"><h2>Dans ta bibliothèque</h2></div>
+      <div class="section-head"><h2>{tr("Dans ta bibliothèque")}</h2></div>
       {#each mine as t, i (t.id)}<TrackRow showPlayNext track={t} index={i} showAlbum={false} onplay={() => player.play(mine, i)} />{/each}
     </section>
   {/if}

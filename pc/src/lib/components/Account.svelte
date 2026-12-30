@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "../i18n";
   import { onMount } from "svelte";
   import * as api from "$lib/api";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -25,7 +26,7 @@
 
   /** Le serveur limite la taille et le nombre des playlists : celles qu'il refuse sont nommées. */
   const synced = (r: api.SyncReport) =>
-    r.refused.length ? `Bibliothèque à jour, sauf ces playlists, trop longues ou trop nombreuses pour le compte : ${r.refused.join(", ")}` : "Bibliothèque à jour";
+    r.refused.length ? tr("Bibliothèque à jour, sauf ces playlists, trop longues ou trop nombreuses pour le compte : {names}", { names: r.refused.join(", ") }) : tr("Bibliothèque à jour");
 
   async function sync() {
     syncing = true; syncMessage = "";
@@ -34,14 +35,14 @@
       otherAccount = report.otherAccount;
       if (!otherAccount) syncMessage = synced(report);
     }
-    catch (e) { syncMessage = String(e); }
+    catch (e) { syncMessage = native(String(e)); }
     syncing = false;
   }
 
   async function adopt(keepHere: boolean) {
     syncing = true; syncMessage = "";
     try { syncMessage = synced(await api.syncAdopt(keepHere)); otherAccount = false; }
-    catch (e) { syncMessage = String(e); }
+    catch (e) { syncMessage = native(String(e)); }
     syncing = false;
   }
 
@@ -51,8 +52,8 @@
     try {
       const signedIn = create ? await api.accountSignUp(email, password) : await api.accountSignIn(email, password);
       if (signedIn) { password = ""; connected = await api.accountEmail(); sync(); }
-      else message = "Regarde tes e-mails : clique sur le lien reçu, puis reviens te connecter.";
-    } catch (e) { message = String(e); }
+      else message = tr("Regarde tes e-mails : clique sur le lien reçu, puis reviens te connecter.");
+    } catch (e) { message = native(String(e)); }
     busy = false;
   }
 
@@ -60,54 +61,54 @@
 
   async function remove() {
     busy = true; message = "";
-    try { await api.accountDelete(); connected = null; message = "Compte supprimé."; }
-    catch (e) { message = String(e); }
+    try { await api.accountDelete(); connected = null; message = tr("Compte supprimé."); }
+    catch (e) { message = native(String(e)); }
     busy = false; confirmDelete = false;
   }
 </script>
 
 <section class="card glass">
-  <h2>Compte Unison</h2>
+  <h2>{tr("Compte Unison")}</h2>
   {#if connected}
-    <p class="muted">Connecté avec <b>{connected}</b></p>
+    <p class="muted">{tr("Connecté avec")} <b>{connected}</b></p>
     {#if otherAccount}
-      <p class="muted warn">Cet ordinateur a encore la bibliothèque d'un autre compte (favoris, playlists, historique). Que veux-tu en faire ?</p>
+      <p class="muted warn">{tr("Cet ordinateur a encore la bibliothèque d'un autre compte (favoris, playlists, historique). Que veux-tu en faire ?")}</p>
       <div class="actions">
-        <button class="btn primary" disabled={syncing} onclick={() => adopt(true)}>L'ajouter à ce compte</button>
-        <button class="btn danger" disabled={syncing} onclick={() => adopt(false)}>L'effacer de cet ordinateur</button>
+        <button class="btn primary" disabled={syncing} onclick={() => adopt(true)}>{tr("L'ajouter à ce compte")}</button>
+        <button class="btn danger" disabled={syncing} onclick={() => adopt(false)}>{tr("L'effacer de cet ordinateur")}</button>
       </div>
     {:else}
-      <p class="muted">Ton historique, tes favoris et tes playlists se synchronisent avec tes autres appareils.</p>
+      <p class="muted">{tr("Ton historique, tes favoris et tes playlists se synchronisent avec tes autres appareils.")}</p>
     {/if}
     {#if syncMessage}<p class="muted">{syncMessage}</p>{/if}
     <div class="actions">
-      <button class="btn primary" onclick={sync} disabled={syncing || otherAccount}>{syncing ? "Synchronisation…" : "Synchroniser maintenant"}</button>
-      <button class="btn ghost" onclick={signOut}>Se déconnecter</button>
+      <button class="btn primary" onclick={sync} disabled={syncing || otherAccount}>{syncing ? tr("Synchronisation…") : tr("Synchroniser maintenant")}</button>
+      <button class="btn ghost" onclick={signOut}>{tr("Se déconnecter")}</button>
       {#if !confirmDelete}
-        <button class="btn danger" disabled={busy} onclick={() => (confirmDelete = true)}>Supprimer mon compte</button>
+        <button class="btn danger" disabled={busy} onclick={() => (confirmDelete = true)}>{tr("Supprimer mon compte")}</button>
       {/if}
     </div>
     {#if confirmDelete}
-      <p class="muted warn">Ton compte et tout ce qui a été synchronisé (historique, favoris, playlists) seront effacés du serveur, définitivement. Ce qui est sur cet ordinateur reste.</p>
+      <p class="muted warn">{tr("Ton compte et tout ce qui a été synchronisé (historique, favoris, playlists) seront effacés du serveur, définitivement. Ce qui est sur cet ordinateur reste.")}</p>
       <div class="actions">
-        <button class="btn danger" disabled={busy} onclick={remove}>{busy ? "Suppression…" : "Supprimer définitivement"}</button>
-        <button class="btn ghost" disabled={busy} onclick={() => (confirmDelete = false)}>Annuler</button>
+        <button class="btn danger" disabled={busy} onclick={remove}>{busy ? tr("Suppression…") : tr("Supprimer définitivement")}</button>
+        <button class="btn ghost" disabled={busy} onclick={() => (confirmDelete = false)}>{tr("Annuler")}</button>
       </div>
     {/if}
     {#if message}<p class="muted">{message}</p>{/if}
-    <button class="link" type="button" onclick={() => openUrl(PRIVACY_URL)}>Politique de confidentialité</button>
+    <button class="link" type="button" onclick={() => openUrl(PRIVACY_URL)}>{tr("Politique de confidentialité")}</button>
   {:else}
-    <p class="muted">Le même compte que sur le téléphone, pour retrouver ta bibliothèque d'un appareil à l'autre.</p>
+    <p class="muted">{tr("Le même compte que sur le téléphone, pour retrouver ta bibliothèque d'un appareil à l'autre.")}</p>
     <form onsubmit={(e) => { e.preventDefault(); submit(false); }}>
-      <input class="field" type="email" bind:value={email} placeholder="E-mail" maxlength="120" autocomplete="username" />
-      <input class="field" type="password" bind:value={password} placeholder="Mot de passe (6 caractères minimum)" maxlength="120" autocomplete="current-password" />
+      <input class="field" type="email" bind:value={email} placeholder={tr("E-mail")} maxlength="120" autocomplete="username" />
+      <input class="field" type="password" bind:value={password} placeholder={tr("Mot de passe (6 caractères minimum)")} maxlength="120" autocomplete="current-password" />
       {#if message}<p class="muted">{message}</p>{/if}
       <div class="actions">
-        <button class="btn primary" type="submit" disabled={!ready}>{busy ? "Connexion…" : "Se connecter"}</button>
-        <button class="btn" type="button" disabled={!ready} onclick={() => submit(true)}>Créer un compte</button>
+        <button class="btn primary" type="submit" disabled={!ready}>{busy ? tr("Connexion…") : tr("Se connecter")}</button>
+        <button class="btn" type="button" disabled={!ready} onclick={() => submit(true)}>{tr("Créer un compte")}</button>
       </div>
-      <p class="muted small">En créant un compte, tu acceptes la politique de confidentialité. Sans compte, rien ne quitte ton ordinateur.</p>
-      <button class="link" type="button" onclick={() => openUrl(PRIVACY_URL)}>Politique de confidentialité</button>
+      <p class="muted small">{tr("En créant un compte, tu acceptes la politique de confidentialité. Sans compte, rien ne quitte ton ordinateur.")}</p>
+      <button class="link" type="button" onclick={() => openUrl(PRIVACY_URL)}>{tr("Politique de confidentialité")}</button>
     </form>
   {/if}
 </section>

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { player } from "../player.svelte";
 </script>
 
 <div class="toasts">
   {#if player.removal}
     <div class="toast glass" role="status">{player.removal.label}
-      <button class="btn ghost" style="pointer-events:auto" onclick={() => player.undoRemoval()}>Annuler</button>
+      <button class="btn ghost" style="pointer-events:auto" onclick={() => player.undoRemoval()}>{tr("Annuler")}</button>
     </div>
   {/if}
   {#each player.errors as e (e.id)}

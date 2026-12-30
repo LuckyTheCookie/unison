@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "$lib/i18n";
   import { page } from "$app/state";
   import { Play, Shuffle, UserPlus, UserCheck } from "@lucide/svelte";
   import * as api from "$lib/api";
@@ -18,7 +19,7 @@
   $effect(() => {
     const cur = id;
     data = null; error = ""; more = false;
-    api.artist(cur).then((d) => (data = d)).catch((e) => (error = String(e)));
+    api.artist(cur).then((d) => (data = d)).catch((e) => (error = native(String(e))));
     api.subscriptions().then((s) => (following = s.some((x) => x.browseId === cur)));
   });
 
@@ -30,7 +31,7 @@
     if (!data) return;
     if (following) await api.unsubscribe(id); else await api.subscribe(id, data.name, data.thumbnail);
     following = !following;
-    player.toast(following ? `Tu suis ${data.name}` : `Tu ne suis plus ${data.name}`);
+    player.toast(following ? tr("Tu suis {name}", { name: data.name }) : tr("Tu ne suis plus {name}", { name: data.name }));
   }
 </script>
 
@@ -38,14 +39,14 @@
   <div class="shade"></div>
   <div class="in page">
     {#if error}
-      <div class="glass err">Impossible de charger l'artiste.<br /><span class="muted">{error}</span></div>
+      <div class="glass err">{tr("Impossible de charger l'artiste.")}<br /><span class="muted">{error}</span></div>
     {:else if data}
-      <div class="kicker">Artiste{#if data.listeners} · {data.listeners}{/if}</div>
+      <div class="kicker">{tr("Artiste")}{#if data.listeners} · {data.listeners}{/if}</div>
       <h1>{data.name}</h1>
       <div class="actions">
-        <button class="btn primary" onclick={() => player.playAll(top, false, ctx)} disabled={!top.length}><Play size={18} fill="currentColor" />Lire</button>
-        <button class="btn" onclick={() => player.playAll(top, true, ctx)} disabled={!top.length}><Shuffle size={17} />Aléatoire</button>
-        <button class="btn" onclick={follow}>{#if following}<UserCheck size={17} />Suivi{:else}<UserPlus size={17} />Suivre{/if}</button>
+        <button class="btn primary" onclick={() => player.playAll(top, false, ctx)} disabled={!top.length}><Play size={18} fill="currentColor" />{tr("Lire")}</button>
+        <button class="btn" onclick={() => player.playAll(top, true, ctx)} disabled={!top.length}><Shuffle size={17} />{tr("Aléatoire")}</button>
+        <button class="btn" onclick={follow}>{#if following}<UserCheck size={17} />{tr("Suivi")}{:else}<UserPlus size={17} />{tr("Suivre")}{/if}</button>
       </div>
     {/if}
   </div>
@@ -55,20 +56,20 @@
   {#if data}
     {#if top.length}
       <section class="section" style="margin-top:0">
-        <div class="section-head"><h2>Titres populaires</h2></div>
+        <div class="section-head"><h2>{tr("Titres populaires")}</h2></div>
         {#each top.slice(0, more ? 30 : 5) as t, i (t.id)}<TrackRow track={t} index={i} onplay={() => player.play(top, i, ctx)} />{/each}
-        {#if top.length > 5}<button class="btn ghost" onclick={() => (more = !more)}>{more ? "Voir moins" : "Voir plus"}</button>{/if}
+        {#if top.length > 5}<button class="btn ghost" onclick={() => (more = !more)}>{more ? tr("Voir moins") : tr("Voir plus")}</button>{/if}
       </section>
     {/if}
     {#each rest as s (s.title)}
       <Shelf title={s.title}>
         {#each s.items as it, i (i)}
-          {#if it.type === "song"}{@const tr = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(tr, tr.findIndex((x) => x.id === it.id))} />
+          {#if it.type === "song"}{@const list = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
           {:else}<Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} href={itemHref(it)} round={it.type === "artist"} />{/if}
         {/each}
       </Shelf>
     {/each}
-    {#if data.description}<section class="section about glass"><h2>À propos</h2><p class="muted">{data.description}</p></section>{/if}
+    {#if data.description}<section class="section about glass"><h2>{tr("À propos")}</h2><p class="muted">{data.description}</p></section>{/if}
   {/if}
 </div>
 

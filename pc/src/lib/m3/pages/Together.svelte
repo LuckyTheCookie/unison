@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "../../i18n";
   import QRCode from "qrcode";
   import { goto } from "$app/navigation";
   import * as api from "$lib/api";
@@ -20,7 +21,7 @@
   const members = $derived(player.snap.members);
   const blindTrack = $derived(!!player.current?.id.startsWith("blind:"));
   const mix = $derived(blend(player.snap));
-  const problem = $derived(st.state === "rejected" ? st.reason : st.state === "lost" ? "Connexion perdue avec l'hôte." : "");
+  const problem = $derived(st.state === "rejected" ? native(st.reason ?? "") : st.state === "lost" ? tr("Connexion perdue avec l'hôte.") : "");
 
   /** Une action à la fois ; une erreur s'affiche en message. */
   async function run(action: () => Promise<unknown>) {
@@ -38,76 +39,76 @@
 
   const join = () => run(async () => { await api.togetherJoin(link.trim()); link = ""; });
   async function paste() { try { link = await navigator.clipboard.readText(); } catch {} }
-  function copy() { navigator.clipboard?.writeText(st.joinUri ?? ""); player.toast("Lien copié"); }
+  function copy() { navigator.clipboard?.writeText(st.joinUri ?? ""); player.toast(tr("Lien copié")); }
 
   const contribute = () => run(async () => {
     const session = player.snap.sessionId;
     const tracks = (await api.favorites()).filter((t) => !t.id.startsWith("local:")).slice(0, 5);
     if (session !== player.snap.sessionId || !player.shared) return;
     if (tracks.length) await player.cmd({ t: "addMany", tracks });
-    else player.toast("Aucun favori partageable");
+    else player.toast(tr("Aucun favori partageable"));
   });
   const saveMix = () => run(async () => {
     if (!mix) return;
     const { tracks } = mix;
     await api.addToPlaylist(await api.createPlaylist("Unison Blend"), tracks);
-    player.toast("Unison Blend enregistré");
+    player.toast(tr("Unison Blend enregistré"));
   });
-  const shared = $derived(mix ? [mix.percent !== null ? `${mix.percent} % des artistes choisis par plusieurs personnes` : "", mix.artists.length ? `Artistes en commun : ${mix.artists.slice(0, 4).join(", ")}` : "", mix.common.length ? `Titres en commun : ${mix.common.slice(0, 4).join(", ")}` : ""].filter(Boolean) : []);
+  const shared = $derived(mix ? [mix.percent !== null ? tr("{n} % des artistes choisis par plusieurs personnes", { n: mix.percent }) : "", mix.artists.length ? tr("Artistes en commun : {names}", { names: mix.artists.slice(0, 4).join(", ") }) : "", mix.common.length ? tr("Titres en commun : {names}", { names: mix.common.slice(0, 4).join(", ") }) : ""].filter(Boolean) : []);
 </script>
 
 {#snippet people(list: Member[])}
-  <div class="people">{#each list as m (m.id)}<div class="who"><Shape shape={shapeFor(m.name)} size="92px" color={intColor(m.color)}><b>{m.name.slice(0, 1).toUpperCase()}</b></Shape><span class="ellipsis">{m.name}</span>{#if m.isHost}<small>Hôte</small>{/if}</div>{/each}</div>
+  <div class="people">{#each list as m (m.id)}<div class="who"><Shape shape={shapeFor(m.name)} size="92px" color={intColor(m.color)}><b>{m.name.slice(0, 1).toUpperCase()}</b></Shape><span class="ellipsis">{m.name}</span>{#if m.isHost}<small>{tr("Hôte")}</small>{/if}</div>{/each}</div>
 {/snippet}
 {#snippet together()}
   {#if members.length > 1 && !blindTrack}
     <h2>Unison Blend</h2>
     <div class="m3-list">
-      <Line icon="library_add" shape="clover4" title="Ajoutez chacun des titres" note="Le mix alterne vos choix, jusqu'à 10 par personne."><button class="m3-btn" disabled={busy} onclick={contribute}>Mes 5 premiers favoris</button></Line>
-      {#if mix}<Line icon="group_fill" shape="heart" tone={1} title="Votre mix : {mix.tracks.length} titres" note={shared.join(" · ")}><button class="m3-btn main" disabled={busy} onclick={saveMix}>Enregistrer</button></Line>{/if}
+      <Line icon="library_add" shape="clover4" title={tr("Ajoutez chacun des titres")} note={tr("Le mix alterne vos choix, jusqu'à 10 par personne.")}><button class="m3-btn" disabled={busy} onclick={contribute}>{tr("Mes 5 premiers favoris")}</button></Line>
+      {#if mix}<Line icon="group_fill" shape="heart" tone={1} title={tr("Votre mix : {n} titres", { n: mix.tracks.length })} note={shared.join(" · ")}><button class="m3-btn main" disabled={busy} onclick={saveMix}>{tr("Enregistrer")}</button></Line>{/if}
     </div>
   {/if}
 {/snippet}
 
-<Head title="Ensemble" shape="flower"><p class="lead">La même musique, au même instant, sur plusieurs appareils du même réseau.</p></Head>
+<Head title={tr("Ensemble")} shape="flower"><p class="lead">{tr("La même musique, au même instant, sur plusieurs appareils du même réseau.")}</p></Head>
 
 {#if st.state === "hosting"}
   <div class="two">
     <div>
       <div class="m3-list">
-        <Line icon="wifi" shape="cookie4" title="Session ouverte" note={members.length > 1 ? `${members.length} personnes écoutent ensemble` : "En attente d'invités"} />
-        <Line icon="link" shape="cookie7" tone={2} title="Copier le lien" note={st.joinUri}><button class="m3-round" onclick={copy} aria-label="Copier le lien"><Icon name="content_copy" /></button></Line>
-        <Line icon="trophy" shape="sunny" tone={1} title="Blind test" note="Avec tous ceux qui sont là"><button class="m3-btn" onclick={() => goto("/blind")}>Préparer</button></Line>
-        <Line icon="logout" shape="pentagon" tone={3} title="Fermer la session" note="Les invités seront déconnectés"><button class="m3-btn low" disabled={busy} onclick={() => run(api.togetherLeave)}>Fermer</button></Line>
+        <Line icon="wifi" shape="cookie4" title={tr("Session ouverte")} note={members.length > 1 ? tr("{n} personnes écoutent ensemble", { n: members.length }) : tr("En attente d'invités")} />
+        <Line icon="link" shape="cookie7" tone={2} title={tr("Copier le lien")} note={st.joinUri}><button class="m3-round" onclick={copy} aria-label={tr("Copier le lien")}><Icon name="content_copy" /></button></Line>
+        <Line icon="trophy" shape="sunny" tone={1} title={tr("Blind test")} note={tr("Avec tous ceux qui sont là")}><button class="m3-btn" onclick={() => goto("/blind")}>{tr("Préparer")}</button></Line>
+        <Line icon="logout" shape="pentagon" tone={3} title={tr("Fermer la session")} note={tr("Les invités seront déconnectés")}><button class="m3-btn low" disabled={busy} onclick={() => run(api.togetherLeave)}>{tr("Fermer")}</button></Line>
       </div>
       {@render together()}
     </div>
     <div class="invite">
-      <h2>Invite tes amis</h2><p>Scanne ce code avec Unison sur Android.</p>
-      {#if qr}<img src={qr} alt="QR code de la session" />{/if}
+      <h2>{tr("Invite tes amis")}</h2><p>{tr("Scanne ce code avec Unison sur Android.")}</p>
+      {#if qr}<img src={qr} alt={tr("QR code de la session")} />{/if}
     </div>
   </div>
-  <h2>Auditeurs</h2>{@render people(members)}
+  <h2>{tr("Auditeurs")}</h2>{@render people(members)}
 {:else if st.state === "guest"}
   <div class="m3-list">
-    <Line icon="group_fill" shape="cookie4" title="Tu écoutes avec {st.hostName}" note="La lecture reste calée sur l'hôte. Tu peux ajouter des titres à la file commune." />
-    {#if player.current && !blindTrack}<Line icon="queue_music" shape="cookie7" tone={2} title="Continuer ici" note="Quitter et remplacer ta file par celle du groupe, sans interrompre les autres."><button class="m3-btn" disabled={busy} onclick={() => run(api.togetherKeepQueue)}>Continuer ici</button></Line>{/if}
-    <Line icon="logout" shape="pentagon" tone={3} title="Quitter la session"><button class="m3-btn low" disabled={busy} onclick={() => run(api.togetherLeave)}>Quitter</button></Line>
+    <Line icon="group_fill" shape="cookie4" title={tr("Tu écoutes avec {name}", { name: st.hostName ?? "" })} note={tr("La lecture reste calée sur l'hôte. Tu peux ajouter des titres à la file commune.")} />
+    {#if player.current && !blindTrack}<Line icon="queue_music" shape="cookie7" tone={2} title={tr("Continuer ici")} note={tr("Quitter et remplacer ta file par celle du groupe, sans interrompre les autres.")}><button class="m3-btn" disabled={busy} onclick={() => run(api.togetherKeepQueue)}>{tr("Continuer ici")}</button></Line>{/if}
+    <Line icon="logout" shape="pentagon" tone={3} title={tr("Quitter la session")}><button class="m3-btn low" disabled={busy} onclick={() => run(api.togetherLeave)}>{tr("Quitter")}</button></Line>
   </div>
   {@render together()}
-  <h2>Auditeurs</h2>{@render people(members)}
+  <h2>{tr("Auditeurs")}</h2>{@render people(members)}
 {:else}
   <div class="cards">
     <section class="host">
       <Shape shape="cookie9" size="96px" color="var(--md-primary)" spin={30} steady><span class="mark on"><Icon name="wifi" size={46} /></span></Shape>
-      <h2>Créer une session</h2><p>Tu deviens l'hôte : ta musique joue sur tous les appareils connectés, au même instant.</p>
-      <button class="m3-btn huge inv" onclick={() => run(api.togetherHost)} disabled={busy}>Démarrer</button>
+      <h2>{tr("Créer une session")}</h2><p>{tr("Tu deviens l'hôte : ta musique joue sur tous les appareils connectés, au même instant.")}</p>
+      <button class="m3-btn huge inv" onclick={() => run(api.togetherHost)} disabled={busy}>{tr("Démarrer")}</button>
     </section>
     <section>
       <Shape shape="clover4" size="96px" color="var(--md-tertiary)"><span class="mark"><Icon name="link" size={46} /></span></Shape>
-      <h2>Rejoindre</h2><p>Colle le lien reçu de l'hôte.</p>
-      <label class="m3-field"><input bind:value={link} placeholder="unison://join?…" aria-label="Lien de la session" onkeydown={(e) => e.key === "Enter" && link.trim() && join()} /><button class="m3-round" onclick={paste} aria-label="Coller" title="Coller"><Icon name="content_paste" size={22} /></button></label>
-      <button class="m3-btn huge" onclick={join} disabled={busy || !link.trim()}>{st.state === "joining" ? "Connexion…" : "Rejoindre"}</button>
+      <h2>{tr("Rejoindre")}</h2><p>{tr("Colle le lien reçu de l'hôte.")}</p>
+      <label class="m3-field"><input bind:value={link} placeholder="unison://join?…" aria-label={tr("Lien de la session")} onkeydown={(e) => e.key === "Enter" && link.trim() && join()} /><button class="m3-round" onclick={paste} aria-label={tr("Coller")} title={tr("Coller")}><Icon name="content_paste" size={22} /></button></label>
+      <button class="m3-btn huge" onclick={join} disabled={busy || !link.trim()}>{st.state === "joining" ? tr("Connexion…#session") : tr("Rejoindre")}</button>
       {#if problem}<p class="bad" role="alert">{problem}</p>{/if}
     </section>
   </div>
