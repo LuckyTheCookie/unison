@@ -8,9 +8,11 @@
  * Ajouter une langue : un fichier comme `en.ts`, une ligne dans LANGUAGES et une dans WORDS, puis le menu de la zone de
  * notification (`src-tauri/src/language.rs`). `pnpm check` signale les textes oubliés.
  */
+import { de, deNative } from "./de.ts";
 import { en, enNative } from "./en.ts";
+import { it, itNative } from "./it.ts";
 
-export const LANGUAGES = { fr: "Français", en: "English" } as const;
+export const LANGUAGES = { fr: "Français", en: "English", de: "Deutsch", it: "Italiano" } as const;
 export type Language = keyof typeof LANGUAGES;
 
 export type Key = keyof typeof en;
@@ -18,8 +20,12 @@ export type Key = keyof typeof en;
 export type Words = Record<Key, string>;
 export type NativeWords = Record<keyof typeof enNative, string>;
 
-const WORDS: Record<Exclude<Language, "fr">, { app: Words; native: NativeWords }> = { en: { app: en, native: enNative } };
-const REGIONS: Record<Language, string> = { fr: "fr-FR", en: "en-US" };
+const WORDS: Record<Exclude<Language, "fr">, { app: Words; native: NativeWords }> = {
+  en: { app: en, native: enNative },
+  de: { app: de, native: deNative },
+  it: { app: it, native: itNative },
+};
+const REGIONS: Record<Language, string> = { fr: "fr-FR", en: "en-US", de: "de-DE", it: "it-IT" };
 
 type Holes<S extends string> = S extends `${string}{${infer N}}${infer Rest}` ? N | Holes<Rest> : never;
 /** Les clés qui n'ont rien à remplir : le type d'un texte gardé dans une constante, à passer à `tr` au moment d'afficher. */

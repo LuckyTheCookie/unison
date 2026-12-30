@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { parse } from "svelte/compiler";
 import { decimal, native, plural, speak, tr } from "../src/lib/i18n/index.ts";
+import { de, deNative } from "../src/lib/i18n/de.ts";
 import { en, enNative } from "../src/lib/i18n/en.ts";
+import { it, itNative } from "../src/lib/i18n/it.ts";
 
 afterEach(() => speak("fr"));
 
@@ -13,7 +15,7 @@ const read = (dir, kind) => readdirSync(new URL(dir, import.meta.url), { recursi
   .map((f) => [f, readFileSync(new URL(dir + f, import.meta.url), "utf8")]);
 
 test("une traduction garde les trous de sa phrase", () => {
-  for (const words of [en, enNative]) for (const [from, to] of Object.entries(words)) assert.deepEqual(holes(to), holes(from), from);
+  for (const words of [en, enNative, de, deNative, it, itNative]) for (const [from, to] of Object.entries(words)) assert.deepEqual(holes(to), holes(from), from);
 });
 
 test("le français sert de clé, la précision après # ne se voit pas", () => {
@@ -32,15 +34,21 @@ test("le pluriel suit la langue", () => {
   assert.equal(decimal(2.5), "2.5");
 });
 
+test("chaque langue a exactement les mêmes clés que l'anglais", () => {
+  for (const words of [de, it]) assert.deepEqual(Object.keys(words), Object.keys(en));
+  for (const words of [deNative, itNative]) assert.deepEqual(Object.keys(words), Object.keys(enNative));
+});
+
 test("les messages de la partie Rust sont traduits, même emboîtés, et un inconnu passe tel quel", () => {
   assert.equal(native("Titre introuvable sur YouTube Music"), "Titre introuvable sur YouTube Music");
   speak("en");
   const inner = enNative["Titre introuvable sur YouTube Music"];
   assert.equal(native("Titre introuvable sur YouTube Music"), inner);
   assert.equal(native("quelque chose d'imprévu"), "quelque chose d'imprévu");
-  for (const [from, to] of Object.entries(enNative)) {
-    const fill = (s) => s.replace(/\{\w+\}/g, "42");
-    assert.equal(native(fill(from)), fill(to), from);
+  const fill = (s) => s.replace(/\{\w+\}/g, "42");
+  for (const [language, words] of [["en", enNative], ["de", deNative], ["it", itNative]]) {
+    speak(language);
+    for (const [from, to] of Object.entries(words)) assert.equal(native(fill(from)), fill(to), `${language} : ${from}`);
   }
 });
 

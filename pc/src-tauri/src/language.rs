@@ -1,7 +1,6 @@
 //! Langue de la partie Rust. L'interface choisit (`src/lib/i18n`) et l'annonce ici ; les messages d'erreur, eux, restent
 //! en français et c'est l'interface qui les traduit.
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use tauri::menu::MenuItem;
 
 pub struct Words {
@@ -15,17 +14,25 @@ pub struct Words {
 
 const FR: Words = Words { show: "Afficher Unison", toggle: "Lecture / Pause", previous: "Précédent", next: "Suivant", quit: "Quitter", listen_on_youtube: "Écouter sur YouTube Music" };
 const EN: Words = Words { show: "Show Unison", toggle: "Play / Pause", previous: "Previous", next: "Next", quit: "Quit", listen_on_youtube: "Listen on YouTube Music" };
+const DE: Words = Words { show: "Unison anzeigen", toggle: "Wiedergabe / Pause", previous: "Zurück", next: "Weiter", quit: "Beenden", listen_on_youtube: "Auf YouTube Music hören" };
+const IT: Words = Words { show: "Mostra Unison", toggle: "Riproduci / Pausa", previous: "Precedente", next: "Successivo", quit: "Esci", listen_on_youtube: "Ascolta su YouTube Music" };
 
-static FRENCH: AtomicBool = AtomicBool::new(true);
+static CURRENT: Mutex<&Words> = Mutex::new(&FR);
 
 pub fn words() -> &'static Words {
-    if FRENCH.load(Ordering::Relaxed) { &FR } else { &EN }
+    *CURRENT.lock().unwrap()
 }
 
 /// Change la langue, et renomme les entrées du menu s'il est déjà là.
 pub fn set(language: &str) {
-    let french = language == "fr";
-    if FRENCH.swap(french, Ordering::Relaxed) != french {
+    let words = match language {
+        "fr" => &FR,
+        "de" => &DE,
+        "it" => &IT,
+        _ => &EN,
+    };
+    let before = std::mem::replace(&mut *CURRENT.lock().unwrap(), words);
+    if before.show != words.show {
         rename_tray();
     }
 }

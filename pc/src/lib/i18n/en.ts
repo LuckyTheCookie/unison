@@ -542,7 +542,7 @@ export const en = {
   "Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours.": "The new design, like on the phone: big shapes, bold icons and the colors of the current cover.",
   "Langue": "Language",
   "Langue de l'ordinateur": "Computer language",
-  "Sans choix, Unison suit la langue de l'ordinateur : français, ou anglais pour toutes les autres.": "With no choice made, Unison follows the computer’s language: French, or English for every other one.",
+  "Sans choix, Unison suit la langue de l'ordinateur, ou passe en anglais s'il ne la connaît pas.": "With no choice made, Unison follows the computer’s language, or uses English if it doesn’t know it.",
   "Lecture#réglages": "Playback",
   "Basses renforcées": "Bass boost",
   "Avec un limiteur pour éviter la saturation.": "With a limiter to avoid distortion.",

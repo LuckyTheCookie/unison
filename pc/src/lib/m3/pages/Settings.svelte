@@ -85,7 +85,7 @@
 
       <h2>{tr("Apparence")}</h2>
       <div class="m3-list"><Line icon="palette" shape="sunny" tone={1} title={tr("Interface Material 3 Expressive")} note={tr("Désactive-la pour retrouver l'ancien design.")}><Switch on={look.material} label={tr("Interface Material 3 Expressive")} onchange={(on) => look.set(on)} /></Line>
-        <Line icon="language" shape="cookie7" tone={2} title={tr("Langue")} note={tr("Sans choix, Unison suit la langue de l'ordinateur : français, ou anglais pour toutes les autres.")}>
+        <Line icon="language" shape="cookie7" tone={2} title={tr("Langue")} note={tr("Sans choix, Unison suit la langue de l'ordinateur, ou passe en anglais s'il ne la connaît pas.")}>
           {#snippet below()}<div class="m3-chips"><button class="m3-chip" aria-pressed={!choice.chosen} onclick={() => choice.set(null)}>{tr("Langue de l'ordinateur")}</button>{#each Object.entries(LANGUAGES) as [l, label] (l)}<button class="m3-chip" lang={l} aria-pressed={choice.chosen === l} onclick={() => choice.set(l as Language)}>{label}</button>{/each}</div>{/snippet}
         </Line></div>
 

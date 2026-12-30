@@ -81,7 +81,7 @@
 
     <section class="card glass">
       <h2>{tr("Langue")}</h2>
-      <p class="muted">{tr("Sans choix, Unison suit la langue de l'ordinateur : français, ou anglais pour toutes les autres.")}</p>
+      <p class="muted">{tr("Sans choix, Unison suit la langue de l'ordinateur, ou passe en anglais s'il ne la connaît pas.")}</p>
       <div class="levels">
         <button class="chip" class:active={!choice.chosen} aria-pressed={!choice.chosen} onclick={() => choice.set(null)}>{tr("Langue de l'ordinateur")}</button>
         {#each Object.entries(LANGUAGES) as [l, label] (l)}<button class="chip" lang={l} class:active={choice.chosen === l} aria-pressed={choice.chosen === l} onclick={() => choice.set(l as Language)}>{label}</button>{/each}
