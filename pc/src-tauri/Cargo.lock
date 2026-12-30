@@ -5572,6 +5572,7 @@ dependencies = [
  "unison-net",
  "unison-session",
  "unison-sync",
+ "urlencoding",
 ]
 
 [[package]]

@@ -84,3 +84,46 @@ pub fn from_bytes(bytes: &[u8]) -> Option<Palette> {
     }
     Some(Palette { colors, dark: total_v / n < 0.45 })
 }
+
+/// Côté de l'image réduite, le même que sur Android.
+const SIDE: u32 = 96;
+
+/// L'image ramenée à [SIDE] × [SIDE], en RVB.
+pub fn pixels(bytes: &[u8]) -> Option<Vec<u8>> {
+    let img = image::load_from_memory(bytes).ok()?;
+    Some(img.resize_exact(SIDE, SIDE, image::imageops::FilterType::Triangle).to_rgb8().into_raw())
+}
+
+/// Le vrai chemin de `file`, s'il est bien dans `dir` (ni `..`, ni lien qui en sort).
+pub fn inside(dir: &std::path::Path, file: &std::path::Path) -> Option<std::path::PathBuf> {
+    let file = file.canonicalize().ok()?;
+    file.starts_with(dir.canonicalize().ok()?).then_some(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cover_becomes_small_rgb_pixels() {
+        let mut png = std::io::Cursor::new(vec![]);
+        image::RgbImage::from_pixel(300, 200, image::Rgb([200, 30, 60])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let px = pixels(png.get_ref()).unwrap();
+        assert_eq!(px.len(), (SIDE * SIDE * 3) as usize);
+        assert_eq!(&px[..3], &[200, 30, 60]);
+        assert!(pixels(b"rien").is_none());
+    }
+
+    #[test]
+    fn only_files_of_the_folder_are_read() {
+        let root = std::env::temp_dir().join(format!("unison-covers-{}", std::process::id()));
+        let dir = root.join("covers");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.png"), "a").unwrap();
+        std::fs::write(root.join("secret"), "s").unwrap();
+        assert!(inside(&dir, &dir.join("a.png")).is_some());
+        assert!(inside(&dir, &dir.join("../secret")).is_none());
+        assert!(inside(&dir, &root.join("secret")).is_none());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}
