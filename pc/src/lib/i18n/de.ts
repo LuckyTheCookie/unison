@@ -546,7 +546,7 @@ export const de = {
   "Unison a un nouveau thème": "Unison hat ein neues Design",
   "Voici Material 3 Expressive, le même style que sur le téléphone : de grandes formes, des icônes plus grasses et les couleurs de la pochette en cours.": "Das ist Material 3 Expressive, derselbe Stil wie auf dem Handy: große Formen, kräftigere Symbole und die Farben des aktuellen Covers.",
   "Tu pourras toujours changer d'avis dans {settings}, puis {appearance}.": "Du kannst es dir jederzeit anders überlegen: unter {settings}, dann {appearance}.",
-  "Garder l'interface actuelle": "Aktuelle Oberfläche behalten",
+  "Garder l'interface actuelle": "Aktuelles behalten",
   "Activer le thème": "Design aktivieren",
   "Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours.": "Das neue Design, wie auf dem Handy: große Formen, fette Symbole und die Farben des aktuellen Covers.",
   "Langue": "Sprache",
