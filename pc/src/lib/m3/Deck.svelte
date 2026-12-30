@@ -1,19 +1,15 @@
-<script lang="ts" module>
-  import type { Track } from "../types";
-  export type DeckItem = { key: string; title: string; subtitle: string; cover?: string; track?: Track; href?: string; open?: () => void };
-</script>
-
 <script lang="ts">
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Row from "./Row.svelte";
   import Shape from "./Shape.svelte";
+  import type { CardItem } from "./items";
   import { menu } from "../ui.svelte";
   import { goto } from "$app/navigation";
   /** Des cartes dont une seule est ouverte : celle qu'on survole, les autres se serrent. */
-  let { title, items }: { title: string; items: DeckItem[] } = $props();
+  let { title, items }: { title: string; items: CardItem[] } = $props();
   let on = $state("");
-  const go = (i: DeckItem) => (i.href ? goto(i.href) : i.open?.());
+  const go = (i: CardItem) => (i.href ? goto(i.href) : i.open?.());
 </script>
 
 <Row {title} count={items.length} min={118} gap={8} max={8}>

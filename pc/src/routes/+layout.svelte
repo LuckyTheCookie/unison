@@ -15,6 +15,8 @@
   import { look } from "$lib/m3/look.svelte";
   import { PAGES } from "$lib/m3/pages";
   import Shell from "$lib/m3/Shell.svelte";
+  import Menu from "$lib/m3/Menu.svelte";
+  import MaterialSelection from "$lib/m3/SelectionBar.svelte";
 
   let { children } = $props();
   const Material = $derived(PAGES[page.route.id ?? ""]);
@@ -40,6 +42,8 @@
       {#if Material}<div class="view m3-view"><div class="m3-in"><Material /></div></div>{:else}<div class="view">{@render children()}</div>{/if}
     {/key}
   </Shell>
+  <Menu />
+  <MaterialSelection />
 {:else}
   <div class="ambient"></div>
   <Sidebar />
@@ -51,10 +55,10 @@
   <div class="fade"></div>
   <PlayerBar />
   <NowPlaying />
+  <ContextMenu />
+  <SelectionBar />
 {/if}
 <ResumeBanner />
-<ContextMenu />
-<SelectionBar />
 <Toasts />
 <UpdateBanner />
 {#if player.snap.blind}
