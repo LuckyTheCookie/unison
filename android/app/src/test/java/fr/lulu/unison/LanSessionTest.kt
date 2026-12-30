@@ -132,6 +132,27 @@ class LanSessionTest {
         host.close()
     }
 
+    /** L'hôte répond non à un invité qui revient : inutile d'insister pendant des minutes. */
+    @Test fun aRefusedGuestStopsReconnecting() = runBlocking {
+        suspend fun open(secret: String): Triple<HostSession, LanHost, JoinInfo> {
+            val transport = LanHost()
+            val (ip, port) = transport.start()
+            val info = JoinInfo("sess4242", secret, "Hôte", TransportKind.LAN, ip, port)
+            return Triple(HostSession(Member("host", "Hôte", 1, isHost = true)).also { it.share(transport, info) }, transport, info)
+        }
+        val (first, transport, info) = open("avant")
+        val (second, _, elsewhere) = open("après")
+        var connected = 0
+        val guest = ClientSession.join(object : fr.lulu.unison.net.ClientTransport {
+            override suspend fun connect(info: JoinInfo, myName: String) = LanClient().connect(if (connected++ == 0) info else elsewhere, myName)
+        }, info, Member("g1", "Léa", 2))
+        withTimeout(5_000) { first.snapshot.first { it.members.size == 2 } }
+        transport.stop() // coupure sans adieu
+        withTimeout(6_000) { guest.status.first { it is LinkStatus.Lost } }
+        assertEquals(2, connected)
+        guest.leave(); first.close(); second.close()
+    }
+
     @Test fun wrongSecretAndOldVersionAreRejected() = runBlocking {
         val transport = LanHost()
         val (ip, port) = transport.start()

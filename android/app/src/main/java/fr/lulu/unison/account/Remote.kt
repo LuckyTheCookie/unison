@@ -160,6 +160,11 @@ class Remote(
     private val _mirror = MutableStateFlow(SessionSnapshot())
     /** La file de l'appareil piloté, ancrée sur l'horloge d'ici. */
     val mirror: StateFlow<SessionSnapshot> = _mirror.asStateFlow()
+    /**
+     * La lecture qu'on vient de confier à l'appareil piloté, et quand. Gardée jusqu'à ce qu'il montre sa file : si la
+     * connexion tombe à ce moment-là, elle repart à la suivante, au lieu de laisser les deux appareils en silence.
+     */
+    @Volatile private var handing: Pair<Message.Transfer, Long>? = null
     @Volatile private var since = 0L
     @Volatile private var watchedAt = 0L
 
@@ -188,14 +193,15 @@ class Remote(
             _mirror.value = SessionSnapshot()
             since = now()
             watchedAt = 0
+            handing = moving?.let { Message.Transfer(deviceId, to, trimmed(it)) to now() }
             _target.value = to
-            moving?.let { outbox.trySend(Message.Transfer(deviceId, to, trimmed(it))) }
             outbox.trySend(Message.Watch(deviceId, to))
         }
     }
 
     /** Arrête de piloter, sans rien déplacer. */
     fun release() {
+        handing = null
         _target.value = null
         _mirror.value = SessionSnapshot()
     }
@@ -261,6 +267,7 @@ class Remote(
         })
         val devices = Devices()
         var joined = false
+        var handed: Message.Transfer? = null
         var said: Pair<Resume.Playing?, Long>? = null
         var beatAt = now()
         // Ceux qui nous pilotent (et quand ils l'ont dit), et la dernière file qu'on leur a envoyée.
@@ -285,6 +292,10 @@ class Remote(
                     incoming.onReceive { text = it }
                     if (joined) outbox.onReceive { command = it }
                     onTimeout(TICK_MS) {}
+                }
+                // Avant la demande de suivi, pour que l'appareil réponde avec la bonne file.
+                if (joined) handing?.let { (transfer, at) ->
+                    if (transfer !== handed && now() - at < HANDING_MS) { broadcast(transfer); handed = transfer }
                 }
                 command?.let { broadcast(it) }
                 val v = text?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
@@ -312,6 +323,7 @@ class Remote(
                                 is Reaction.Apply -> { release(); player.apply(r.cmd) }
                                 is Reaction.Take -> { release(); player.take(r.snapshot) }
                                 is Reaction.Mirror -> if (_target.value == r.from) {
+                                    if (r.snapshot.anchor.item != null) handing = null
                                     _mirror.value = r.snapshot.copy(anchor = r.snapshot.anchor.copy(hostTimeMs = now()))
                                 }
                                 Reaction.Nothing, null -> Unit
@@ -383,6 +395,8 @@ class Remote(
         private const val GONE_AFTER_MS = 45_000L
         /** Un écart plus grand que ça avec la position attendue est un saut : il est signalé tout de suite. */
         private const val JUMP_MS = 2_000L
+        /** Au-delà, une lecture confiée n'est plus attendue : elle surprendrait. */
+        private const val HANDING_MS = 30_000L
         private const val HEARTBEAT_EVERY_MS = 20_000L
         private const val TICK_MS = 300L
         /** Version annoncée dans l'état : à partir de 2, un appareil peut être choisi pour jouer la musique d'un autre. */

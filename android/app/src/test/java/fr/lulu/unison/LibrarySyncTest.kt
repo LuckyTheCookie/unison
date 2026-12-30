@@ -138,6 +138,11 @@ class LibrarySyncTest {
             return id
         }
         override suspend fun deletePlaylist(pid: Long) { lists.remove(pid) }
+        override suspend fun replacePlaylist(seen: LocalPlaylist, name: String?, createdAt: Long, tracks: List<Track>): Boolean {
+            if (lists[seen.pid] != seen) return false
+            if (name == null) lists.remove(seen.pid) else lists[seen.pid] = LocalPlaylist(seen.pid, name, createdAt, tracks)
+            return true
+        }
         override suspend fun playsHave() = plays.groupBy { it.device }.mapValues { e -> e.value.maxOf { it.seq } }
         override suspend fun playsAfter(device: String, after: Long, limit: Int) =
             plays.filter { it.device == device && it.seq > after }.sortedBy { it.seq }.take(limit)
@@ -292,5 +297,45 @@ class LibrarySyncTest {
             assertEquals(2, sync.ui.value.refused.size)
         }
         assertEquals(3, store.lists.size)
+    }
+
+    /** Une playlist modifiée ici pendant que la synchro la recevait : l'ajout reste, puis les deux versions fusionnent. */
+    @Test fun aTrackAddedDuringTheSyncIsKept() = runBlocking {
+        val session = tmp.newFile("account.json")
+        session.writeText("""{"userId":"u","email":"b@b.fr","accessToken":"t","refreshToken":"r","expiresAt":99999999999999}""")
+        val state = tmp.newFile("sync.json")
+        val memory = MemoryStore("phone")
+        val pid = memory.writePlaylist(null, "Route", 1, listOf(track("a")))
+        var addDuringSync = false
+        val store = object : SyncStore by memory {
+            override suspend fun playlists() = memory.playlists().also {
+                if (addDuringSync) { addDuringSync = false; memory.writePlaylist(pid, "Route", 1, listOf(track("a"), track("ici"))) }
+            }
+        }
+        var rows = "[]"
+        val sentBodies = mutableListOf<String>()
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = when {
+                    request.method == "GET" && request.url.encodedPath == "/playlists" -> MockResponse(body = rows)
+                    request.method == "GET" -> MockResponse(body = "[]")
+                    request.url.encodedPath.startsWith("/rpc/") -> MockResponse(code = 404)
+                    else -> { if (request.url.encodedPath == "/playlists") sentBodies += request.body?.utf8().orEmpty(); MockResponse(code = 201) }
+                }
+            }
+            server.start()
+            val url = server.url("/").toString().trimEnd('/')
+            val sync = LibrarySync(state, Account(session, OkHttpClient(), url, "k"), store, OkHttpClient(), "phone", url, "k")
+            assertTrue(sync.run())
+            // L'autre appareil ajoute « loin » pendant qu'on ajoute « ici ».
+            val id = Regex(""""id":"([0-9a-f-]{36})"""").find(sentBodies.single())!!.groupValues[1]
+            rows = """[{"id":"$id","name":"Route","created_at":1,"deleted":false,"changed_at":99999999999999,"tracks":[{"id":"a","title":"A"},{"id":"loin","title":"L"}]}]"""
+            addDuringSync = true
+            assertTrue(sync.run())
+            assertEquals(listOf("a", "ici"), memory.lists.getValue(pid).tracks.map { it.id })
+            assertTrue(sync.run())
+            assertEquals(setOf("a", "ici", "loin"), memory.lists.getValue(pid).tracks.map { it.id }.toSet())
+        }
+        assertFalse(java.io.File(state.parentFile, "sync.json.tmp").exists())
     }
 }

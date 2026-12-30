@@ -364,6 +364,20 @@ interface LibraryDao {
         return id
     }
 
+    @Query("SELECT name FROM playlist WHERE pid = :pid")
+    suspend fun playlistName(pid: Long): String?
+
+    @Query("SELECT trackId FROM playlist_track WHERE pid = :pid ORDER BY position")
+    suspend fun orderedTrackIds(pid: Long): List<String>
+
+    /** Voir [fr.lulu.unison.account.SyncStore.replacePlaylist] : vérification et écriture d'un seul tenant. */
+    @Transaction
+    suspend fun replacePlaylist(seen: LocalPlaylist, name: String?, createdAt: Long, tracks: List<Track>): Boolean {
+        if (playlistName(seen.pid) != seen.name || orderedTrackIds(seen.pid) != seen.tracks.map { it.id }) return false
+        if (name == null) deletePlaylist(seen.pid) else writePlaylist(seen.pid, name, createdAt, tracks)
+        return true
+    }
+
     @Query("SELECT * FROM saved ORDER BY addedAt DESC")
     fun saved(): Flow<List<SavedRow>>
 
@@ -526,6 +540,9 @@ class Library(context: Context, private val now: () -> Long = System::currentTim
 
     suspend fun writePlaylist(pid: Long?, name: String, createdAt: Long, tracks: List<Track>): Long =
         dao.writePlaylist(pid, name, createdAt, tracks)
+
+    suspend fun replacePlaylist(seen: LocalPlaylist, name: String?, createdAt: Long, tracks: List<Track>): Boolean =
+        dao.replacePlaylist(seen, name, createdAt, tracks)
 
     /** Historique de l'accueil, avec chaleur et contexte. */
     val historyRows: Flow<List<HistoryRow>> = dao.historyRows(300)

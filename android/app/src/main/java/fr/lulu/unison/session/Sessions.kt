@@ -13,6 +13,7 @@ import fr.lulu.unison.model.TransportKind
 import fr.lulu.unison.net.ClientTransport
 import fr.lulu.unison.net.Connection
 import fr.lulu.unison.net.HostTransport
+import fr.lulu.unison.net.RejectedException
 import fr.lulu.unison.net.TransportException
 import fr.lulu.unison.sync.ClockSync
 import kotlinx.coroutines.CancellationException
@@ -422,9 +423,13 @@ class ClientSession private constructor(
     }
 
     private suspend fun reconnect() {
-        for (attempt in 1..6) {
+        // Une coupure de Wi-Fi ou une pièce trop loin dure souvent plus que quelques secondes.
+        val until = System.nanoTime() + RECONNECT_MS * 1_000_000
+        var attempt = 0
+        while (System.nanoTime() < until) {
+            attempt++
             _status.value = LinkStatus.Reconnecting(attempt)
-            delay(1_000L * attempt)
+            delay(1_000L * attempt.coerceAtMost(6))
             try {
                 val (c, w) = handshake(transport, info, me)
                 conn = c
@@ -435,6 +440,9 @@ class ClientSession private constructor(
                 return
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RejectedException) {
+                _status.value = LinkStatus.Lost(e.message ?: tr(R.string.lost_connection_to, info.hostName))
+                return
             } catch (t: Throwable) {
                 Log.w("UnisonClient", "reconnexion $attempt", t)
             }
@@ -465,6 +473,9 @@ class ClientSession private constructor(
     }
 
     companion object {
+        /** Au-delà, l'hôte est sans doute parti : on arrête de le chercher. */
+        private const val RECONNECT_MS = 5 * 60_000L
+
         private suspend fun handshake(t: ClientTransport, info: JoinInfo, me: Member, key: GuestKey? = null, scanned: Boolean = false): Pair<Connection, Msg.Welcome> {
             val ask = info.secret.isEmpty()
             val c = t.connect(info, me.name)
@@ -489,7 +500,7 @@ class ClientSession private constructor(
             }
             return when (reply) {
                 is Msg.Welcome -> c to reply
-                is Msg.Rejected -> { c.close(); throw TransportException(WireText.localized(reply.reason)) }
+                is Msg.Rejected -> { c.close(); throw RejectedException(WireText.localized(reply.reason)) }
                 else -> { c.close(); throw TransportException(tr(R.string.unexpected_response_from_the_host)) }
             }
         }
