@@ -15,6 +15,7 @@ import fr.lulu.unison.source.StreamRequest
 import fr.lulu.unison.source.StreamUnavailableException
 import fr.lulu.unison.source.TrackRef
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -46,7 +47,8 @@ class ClipAudioTest {
         override fun invalidate(trackId: String) = Unit
     }
 
-    private fun resolver(yt: YouTube, songs: suspend (String) -> List<Track>) = SourceResolver(yt, { null }, clips = AudioTwin(songs))
+    private fun resolver(yt: YouTube, awaited: Boolean = true, songs: suspend (String) -> List<Track>) =
+        SourceResolver(yt, { null }, clips = AudioTwin(songs), awaited = { awaited })
     private suspend fun SourceResolver.key() = resolve(TrackRef.of(clip)).cacheKey
 
     @Test fun theAudioVersionPlaysInstead() = runTest {
@@ -82,6 +84,12 @@ class ClipAudioTest {
     @Test fun aSlowSearchHardlyDelaysTheClip() = runTest {
         assertEquals("clip.251", resolver(YouTube()) { awaitCancellation() }.key())
         assertTrue("$currentTime ms", currentTime <= 2_500)
+    }
+
+    @Test fun aClipPreparedAheadWaitsLonger() = runTest {
+        // En pause ou à suivre, personne n'attend : une recherche lente aboutit quand même.
+        assertEquals("audio.251", resolver(YouTube(), awaited = false) { delay(4_000); listOf(audio) }.key())
+        assertEquals("clip.251", resolver(YouTube()) { delay(4_000); listOf(audio) }.key())
     }
 
     @Test fun aClipAskedAsIsIsNotReplaced() = runTest {

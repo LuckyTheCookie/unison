@@ -91,6 +91,8 @@ class SourceResolver(
     private val localUri: (id: String) -> String? = { null },
     /** Version audio des clips (voir [AudioTwin]) ; null : les clips se lisent tels quels. */
     private val clips: ClipAudio? = null,
+    /** Vrai si quelqu'un attend le son de ce titre ; faux s'il est en pause ou préparé d'avance. */
+    private val awaited: (id: String) -> Boolean = { true },
 ) : StreamResolver {
     private class Match(val trackId: String?, val until: Long)
     private class Found(val source: MusicSource, val trackId: String, val info: StreamInfo)
@@ -112,7 +114,7 @@ class SourceResolver(
     override val ranking get() = settings().sources
 
     override suspend fun resolve(ref: TrackRef, request: StreamRequest, purpose: StreamResolver.Purpose): StreamInfo {
-        val twin = audioOf(ref, if (purpose == StreamResolver.Purpose.PLAY) CLIP_PATIENCE_MS else DOWNLOAD_BUDGET_MS)
+        val twin = audioOf(ref, if (purpose == StreamResolver.Purpose.PLAY) clipPatience(ref.id) else DOWNLOAD_BUDGET_MS)
         if (twin != null) {
             try {
                 return resolve(ref.playedAs(twin), twin.id, request, purpose)
@@ -123,6 +125,8 @@ class SourceResolver(
         // Retenu seulement une fois le clip lisible : sans réseau, rien n'est encore choisi.
         return resolve(ref, ref.id, request, purpose).also { if (ref.clip) clips?.keepClip(ref.id) }
     }
+
+    private fun clipPatience(id: String) = if (awaited(id)) CLIP_PATIENCE_MS else PLAY_BUDGET_MS
 
     private suspend fun audioOf(ref: TrackRef, patienceMs: Long): Track? =
         if (ref.clip) clips?.of(Track(ref.id, ref.title, ref.artist, ref.album, durationMs = ref.durationMs), patienceMs) else null
@@ -223,7 +227,7 @@ class SourceResolver(
     override suspend fun upgrade(ref: TrackRef, request: StreamRequest): StreamInfo? {
         val sources = substitutesFor(ref, request)
         if (sources.isEmpty()) return null
-        val heard = audioOf(ref, CLIP_PATIENCE_MS)?.let { ref.playedAs(it) } ?: ref
+        val heard = audioOf(ref, clipPatience(ref.id))?.let { ref.playedAs(it) } ?: ref
         return findFirst(sources, heard, request)?.info
     }
 

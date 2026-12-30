@@ -170,6 +170,7 @@ class AppGraph(private val app: Application) {
         shared = { sessions.snapshot.value.shared },
         localUri = localMusic::uri,
         clips = audioTwin,
+        awaited = { id -> sessions.snapshot.value.anchor.let { it.playing && it.item?.track?.id == id } },
     )
     val library = Library(app)
     /** Chaque écoute, datée : la matière des Wrapped (mensuels et annuel). */
