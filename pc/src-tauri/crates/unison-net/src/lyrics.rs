@@ -437,7 +437,7 @@ impl LyricsRepository {
             match (&mut handles[i]).await {
                 Ok(Some(f)) => {
                     if let Some(b) = f.best {
-                        if b.word_synced {
+                        if b.word_synced && !karaoke::doubtful(&b) {
                             winner = Some(b);
                             break;
                         }
@@ -452,9 +452,11 @@ impl LyricsRepository {
         for h in &handles {
             h.abort();
         }
+        // Des paroles douteuses (réparées ensuite) ne servent que faute d'autres paroles synchronisées.
         let found = winner
-            .or_else(|| answers.into_iter().find(|l| l.synced))
+            .or_else(|| answers.iter().find(|l| l.synced && !karaoke::doubtful(l)).cloned())
             .or_else(|| fallbacks.iter().find(|l| l.synced).cloned())
+            .or_else(|| answers.into_iter().find(|l| l.synced))
             .or_else(|| fallbacks.into_iter().next());
         match found {
             Some(l) => {

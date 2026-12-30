@@ -11,6 +11,12 @@ import fr.lulu.unison.source.TrackUri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.Response
+import okhttp3.Protocol
+import okhttp3.OkHttpClient
+import kotlinx.coroutines.runBlocking
+import fr.lulu.unison.lyrics.LyricsRepository
 
 /** Paroles surlignées trop tôt : faux minutages de LyricsPlus, et clips vidéo. */
 class LyricsTimingTest {
@@ -43,6 +49,27 @@ class LyricsTimingTest {
             LyricsPlusProvider.Response(lyrics = listOf(l(1_669, "Tate McRae/Ryan Tedder/Grant Boutin"), l(10_916, "Hey cute jeans"))),
         )
         assertEquals(listOf("Hey cute jeans"), lines.map { it.text })
+    }
+
+    @Test
+    fun `des minutages aberrants font préférer une autre source`() = runBlocking {
+        val plus = """{"lyrics":[
+            {"time":32862,"syllabus":[{"time":32862,"duration":15688,"text":"World "},{"time":61025,"duration":225,"text":"eater"}]},
+            {"time":126000,"text":"b"},{"time":129000,"text":"c"}]}"""
+        val lrc = """{"trackName":"World Eater","duration":295,"syncedLyrics":"[00:12.74]World eater\n[02:03.42]b\n[02:06.29]c"}"""
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val url = chain.request().url
+            val body = when {
+                url.encodedPath == "/v2/lyrics/get" -> plus
+                url.encodedPath == "/api/get" -> lrc
+                else -> null
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (body == null) 404 else 200)
+                .message("test").body(body.orEmpty().toResponseBody()).build()
+        }.build()
+        val found = LyricsRepository(http).lyricsFor(Track("w", "World Eater", "Bolt Thrower", durationMs = 295_000))!!
+        assertEquals("LRCLIB", found.source)
+        assertEquals(12_740, found.lines.first { it.text.isNotBlank() }.timeMs)
     }
 
     private val clip = Track("7InTkBxPtK4", "Sports car", "Tate McRae", cover = "https://i.ytimg.com/vi/x/hq720.jpg", durationMs = 188_000)

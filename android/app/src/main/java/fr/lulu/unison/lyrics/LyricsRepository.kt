@@ -240,10 +240,12 @@ class LyricsRepository(
             for (job in jobs) {
                 val lyrics = job.await() ?: continue
                 // La plus précise arrive : inutile d'attendre les suivantes.
-                if (lyrics.wordSynced) { jobs.forEach { it.cancel() }; return@coroutineScope lyrics }
+                if (lyrics.wordSynced && !Karaoke.doubtful(lyrics)) { jobs.forEach { it.cancel() }; return@coroutineScope lyrics }
                 answers += lyrics
             }
-            answers.firstOrNull { it.synced } ?: netease.lastLineSynced ?: lrclib.lastPlain
+            // Des paroles douteuses (réparées ensuite) ne servent que faute d'autres paroles synchronisées.
+            answers.firstOrNull { it.synced && !Karaoke.doubtful(it) } ?: netease.lastLineSynced
+                ?: answers.firstOrNull { it.synced } ?: lrclib.lastPlain
         }
         val best = found?.let { if (it.synced) Karaoke.withInterludes(Karaoke.complete(it)) else it }
         // Sans réseau ou serveur en panne, « introuvable » n'est pas définitif : on réessaiera plus tard.

@@ -226,6 +226,9 @@ object Karaoke {
         return line.copy(timeMs = start, words = listOf(first.copy(startMs = start, endMs = second.startMs)) + words.drop(1))
     }
 
+    /** Des minutages aberrants quelque part : le reste de ces paroles ne mérite pas confiance non plus. */
+    fun doubtful(lyrics: Lyrics): Boolean = lyrics.lines.any { anchored(it) != it }
+
     private const val LONG_WORD_MS = 8_000L
     private const val WORD_GAP_MS = 4_000L
     private const val ANCHORED_WORD_MS = 600L

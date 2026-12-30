@@ -281,6 +281,15 @@ pub mod karaoke {
         line.time_ms = first.start_ms;
     }
 
+    /// Des minutages aberrants quelque part : le reste de ces paroles ne mérite pas confiance non plus.
+    pub fn doubtful(l: &Lyrics) -> bool {
+        l.lines.iter().any(|line| {
+            let mut fixed = line.clone();
+            anchor(&mut fixed);
+            fixed != *line
+        })
+    }
+
     const LONG_WORD_MS: i64 = 8_000;
     const WORD_GAP_MS: i64 = 4_000;
     const ANCHORED_WORD_MS: i64 = 600;
