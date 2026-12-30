@@ -1174,7 +1174,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .fold({ Load.Ready(it) }, { Load.Failed(tr(R.string.the_source_isnt_responding_try_again, source.name)) })
             } else catching { catalog.search(q, f) }.fold({ Load.Ready(it) }, { e ->
                 Log.w("UnisonSearch", "recherche « $q » ($f)", e)
-                Load.Failed(OFFLINE, fr.lulu.unison.diag.ErrorReport.summary(e))
+                // Sans réseau, l'échec est normal : le message habituel suffit, rien à signaler.
+                Load.Failed(OFFLINE, if (online.value) fr.lulu.unison.diag.ErrorReport.summary(e) else null)
             })
             val now = _search.value
             if (now.query == q && now.filter == f && now.sourceId == source?.id) _search.value = now.copy(results = r)
