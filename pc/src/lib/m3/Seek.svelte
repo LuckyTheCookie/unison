@@ -63,6 +63,6 @@
   .flat svg { animation-play-state: paused; }
   @keyframes flow { to { transform: translateX(-40px); } }
   .rest { position: absolute; left: calc(var(--x) + 7px); right: 0; top: 11.5px; height: 5px; border-radius: 3px; background: currentColor; opacity: 0.28; }
-  .grip { position: absolute; left: 0; top: 3px; width: 5px; height: 22px; margin-left: -2.5px; border-radius: 3px; background: currentColor; transform: translateX(var(--x)); transition: scale 0.3s var(--spring); }
+  .grip { position: absolute; left: 0; top: 3px; width: 5px; height: 22px; margin-left: -2.5px; border-radius: 3px; background: currentColor; translate: var(--x); transition: scale 0.3s var(--spring); }
   .bar:hover .grip, .drag .grip { scale: 1.4 1.2; }
 </style>
