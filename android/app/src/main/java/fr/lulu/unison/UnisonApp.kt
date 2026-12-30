@@ -468,6 +468,14 @@ class AppGraph(private val app: Application) {
                 }
             }
         }
+        // Paroles et pochettes hors ligne manquées : redemandées un peu après le lancement ou le retour du réseau.
+        scope.launch {
+            connectivity.online.collectLatest { on ->
+                if (!on) return@collectLatest
+                delay(EXTRAS_DELAY_MS)
+                downloads.completeExtras()
+            }
+        }
         // Historique, comptes et Wrapped : ce qui a réellement joué sur ce téléphone (voir [ListenCounter]).
         scope.launch {
             val counter = ListenCounter()
@@ -555,6 +563,7 @@ class AppGraph(private val app: Application) {
 
     private companion object {
         const val LOCAL_RESCAN_DEBOUNCE_MS = 2_000L
+        const val EXTRAS_DELAY_MS = 20_000L
         /** Titres à suivre d'une session ouverte dont on cherche déjà la version audio. */
         const val SHARED_CLIPS_AHEAD = 3
         private const val SYNC_AFTER_CHANGE_MS = 2_000L
