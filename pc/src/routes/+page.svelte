@@ -156,7 +156,7 @@
 <style>
   .wrapped { display: block; margin-bottom: 22px; padding: 18px 22px; border-radius: 20px; font-weight: 750; font-size: 17px; color: #fff; background: linear-gradient(120deg, #5b3df5, #c43d8c); }
   .kicker { font-size: 13px; font-weight: 650; text-transform: capitalize; margin-bottom: 4px; }
-  h1 { font-size: 44px; background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--c1) 60%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 { font-size: 44px; padding-bottom: 0.15em; margin-bottom: -0.15em; background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--c1) 60%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .sc { position: relative; display: flex; align-items: center; gap: 14px; height: 64px; padding-right: 14px; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); transition: background 0.25s, transform 0.3s var(--ease); }
   .sc:hover { background: var(--surface-3); transform: translateY(-2px); }
