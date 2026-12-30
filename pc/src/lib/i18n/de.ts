@@ -4,6 +4,7 @@ import type { NativeWords, Words } from "./index.ts";
 export const de = {
   // --- navigation et mots courants ---
   "Accueil": "Start",
+  "Unison, accueil": "Unison, Start",
   "Rechercher": "Suchen",
   "Bibliothèque": "Bibliothek",
   "Biblio": "Bibliothek",

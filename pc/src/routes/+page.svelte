@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { locale, native, tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { Play, Shuffle, Heart, ListMusic, Disc3, Mic2 } from "@lucide/svelte";
@@ -132,7 +133,7 @@
         <div class="quickgrid">
           {#each list.slice(0, 12) as t, i (t.id)}
             <button class="q" oncontextmenu={(e) => menu.show(e, t)} onclick={() => player.play(list, i)}>
-              <Cover src={t.cover} size={52} radius={10} />
+              <Cover src={clipCovers.of(t)} size={52} radius={10} />
               <span class="qi"><span class="ellipsis b">{t.title}</span><span class="ellipsis muted s">{t.artist}</span></span>
             </button>
           {/each}
@@ -143,7 +144,7 @@
         {#each s.items as it, i (it.type + (it.type === "song" ? it.id : it.browseId) + i)}
           {#if it.type === "song"}
             {@const list = songs(s.items)}
-            <Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} onplay={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
+            <Card title={it.title} subtitle={it.artist} image={clipCovers.of(toTrack(it))} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} onplay={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
           {:else}
             <Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} href={itemHref(it)} round={it.type === "artist"} />
           {/if}

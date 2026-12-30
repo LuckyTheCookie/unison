@@ -21,7 +21,7 @@
 
 <aside class="side glass">
   <a class="brand" href="/">
-    <span class="logo"><i></i><i></i><i></i><i></i></span>
+    <img class="logo" src="/logo.svg" alt="" />
     <span class="name">Unison</span>
   </a>
 
@@ -48,10 +48,7 @@
 <style>
   .side { position: fixed; z-index: 20; left: 12px; top: 12px; bottom: 12px; width: calc(var(--sidebar) - 12px); border-radius: 24px; padding: 20px 12px 14px; display: flex; flex-direction: column; gap: 4px; }
   .brand { display: flex; align-items: center; gap: 12px; padding: 4px 12px 20px; }
-  .logo { display: flex; align-items: center; gap: 3px; height: 26px; }
-  .logo i { width: 4px; border-radius: 3px; background: linear-gradient(180deg, var(--c1), var(--c2)); animation: bar 1.6s ease-in-out infinite; }
-  .logo i:nth-child(1) { height: 12px; } .logo i:nth-child(2) { height: 24px; animation-delay: -0.4s; } .logo i:nth-child(3) { height: 17px; animation-delay: -0.8s; } .logo i:nth-child(4) { height: 9px; animation-delay: -1.2s; }
-  @keyframes bar { 0%, 100% { transform: scaleY(0.7); } 50% { transform: scaleY(1.15); } }
+  .logo { width: 34px; height: 34px; }
   .name { font-size: 21px; font-weight: 800; letter-spacing: -0.03em; }
   nav { display: flex; flex-direction: column; gap: 2px; }
   nav a { display: flex; align-items: center; gap: 13px; padding: 10px 14px; border-radius: 14px; font-weight: 650; color: var(--muted); position: relative; transition: background 0.2s, color 0.2s; }

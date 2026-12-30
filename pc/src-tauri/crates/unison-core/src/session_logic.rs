@@ -355,6 +355,29 @@ impl SessionLogic {
         }
     }
 
+    /// Met la chanson `audio` à la place du clip `clip_id` qu'est le titre `uid`. À suivre, il devient un autre élément
+    /// de la file : un appareil qui avait déjà préparé le clip le prépare à nouveau. En cours, il n'est remplacé que
+    /// seul : les invités ont déjà lancé le clip.
+    pub fn use_audio(&self, s: &SessionSnapshot, uid: &str, clip_id: &str, audio: &Track) -> SessionSnapshot {
+        let is_it = |i: &QueueItem| i.uid == uid && i.track.id == clip_id;
+        let mut n = s.clone();
+        if s.blind.is_some() {
+            return n;
+        }
+        if let Some(item) = n.anchor.item.as_mut().filter(|i| is_it(i)) {
+            if s.shared() {
+                return n;
+            }
+            item.track = audio.clone();
+            return bump(n);
+        }
+        let Some(item) = n.queue.iter_mut().find(|i| is_it(i)) else { return n };
+        let fresh = (self.new_uid)();
+        *item = QueueItem { uid: fresh.clone(), track: audio.clone(), added_by: item.added_by.clone() };
+        n.queue_order.iter_mut().filter(|u| *u == uid).for_each(|u| *u = fresh.clone());
+        bump(n)
+    }
+
     pub fn is_overdue(&self, s: &SessionSnapshot, margin_ms: i64) -> bool {
         let Some(item) = &s.anchor.item else { return false };
         let d = item.track.duration_ms;

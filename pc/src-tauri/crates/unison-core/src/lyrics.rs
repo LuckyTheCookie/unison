@@ -257,6 +257,7 @@ pub mod karaoke {
                     Some(clean) => {
                         line.text = clean.iter().map(|w| w.text.as_str()).collect();
                         line.words = Some(clean);
+                        anchor(line);
                     }
                     None => line.text = String::new(),
                 }
@@ -264,6 +265,34 @@ pub mod karaoke {
         }
         l
     }
+
+    /// Certaines sources étirent le premier mot d'une ligne sur tout l'instrumental qui la précède (ou le placent
+    /// loin avant le reste) : la ligne s'allume alors une minute trop tôt. Ce mot est recalé juste avant le
+    /// deuxième, et la ligne commence avec lui.
+    pub fn anchor(line: &mut LyricLine) {
+        let Some(words) = line.words.as_mut() else { return };
+        let [first, second, ..] = words.as_mut_slice() else { return };
+        let length = first.end_ms - first.start_ms;
+        if length <= LONG_WORD_MS && second.start_ms - first.end_ms <= WORD_GAP_MS {
+            return;
+        }
+        first.start_ms = (second.start_ms - length.clamp(1, ANCHORED_WORD_MS)).max(first.start_ms);
+        first.end_ms = second.start_ms;
+        line.time_ms = first.start_ms;
+    }
+
+    /// Des minutages aberrants quelque part : le reste de ces paroles ne mérite pas confiance non plus.
+    pub fn doubtful(l: &Lyrics) -> bool {
+        l.lines.iter().any(|line| {
+            let mut fixed = line.clone();
+            anchor(&mut fixed);
+            fixed != *line
+        })
+    }
+
+    const LONG_WORD_MS: i64 = 8_000;
+    const WORD_GAP_MS: i64 = 4_000;
+    const ANCHORED_WORD_MS: i64 = 600;
 
     pub fn weight(text: &str) -> f32 {
         let w: f64 = text
@@ -322,6 +351,7 @@ pub mod karaoke {
         if !l.synced {
             return l;
         }
+        l.lines.iter_mut().for_each(anchor);
         let snapshot = l.lines.clone();
         for (i, line) in l.lines.iter_mut().enumerate() {
             let next = snapshot[i + 1..].iter().find(|x| x.time_ms > line.time_ms).map(|x| x.time_ms);

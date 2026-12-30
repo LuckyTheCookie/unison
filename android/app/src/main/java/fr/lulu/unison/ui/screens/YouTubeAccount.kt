@@ -71,7 +71,7 @@ fun rememberYouTubeSignIn(vm: AppViewModel): () -> Unit {
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data ?: return@rememberLauncherForActivityResult
         val name = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) ?: return@rememberLauncherForActivityResult
-        val type = data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: MicroG.ACCOUNT_TYPE
+        val type = data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: return@rememberLauncherForActivityResult
         context.findActivity()?.let { vm.startYouTubeSignIn(it, Account(name, type)) }
     }
     (signIn as? YouTubeSignIn.OpenSession)?.let { open ->

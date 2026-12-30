@@ -28,6 +28,8 @@
 
     <!-- microG RE, pour savoir s'il est installé (connexion du compte YouTube). -->
     <queries>
+        <package android:name="app.morphe.android.gms" />
+        <!-- Avant sa version 8. -->
         <package android:name="app.revanced.android.gms" />
         <!-- Mode voiture : la reconnaissance vocale du téléphone, s'il en a une. -->
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
@@ -59,7 +61,13 @@
 
         <!-- Connexion au compte YouTube par microG RE (titres réservés aux adultes) : microG ne connecte à
              YouTube que YouTube Music. Unison s'y présente donc comme lui, comme les applis patchées Morphe et
-             ReVanced. Seul microG lit ces deux lignes ; microG demande l'accord de l'utilisateur. -->
+             ReVanced. Seul microG lit ces lignes (`app.revanced` : avant sa version 8) ; microG demande l'accord de l'utilisateur. -->
+        <meta-data
+            android:name="app.morphe.android.gms.SPOOFED_PACKAGE_NAME"
+            android:value="com.google.android.apps.youtube.music" />
+        <meta-data
+            android:name="app.morphe.android.gms.SPOOFED_PACKAGE_SIGNATURE"
+            android:value="afb0fed5eeaebdd86f56a97742f4b6b33ef59875" />
         <meta-data
             android:name="app.revanced.android.gms.SPOOFED_PACKAGE_NAME"
             android:value="com.google.android.apps.youtube.music" />

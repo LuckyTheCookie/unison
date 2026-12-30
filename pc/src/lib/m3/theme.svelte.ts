@@ -1,4 +1,6 @@
+import { untrack } from "svelte";
 import * as api from "../api";
+import { clipCovers } from "../clipCovers.svelte";
 import { player } from "../player.svelte";
 import { cssName, schemeOf, seedOf, UNISON_SEED, type Role } from "./color";
 import { coverAt } from "./covers";
@@ -28,10 +30,10 @@ export function followCover() {
   if (!shown) paint(UNISON_SEED);
   const cover = $derived(player.current?.cover ?? "");
   $effect(() => {
-    const url = cover;
-    if (!url) return paint(UNISON_SEED);
+    const track = cover && untrack(() => player.current);
+    if (!track) return paint(UNISON_SEED);
     let gone = false;
-    seedFor(url).then((s) => !gone && paint(s), () => !gone && paint(UNISON_SEED));
+    clipCovers.find(track).then(seedFor).then((s) => !gone && paint(s), () => !gone && paint(UNISON_SEED));
     return () => { gone = true; };
   });
 }

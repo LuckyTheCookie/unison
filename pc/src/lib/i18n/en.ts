@@ -2,6 +2,7 @@
 export const en = {
   // --- navigation et mots courants ---
   "Accueil": "Home",
+  "Unison, accueil": "Unison, home",
   "Rechercher": "Search",
   "Bibliothèque": "Library",
   "Biblio": "Library",

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { tr } from "../i18n";
   import type { Snippet } from "svelte";
   import Art from "./Art.svelte";
@@ -56,7 +57,7 @@
   <button class="lead" onclick={onplay} aria-label={tr("Lire {title}", { title: track.title })}>
     {#if selection.count}<Shape shape={selected ? "cookie9" : "circle"} size="34px" color={selected ? "var(--md-tertiary)" : "var(--md-surface-container-highest)"}>{#if selected}<span class="tick"><Icon name="check" size={20} /></span>{/if}</Shape>
     {:else}
-      {#if showCover}<Shape shape={now ? shapeFor(track.id) : "square"} size={now ? "54px" : "48px"}><Art src={track.cover} size={120} /></Shape>{:else}<span class="num">{index !== undefined ? index + 1 : ""}</span>{/if}
+      {#if showCover}<Shape shape={now ? shapeFor(track.id) : "square"} size={now ? "54px" : "48px"}><Art src={clipCovers.of(track)} size={120} /></Shape>{:else}<span class="num">{index !== undefined ? index + 1 : ""}</span>{/if}
       <span class="over" class:on={now && player.playing}>{#if now && player.playing}<i></i><i></i><i></i>{:else}<Icon name="play_arrow" size={26} />{/if}</span>
     {/if}
   </button>

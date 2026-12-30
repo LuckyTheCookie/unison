@@ -1,3 +1,4 @@
+use unison_core::model::Track;
 use unison_net::innertube::{InnerTube, SearchFilter};
 use unison_net::parser::YtItem;
 
@@ -58,4 +59,27 @@ async fn live_lyrics() {
     let l = repo.lyrics_for(&t).await;
     println!("{:?}", l.as_ref().map(|l| (&l.source, l.synced, l.word_synced, l.lines.len())));
     assert!(l.is_some());
+}
+
+#[tokio::test]
+#[ignore]
+async fn the_radio_of_a_clip_starts_from_its_song() {
+    use unison_net::clips::{is_clip, Clips};
+    let yt = InnerTube::new("FR", "fr").unwrap();
+    let clips = Clips::open(std::env::temp_dir().join("unison-live-clips.json"));
+    let thumb = |id: &str| format!("https://i.ytimg.com/vi/{id}/hq720.jpg");
+    for (id, title, artist, cover) in [
+        ("Hki6RqI-eMA", "Diet Pepsi", "Addison Rae", thumb("Hki6RqI-eMA")),
+        ("G7KNmW9a75Y", "Flowers", "Miley Cyrus", thumb("G7KNmW9a75Y")),
+        // Un clip rangé avec la pochette de l'album.
+        ("0ijm2Xui5N8", "Ain't In LA", "ADÉLA", "https://yt3.googleusercontent.com/a=w544-h544".into()),
+    ] {
+        let clip = Track { id: id.into(), title: title.into(), artist: artist.into(), cover, ..Default::default() };
+        assert!(yt.radio(id).await.unwrap().iter().all(is_clip));
+        let (seed, radio) = clips.radio(&yt, &clip).await.unwrap();
+        println!("{title}: {} clips sur {}", radio.iter().filter(|t| is_clip(t)).count(), radio.len());
+        assert_ne!(seed, id);
+        assert!(radio.iter().filter(|t| is_clip(t)).count() * 4 < radio.len());
+    }
+    clips.clear();
 }

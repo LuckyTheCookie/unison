@@ -54,3 +54,40 @@ fn plays_chains_and_records() {
     assert!((p2 - p1).abs() < 40, "{p1} -> {p2}");
     assert!(events.lock().unwrap().iter().any(|e| matches!(e, UiEvent::Position { .. })));
 }
+
+/// Un clip lu depuis YouTube joue sa chanson, et un invité la reçoit à la place du clip.
+#[test]
+#[ignore = "réseau"]
+fn a_real_clip_plays_its_song_alone_and_together() {
+    use unison_core::{model::*, protocol::Cmd};
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let make = |id: &str| {
+        let me = Member { id: id.into(), name: id.into(), color: 1, is_host: true };
+        let cfg = unison_session::Config { sources: std::sync::Arc::new(|_| None), me, yt_dlp: "yt-dlp".into(), downloads_dir: None, sink: unison_audio::Sink::Discard { rate: 48_000 } };
+        let c = unison_session::Controller::start(cfg, std::sync::Arc::new(unison_library::Library::in_memory().unwrap()), std::sync::Arc::new(|_| {}), rt.handle().clone()).unwrap();
+        c.set_clips(std::sync::Arc::new(unison_net::clips::Clips::open(std::env::temp_dir().join(format!("unison-live-{id}.json")))));
+        c
+    };
+    let wait = |f: &dyn Fn() -> bool| (0..400).any(|_| f() || { std::thread::sleep(std::time::Duration::from_millis(50)); false });
+    let clip = |id: &str, title: &str, artist: &str| Track { id: id.into(), title: title.into(), artist: artist.into(), cover: format!("https://i.ytimg.com/vi/{id}/hq720.jpg"), duration_ms: 180_000, ..Default::default() };
+    let (host, guest) = (make("hote"), make("invite"));
+    host.dispatch(Cmd::Autoplay { on: false });
+    let asked = std::time::Instant::now();
+    host.dispatch(Cmd::PlayAll { tracks: vec![clip("Hki6RqI-eMA", "Diet Pepsi", "Addison Rae"), clip("G7KNmW9a75Y", "Flowers", "Miley Cyrus")], index: 0, shuffle: false });
+    let current = |c: &unison_session::Controller| c.snapshot().anchor.item.unwrap().track;
+    assert!(wait(&|| host.current_position().is_some_and(|p| p.1 > 500)), "pas de son");
+    println!("son après {:?}, durée {} s", asked.elapsed(), current(&host).duration_ms / 1000);
+    assert_eq!(current(&host).id, "Hki6RqI-eMA");
+    assert!(current(&host).duration_ms < 175_000);
+    let uri = rt.block_on(unison_session::host_start(&host)).unwrap().to_uri();
+    rt.block_on(unison_session::join(&guest, &uri)).unwrap();
+    assert!(wait(&|| guest.snapshot().queue.first().is_some_and(|q| q.track.id != "G7KNmW9a75Y")), "la file garde le clip");
+    assert_eq!(current(&guest).id, current(&host).id);
+    assert_ne!(current(&guest).id, "Hki6RqI-eMA");
+    let at = |c: &unison_session::Controller| c.current_position().map_or(-1, |p| p.1);
+    assert!(wait(&|| at(&guest) > 0 && (at(&guest) - at(&host)).abs() < 300), "l'invité n'est pas calé : {} / {}", at(&guest), at(&host));
+    println!("hôte {} ms, invité {} ms", at(&host), at(&guest));
+    for id in ["hote", "invite"] {
+        let _ = std::fs::remove_file(std::env::temp_dir().join(format!("unison-live-{id}.json")));
+    }
+}

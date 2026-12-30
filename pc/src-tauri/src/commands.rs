@@ -9,6 +9,7 @@ use unison_core::protocol::Cmd;
 use unison_core::session_logic::system_now;
 use unison_core::sleep_timer::SleepTimer;
 use unison_library::*;
+use unison_net::clips;
 use unison_net::account::Outcome;
 use unison_session::{Controller, SleepStatus};
 use unison_sync::remote::Remote;
@@ -70,6 +71,8 @@ pub async fn track_info(s: State<'_, AppState>, video_id: String) -> R<Option<Tr
 
 #[tauri::command]
 pub async fn lyrics(s: State<'_, AppState>, track: Track) -> R<Option<Lyrics>> {
+    // Un clip joué en version audio : les paroles de la chanson.
+    let track = s.ctl.heard_as(&track).await.unwrap_or(track);
     Ok(s.lyrics.lyrics_for(&track).await)
 }
 
@@ -412,6 +415,7 @@ pub fn most_played(s: State<'_, AppState>, limit: i64) -> R<Vec<Track>> {
 #[tauri::command(async)]
 pub fn clear_history(s: State<'_, AppState>) -> R<()> {
     s.lib.clear_history().map_err(e)?;
+    s.clips.clear();
     // Effacé ici, effacé du compte : tout de suite, ou à la prochaine synchro si l'on est hors ligne.
     let sync = s.sync.clone();
     tauri::async_runtime::spawn(async move {
@@ -485,6 +489,12 @@ pub async fn cover_pixels(app: tauri::AppHandle, s: State<'_, AppState>, url: St
         tauri::async_runtime::spawn_blocking(move || crate::palette::pixels(&bytes)).await.map_err(e)?
     };
     pixels.map(tauri::ipc::Response::new).ok_or_else(|| "image illisible".into())
+}
+
+/// Pochette de l'album d'un clip vidéo, ou `None` si sa chanson n'est pas trouvée avec certitude.
+#[tauri::command]
+pub async fn clip_cover(s: State<'_, AppState>, track: Track) -> R<Option<String>> {
+    Ok(s.clips.song(&s.ctl.yt, &track).await.map_err(e)?.map(|song| song.cover))
 }
 
 #[tauri::command]
@@ -685,17 +695,22 @@ pub async fn home_personal(s: State<'_, AppState>) -> R<Personal> {
     if hot.is_empty() {
         return Ok(p);
     }
-    let mut known: std::collections::HashSet<String> = hist.iter().map(|h| h.track.id.clone()).collect();
-    known.extend(s.lib.favorite_ids().map_err(e)?);
+    let mut seen: std::collections::HashSet<String> = hist.iter().map(|h| h.track.id.clone()).collect();
+    seen.extend(s.lib.favorite_ids().map_err(e)?);
+    // Le clip écouté et sa chanson n'ont pas le même identifiant : sans leur nom, l'un ferait proposer l'autre.
+    let mut songs: std::collections::HashSet<String> = hist.iter().map(|h| clips::same_song_key(&h.track)).collect();
+    let mut new = |t: &Track| seen.insert(t.id.clone()) && songs.insert(clips::same_song_key(t));
     let yt = &s.ctl.yt;
-    let (a, b, rel) = tokio::join!(
-        yt.radio(&hot[0].id),
-        async { match hot.get(1) { Some(t) => yt.radio(&t.id).await.ok(), None => None } },
-        yt.related(&hot[0].id)
+    // La radio d'un clip ne donne que des clips : elle part de sa chanson.
+    let ((a, rel), b) = tokio::join!(
+        async {
+            let (id, tracks) = s.clips.radio(yt, &hot[0]).await.unwrap_or_else(|_| (hot[0].id.clone(), vec![]));
+            (tracks, yt.related(&id).await)
+        },
+        async { match hot.get(1) { Some(t) => s.clips.radio(yt, t).await.map(|(_, tracks)| tracks).unwrap_or_default(), None => vec![] } }
     );
-    let mut seen = known.clone();
-    for t in a.unwrap_or_default().into_iter().chain(b.unwrap_or_default()) {
-        if seen.insert(t.id.clone()) && p.for_you.len() < 24 {
+    for t in a.into_iter().chain(b) {
+        if p.for_you.len() < 24 && new(&t) {
             p.for_you.push(t);
         }
     }
@@ -703,7 +718,7 @@ pub async fn home_personal(s: State<'_, AppState>) -> R<Personal> {
         for it in sec.items {
             match it {
                 YtItem::Song(t) => {
-                    if seen.insert(t.id.clone()) && p.discover.len() < 24 {
+                    if p.discover.len() < 24 && new(&t) {
                         p.discover.push(t);
                     }
                 }

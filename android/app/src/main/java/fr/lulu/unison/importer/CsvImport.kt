@@ -187,6 +187,8 @@ object ImportMatch {
     private val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
     /** Mentions de version : à titre égal, on préfère la même version que dans le fichier. */
     private val versionTags = listOf("slowed", "sped", "speed", "reverb", "remix", "live", "acoustic", "acoustique", "instrumental", "nightcore", "cover", "edit", "version")
+    /** « Album Version », « Version originale »… : c'est le titre d'origine. */
+    private val originalVersion = setOf("album", "single", "original", "originale", "studio", "lp", "main", "standard", "remaster", "remastered")
     private val dashExtras = Regex("""\s+-\s+.*(remaster|radio edit|version|live|mono|stereo).*$""", RegexOption.IGNORE_CASE)
     private val featTail = Regex("""\s+(feat\.?|ft\.?|featuring|avec)\s+.*$""", RegexOption.IGNORE_CASE)
     private val nonWord = Regex("""[^\p{L}\p{N}]+""")
@@ -232,7 +234,22 @@ object ImportMatch {
     /** Titre sans ce qui est entre parenthèses ou crochets (versions, invités, bande originale…). */
     private fun core(title: String): String = title.replace(brackets, "").trim().ifEmpty { title }
 
-    private fun tags(title: String): Set<String> = fullWords(title).filter { w -> versionTags.any { w.startsWith(it) } }.toSet()
+    /**
+     * Mentions de version de [title]. « version » seul ne dit pas laquelle : on garde le mot d'avant (« demo version »
+     * n'est pas « extended version »), sauf quand il désigne l'original ou qu'une autre mention le dit déjà (« live version »).
+     */
+    private fun tags(title: String): Set<String> {
+        val words = fullWords(title)
+        fun isTag(w: String?) = w != null && w != "version" && versionTags.any { w.startsWith(it) }
+        return words.mapIndexedNotNull { i, w ->
+            val around = listOf(words.getOrNull(i - 1), words.getOrNull(i + 1))
+            when {
+                w != "version" -> w.takeIf(::isTag)
+                around.any { it in originalVersion || isTag(it) } -> null
+                else -> "${around[0].orEmpty()} version"
+            }
+        }.toSet()
+    }
 
     /**
      * Ressemblance des titres : le cœur du titre doit correspondre (« MIMIMI (Slowed) » n'est pas

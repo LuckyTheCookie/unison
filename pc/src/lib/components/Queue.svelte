@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { tr } from "../i18n";
   import { X, GripVertical, Trash2, Sparkles } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
@@ -27,7 +28,7 @@
   {#if cur}
     <h3 class="label">{tr("En cours")}</h3>
     <div class="item now">
-      <Cover src={cur.track.cover} size={46} radius={10} />
+      <Cover src={clipCovers.of(cur.track)} size={46} radius={10} />
       <div class="info"><div class="t ellipsis">{cur.track.title}</div><div class="a ellipsis muted">{cur.track.artist}</div></div>
       <span class="eq" class:paused={!player.playing}><i></i><i></i><i></i></span>
     </div>
@@ -45,7 +46,7 @@
         ondblclick={() => player.cmd({ t: "playNow", uid: item.uid })} oncontextmenu={(e) => menu.show(e, item.track)}>
         <span class="grip"><GripVertical size={16} /></span>
         <button class="main" onclick={() => player.cmd({ t: "playNow", uid: item.uid })}>
-          <Cover src={item.track.cover} size={42} radius={9} />
+          <Cover src={clipCovers.of(item.track)} size={42} radius={9} />
           <div class="info">
             <div class="t ellipsis">{item.track.title}</div>
             <div class="a ellipsis muted">{#if item.addedBy === "auto"}<Sparkles size={11} style="vertical-align:-1px" /> {/if}{item.track.artist}</div>

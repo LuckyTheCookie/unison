@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Shape from "./Shape.svelte";
@@ -12,7 +13,7 @@
 <div class="grid">
   {#each items as i (i.key)}
     <a class="morph" class:artist={i.artist} href={i.href} oncontextmenu={(e) => i.track && menu.show(e, i.track)} onclick={(e) => { if (!i.href) { e.preventDefault(); i.open?.(); } }}>
-      <span class="pic"><Shape shape={i.artist ? shapeFor(i.title) : "square"} hover={shapeFor(i.artist ? i.title + hash(i.title) : i.title)}><Art src={i.cover} size={360} empty={i.artist ? "person_fill" : "queue_music"} /></Shape></span>
+      <span class="pic"><Shape shape={i.artist ? shapeFor(i.title) : "square"} hover={shapeFor(i.artist ? i.title + hash(i.title) : i.title)}><Art src={i.track ? clipCovers.of(i.track) : i.cover} size={360} empty={i.artist ? "person_fill" : "queue_music"} /></Shape></span>
       <b class="ellipsis">{i.title}</b>{#if i.subtitle}<small class="clamp2">{i.subtitle}</small>{/if}
     </a>
   {/each}

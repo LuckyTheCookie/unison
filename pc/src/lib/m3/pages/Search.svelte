@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import type { Track, YtItem } from "$lib/types";
   interface Found { items: YtItem[]; mine: Track[]; artists: YtItem[] }
   /** Les dernières réponses : revenir à une recherche la retrouve sans rien redemander. */
@@ -130,7 +131,7 @@
     <div class="best" class:alone={tracks.length === 1}>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="top" oncontextmenu={(e) => menu.show(e, best)}>
-        <div class="pose"><div class="d1"><Shape shape="sunny" color="var(--md-primary)" spin={24} /></div><div class="pic"><Shape shape={shapeFor(best.id)}><Art src={best.cover} size={360} zoom={1.1} /></Shape></div></div>
+        <div class="pose"><div class="d1"><Shape shape="sunny" color="var(--md-primary)" spin={24} /></div><div class="pic"><Shape shape={shapeFor(best.id)}><Art src={clipCovers.of(best)} size={360} zoom={1.1} /></Shape></div></div>
         <div class="txt"><h2 class="clamp3">{best.title}</h2><b class="clamp2">{best.artist}</b><button class="m3-btn" onclick={() => player.play(tracks, 0)}><Icon name="play_arrow" />{tr("Lire")}</button></div>
       </div>
       <TrackList tracks={tracks.slice(1, 5)} showPlayNext onplay={(i) => player.play(tracks, i + 1)} />

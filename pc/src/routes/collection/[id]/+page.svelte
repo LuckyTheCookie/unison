@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { native, tr } from "$lib/i18n";
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
@@ -10,7 +11,7 @@
   import Cover from "$lib/components/Cover.svelte";
   import Shelf from "$lib/components/Shelf.svelte";
   import Card from "$lib/components/Card.svelte";
-  import { itemHref, songs } from "$lib/nav";
+  import { itemHref, songs, toTrack } from "$lib/nav";
   import { longDuration, plural } from "$lib/format";
   import type { CollectionPage, PlayContext } from "$lib/types";
 
@@ -92,7 +93,7 @@
     {#each data.related as s, i (s.title + i)}
       <Shelf title={s.title}>
         {#each s.items as it, i (i)}
-          {#if it.type === "song"}{@const list = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
+          {#if it.type === "song"}{@const list = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={clipCovers.of(toTrack(it))} onclick={() => player.play(list, list.findIndex((x) => x.id === it.id))} />
           {:else}<Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} href={itemHref(it)} round={it.type === "artist"} />{/if}
         {/each}
       </Shelf>

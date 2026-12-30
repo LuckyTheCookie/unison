@@ -162,7 +162,8 @@ fun SearchScreen(vm: AppViewModel) {
             }
             else -> when (val r = ui.results) {
                 null, Load.Loading -> SkeletonRows()
-                is Load.Failed -> Notice(stringResource(R.string.search_failed), detail = r.message, icon = R.drawable.ic_wifi_line, action = stringResource(R.string.try_again), onAction = { vm.submitSearch() })
+                is Load.Failed -> if (r.report != null) SearchFailure(r.report, PaddingValues(bottom = bottom)) { vm.submitSearch() }
+                else Notice(stringResource(R.string.search_failed), detail = r.message, icon = R.drawable.ic_wifi_line, action = stringResource(R.string.try_again), onAction = { vm.submitSearch() })
                 is Load.Ready -> if (r.value.isEmpty()) Notice(stringResource(R.string.no_results), detail = stringResource(R.string.try_different_words), icon = R.drawable.ic_search_line)
                 else LazyColumn(contentPadding = PaddingValues(bottom = bottom)) {
                     // En Material 3, le premier titre passe en grand, le reste suit en un bloc.

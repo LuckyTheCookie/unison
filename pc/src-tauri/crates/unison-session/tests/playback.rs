@@ -135,3 +135,85 @@ fn removed_next_track_is_not_played() {
     c.dispatch(Cmd::Remove { uid: b.clone() });
     assert!(!wait(|| c.current_position().is_some_and(|(uid, _)| uid == b), 3), "titre retiré joué quand même");
 }
+
+const CLIP: &str = "clipclipcli";
+const SONG: &str = "songsongson";
+
+fn clip() -> Track {
+    Track { id: CLIP.into(), title: "A".into(), artist: "B".into(), cover: "https://i.ytimg.com/vi/x/hq720.jpg".into(), duration_ms: 70_000, ..Default::default() }
+}
+
+fn song() -> Track {
+    Track { id: SONG.into(), cover: "https://yt3.googleusercontent.com/a".into(), duration_ms: 60_000, ..clip() }
+}
+
+/// La chanson du clip est déjà connue (pas de réseau ici), et son fichier est là.
+fn with_song(c: &Controller, d: &Dir) {
+    std::fs::write(d.0.join("clips.json"), serde_json::json!({ CLIP: song() }).to_string()).unwrap();
+    c.set_clips(Arc::new(unison_net::clips::Clips::open(d.0.join("clips.json"))));
+    wav(&d.0.join(format!("{SONG}.m4a")), 60);
+}
+
+fn current(c: &Controller) -> Track {
+    c.snapshot().anchor.item.unwrap().track
+}
+
+/// Seul, un clip joue sa chanson et en prend la durée, mais reste le même titre (favoris, historique).
+#[test]
+fn a_clip_plays_its_song() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "clip");
+    with_song(&c, &d);
+    c.dispatch(Cmd::PlayAll { tracks: vec![clip()], index: 0, shuffle: false });
+    assert!(wait(|| position(&c) > 200, 5), "la chanson ne démarre pas");
+    assert!(wait(|| current(&c).duration_ms == 60_000, 2));
+    assert_eq!(current(&c).id, CLIP);
+    assert_eq!(rt.block_on(c.heard_as(&clip())).map(|t| t.id).as_deref(), Some(SONG));
+}
+
+/// Un clip téléchargé reste le clip.
+#[test]
+fn a_downloaded_clip_stays_the_clip() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "clip-saved");
+    with_song(&c, &d);
+    wav(&d.0.join(format!("{CLIP}.m4a")), 70);
+    c.dispatch(Cmd::PlayAll { tracks: vec![clip()], index: 0, shuffle: false });
+    assert!(wait(|| position(&c) > 200, 5));
+    assert_eq!(current(&c).duration_ms, 70_000);
+    assert_eq!(rt.block_on(c.heard_as(&clip())), None);
+}
+
+/// En ouvrant une session, l'hôte met la chanson à la place du clip, sans couper celui qui joue ; les clips à suivre
+/// deviennent d'autres éléments de la file.
+#[test]
+fn a_host_shares_songs_instead_of_clips() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "clip-host");
+    with_song(&c, &d);
+    c.dispatch(Cmd::PlayAll { tracks: vec![clip(), clip()], index: 0, shuffle: false });
+    assert!(wait(|| position(&c) > 1_000, 5));
+    let before = c.snapshot();
+    rt.block_on(unison_session::host_start(&c)).unwrap();
+    assert!(wait(|| current(&c).id == SONG && c.snapshot().queue[0].track.id == SONG, 3));
+    let after = c.snapshot();
+    assert_eq!(after.anchor.item.unwrap().uid, before.anchor.item.unwrap().uid);
+    assert_ne!(after.queue[0].uid, before.queue[0].uid);
+    assert!(position(&c) >= 1_000, "la lecture a recommencé");
+    unison_session::host_stop(&c);
+}
+
+/// À plusieurs, un clip lancé tel quel n'est pas remplacé en cours de route chez l'hôte.
+#[test]
+fn with_guests_the_current_clip_is_left_alone() {
+    let logic = unison_core::session_logic::SessionLogic::new();
+    let me = |id: &str| Member { id: id.into(), name: id.into(), color: 1, is_host: id == "a" };
+    let alone = SessionSnapshot { members: vec![me("a")], ..Default::default() };
+    let alone = logic.apply(&alone, &Cmd::PlayAll { tracks: vec![clip(), clip()], index: 0, shuffle: true }, "a");
+    let both = SessionSnapshot { members: vec![me("a"), me("b")], ..alone.clone() };
+    let (cur, next) = (both.anchor.item.clone().unwrap().uid, both.queue[0].uid.clone());
+    assert_eq!(logic.use_audio(&both, &cur, CLIP, &song()).version, both.version);
+    let n = logic.use_audio(&both, &next, CLIP, &song());
+    assert_eq!(n.queue[0].track.id, SONG);
+    assert!(n.queue_order.contains(&n.queue[0].uid) && !n.queue_order.contains(&next));
+}

@@ -25,21 +25,26 @@ import java.security.MessageDigest
 class MicroGInstallerTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val base = "https://github.com/MorpheApp/MicroG-RE/releases/download/7.6.2/"
+    private val base = "https://github.com/MorpheApp/morphe-microg/releases/download/8.0.2/"
     private fun asset(name: String, digest: String? = "sha256:" + "a".repeat(64), url: String = base + name) = GhAsset(name, 10, url, digest)
-    private val names = listOf("icon-arm64-v8a", "icon-armeabi-v7a", "noicon-arm64-v8a", "noicon").map { "microg-7.6.2-$it.apk" } + "microg-7.6.2.apk"
-    private fun release(assets: List<GhAsset> = names.map { asset(it) }) = GhRelease(tag_name = "7.6.2", assets = assets)
+    private val names = listOf("icon-arm64-v8a", "icon-armeabi-v7a", "noicon-arm64-v8a", "noicon").map { "microg-8.0.2-$it.apk" } + "microg-8.0.2.apk"
+    private fun release(assets: List<GhAsset> = names.map { asset(it) }) = GhRelease(tag_name = "8.0.2", assets = assets)
 
     @Test fun picksTheFileForThePhone() {
-        assertEquals(base + "microg-7.6.2-icon-arm64-v8a.apk", MicroGRelease.pick(release(), "arm64-v8a")?.apkUrl)
-        assertEquals(base + "microg-7.6.2-icon-armeabi-v7a.apk", MicroGRelease.pick(release(), "armeabi-v7a")?.apkUrl)
-        assertEquals(base + "microg-7.6.2.apk", MicroGRelease.pick(release(), "x86_64")?.apkUrl)
+        assertEquals(base + "microg-8.0.2-icon-arm64-v8a.apk", MicroGRelease.pick(release(), "arm64-v8a")?.apkUrl)
+        assertEquals(base + "microg-8.0.2-icon-armeabi-v7a.apk", MicroGRelease.pick(release(), "armeabi-v7a")?.apkUrl)
+        assertEquals(base + "microg-8.0.2.apk", MicroGRelease.pick(release(), "x86_64")?.apkUrl)
+    }
+
+    @Test fun acceptsARenamedRepository() {
+        val url = "https://github.com/MorpheApp/nouveau-nom/releases/download/8.0.2/microg-8.0.2.apk"
+        assertEquals(url, MicroGRelease.pick(release(listOf(asset("microg-8.0.2.apk", url = url))), "arm64-v8a")?.apkUrl)
     }
 
     @Test fun refusesFilesWithoutDigestOrFromElsewhere() {
-        assertNull(MicroGRelease.pick(release(listOf(asset("microg-7.6.2.apk", digest = null))), "arm64-v8a"))
-        assertNull(MicroGRelease.pick(release(listOf(asset("microg-7.6.2.apk", url = "https://example.com/microg-7.6.2.apk"))), "arm64-v8a"))
-        assertNull(MicroGRelease.pick(release(listOf(asset("microg-7.6.2.apk", url = "https://github.com/autre/MicroG-RE/releases/download/7.6.2/microg-7.6.2.apk"))), "arm64-v8a"))
+        assertNull(MicroGRelease.pick(release(listOf(asset("microg-8.0.2.apk", digest = null))), "arm64-v8a"))
+        assertNull(MicroGRelease.pick(release(listOf(asset("microg-8.0.2.apk", url = "https://example.com/microg-8.0.2.apk"))), "arm64-v8a"))
+        assertNull(MicroGRelease.pick(release(listOf(asset("microg-8.0.2.apk", url = "https://github.com/autre/morphe-microg/releases/download/8.0.2/microg-8.0.2.apk"))), "arm64-v8a"))
     }
 
     @Test fun trustsOnlyTheExpectedSigner() {

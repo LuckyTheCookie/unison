@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { tr } from "../i18n";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
@@ -34,7 +35,7 @@
     <div class="room"><div class="arts">
       <div class="d1"><Shape shape={decor[0]} color="var(--md-primary-container)" spin={-60} /></div>
       <div class="d2"><Shape shape={decor[1]} color="var(--md-tertiary-container)" spin={30} /></div>
-      <div class="pic"><Shape shape={shapeFor(t?.id ?? "")}><Art src={t?.cover} size={800} zoom={1.12} /></Shape></div>
+      <div class="pic"><Shape shape={shapeFor(t?.id ?? "")}><Art src={clipCovers.of(t)} size={800} zoom={1.12} /></Shape></div>
     </div></div>
     <div class="ttl">
       <div><h1 class="clamp2" class:long={(t?.title.length ?? 0) > 18}>{t?.title ?? ""}</h1><p class="ellipsis">{t?.artist ?? ""}{#if t?.album}&nbsp;· {t.album}{/if}</p></div>

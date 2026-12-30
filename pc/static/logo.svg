@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a0b3d"/><stop offset=".55" stop-color="#3a0f5c"/><stop offset="1" stop-color="#0e1f4a"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="50" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff4fa3" stop-opacity=".333"/><stop offset="1" stop-color="#45c8ff" stop-opacity=".133"/>
+    </linearGradient>
+    <linearGradient id="a" x1="31" y1="39" x2="61" y2="69" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff6fb5"/><stop offset="1" stop-color="#b36bff"/>
+    </linearGradient>
+    <linearGradient id="b" x1="47" y1="39" x2="77" y2="69" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7fd8ff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="18" y="18" width="72" height="72" rx="17"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M0 0h108v108H0z" fill="url(#bg)"/>
+    <path d="M-10 70C20 40 50 95 118 55V118H-10Z" fill="url(#wave)"/>
+  </g>
+  <circle cx="46" cy="54" r="15" fill="none" stroke="url(#a)" stroke-width="5"/>
+  <circle cx="62" cy="54" r="15" fill="none" stroke="url(#b)" stroke-width="5"/>
+</svg>
