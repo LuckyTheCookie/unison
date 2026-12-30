@@ -207,9 +207,28 @@ object Karaoke {
         lines = lyrics.lines.map { line ->
             val words = line.words ?: return@map line
             val clean = trimmed(words) ?: return@map line.copy(text = "", words = null)
-            line.copy(text = clean.joinToString("") { it.text }, words = clean)
+            anchored(line.copy(text = clean.joinToString("") { it.text }, words = clean))
         },
     )
+
+    /**
+     * Certaines sources étirent le premier mot d'une ligne sur tout l'instrumental qui la précède (ou le placent
+     * loin avant le reste) : la ligne s'allume alors une minute trop tôt. Ce mot est recalé juste avant le deuxième,
+     * et la ligne commence avec lui.
+     */
+    fun anchored(line: LyricLine): LyricLine {
+        val words = line.words ?: return line
+        val first = words.getOrNull(0) ?: return line
+        val second = words.getOrNull(1) ?: return line
+        val length = first.endMs - first.startMs
+        if (length <= LONG_WORD_MS && second.startMs - first.endMs <= WORD_GAP_MS) return line
+        val start = (second.startMs - length.coerceIn(1, ANCHORED_WORD_MS)).coerceAtLeast(first.startMs)
+        return line.copy(timeMs = start, words = listOf(first.copy(startMs = start, endMs = second.startMs)) + words.drop(1))
+    }
+
+    private const val LONG_WORD_MS = 8_000L
+    private const val WORD_GAP_MS = 4_000L
+    private const val ANCHORED_WORD_MS = 600L
 
     /** Poids d'un mot : à peu près le temps qu'il faut pour le chanter (un idéogramme vaut une syllabe). */
     fun weight(text: String): Float = text.sumOf { c ->
@@ -231,7 +250,8 @@ object Karaoke {
     fun complete(lyrics: Lyrics): Lyrics {
         if (!lyrics.synced) return lyrics
         val lines = lyrics.lines
-        val out = lines.mapIndexed { i, line ->
+        val out = lines.mapIndexed { i, original ->
+            val line = anchored(original)
             val next = lines.drop(i + 1).firstOrNull { it.timeMs > line.timeMs }?.timeMs
             val words = line.words
             if (words != null) {

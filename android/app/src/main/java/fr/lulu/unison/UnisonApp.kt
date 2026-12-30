@@ -46,6 +46,7 @@ import fr.lulu.unison.playback.ListenCounter
 import fr.lulu.unison.playback.ListLauncher
 import fr.lulu.unison.playback.PlaybackController
 import fr.lulu.unison.session.SessionManager
+import fr.lulu.unison.source.AudioTwin
 import fr.lulu.unison.source.ImportedSource
 import fr.lulu.unison.source.ResolverSettings
 import fr.lulu.unison.source.SourceHub
@@ -154,6 +155,8 @@ class AppGraph(private val app: Application) {
     /** La musique des dossiers du téléphone choisis par l'utilisateur. */
     val localMusic = LocalMusic(File(app.filesDir, "local"), MediaStoreAudio(app))
     private val localChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Version audio des clips, pour le son comme pour les paroles. */
+    private val audioTwin = AudioTwin { q -> catalog.search(q, SearchFilter.SONGS).filterIsInstance<SongItem>().map { it.track } }
     /** Résolution des flux : les sources activées dans les réglages, dans leur ordre, puis YouTube Music. */
     val resolver = SourceResolver(
         youtube = YouTubeSource(youtube, catalog),
@@ -165,6 +168,7 @@ class AppGraph(private val app: Application) {
         },
         shared = { sessions.snapshot.value.shared },
         localUri = localMusic::uri,
+        audioOf = audioTwin::of,
     )
     val library = Library(app)
     /** Chaque écoute, datée : la matière des Wrapped (mensuels et annuel). */
@@ -246,7 +250,7 @@ class AppGraph(private val app: Application) {
     val smallWindow = MutableStateFlow(false)
     /** D'où vient la file en cours (playlist, album…), pour l'historique et l'accueil. */
     val nowPlaying = NowPlayingContext(File(app.noBackupFilesDir, "now-playing.json"))
-    val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics"))
+    val lyrics = LyricsRepository(http, File(app.filesDir, "offline/lyrics"), audioTwin::of)
     val sessions = SessionManager(app, prefs)
     /** Base partagée par le cache de lecture et celui des téléchargements. */
     private val mediaDb = StandaloneDatabaseProvider(app)

@@ -89,6 +89,8 @@ class SourceResolver(
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Adresse du fichier d'un titre des dossiers du téléphone, ou null s'il n'est pas sur celui-ci. */
     private val localUri: (id: String) -> String? = { null },
+    /** Version audio d'un clip (voir [AudioTwin]), ou null s'il n'y en a pas. */
+    private val audioOf: suspend (Track) -> Track? = { null },
 ) : StreamResolver {
     private class Match(val trackId: String?, val until: Long)
     private class Found(val source: MusicSource, val trackId: String, val info: StreamInfo)
@@ -110,6 +112,11 @@ class SourceResolver(
     override val ranking get() = settings().sources
 
     override suspend fun resolve(ref: TrackRef, request: StreamRequest, purpose: StreamResolver.Purpose): StreamInfo {
+        val twin = if (ref.clip) audioOf(Track(ref.id, ref.title, ref.artist, ref.album, durationMs = ref.durationMs)) else null
+        // Le titre garde son identifiant (favoris, file, cache des correspondances) ; seul l'audio change.
+        val youtubeId = twin?.id ?: ref.id
+        @Suppress("NAME_SHADOWING")
+        val ref = if (twin == null) ref else ref.copy(title = twin.title, artist = twin.artist, durationMs = twin.durationMs)
         val s = settings()
         val budget = if (purpose == StreamResolver.Purpose.DOWNLOAD) DOWNLOAD_BUDGET_MS else PLAY_BUDGET_MS
         if (LocalTrackId.isLocal(ref.id)) return resolveLocal(ref, request, purpose, budget)
@@ -162,13 +169,13 @@ class SourceResolver(
             if (!s.fallbackToYouTube) throw StreamUnavailableException(tr(R.string.track_missing_from_your_sources))
         }
         val info = try {
-            youtube.stream(ref.id, request)
+            youtube.stream(youtubeId, request)
         } catch (e: AgeRestrictedException) {
             // Réservé aux adultes sur YouTube : une source l'a peut-être, on les laisse répondre tout de suite.
             val f = attempt(budget) { findFirst(sources, ref, request) } ?: throw e
             return served(ref.id, f.source, f.trackId, f.info)
         }
-        return served(ref.id, youtube, ref.id, info ?: throw StreamUnavailableException(tr(R.string.track_unavailable)))
+        return served(ref.id, youtube, youtubeId, info ?: throw StreamUnavailableException(tr(R.string.track_unavailable)))
     }
 
     /**

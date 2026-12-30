@@ -39,6 +39,12 @@ fn word_lyrics(lines: Vec<LyricLine>, source: &str) -> Lyrics {
     Lyrics { lines, synced: true, source: source.into(), word_synced: ws }
 }
 
+/// QQ Music met les auteurs en première ligne (« Tate McRae/Ryan Tedder/… »).
+fn is_credits(text: &str) -> bool {
+    let names: Vec<&str> = text.split('/').collect();
+    names.len() >= 3 && names[1..].iter().all(|n| n.starts_with(|c: char| !c.is_whitespace())) && !names[0].ends_with(char::is_whitespace)
+}
+
 // ---------- TTML (Apple Music) ----------
 
 pub mod ttml {
@@ -193,6 +199,9 @@ impl Providers {
             }
         }
         lines.sort_by_key(|l| l.time_ms);
+        if lines.first().is_some_and(|l| is_credits(&l.text)) {
+            lines.remove(0);
+        }
         (enough(&lines) && fits_duration(&lines, t)).then(|| word_lyrics(lines, "LyricsPlus"))
     }
 
