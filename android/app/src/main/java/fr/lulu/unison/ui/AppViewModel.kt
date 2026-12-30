@@ -1216,7 +1216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun join(info: JoinInfo, over: ClientTransport? = null) {
         if (_busy.value is Busy.Joining) return
         // Lien perdu ou invité retiré : rouvrir la même invitation doit faire revenir dans la session.
-        if (joinInfo.value?.sessionId == info.sessionId && linkStatus.value !is LinkStatus.Lost) return
+        if (joinInfo.value?.sessionId == info.sessionId && linkStatus.value == LinkStatus.Connected) return
         _busy.value = Busy.Joining(info.hostName)
         viewModelScope.launch {
             asking?.cancelAndJoin()

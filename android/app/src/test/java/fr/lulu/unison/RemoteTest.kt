@@ -77,6 +77,8 @@ class RemoteTest {
     /** Un faux serveur temps réel : accepte les canaux et relaie les diffusions aux autres connexions. */
     private class Relay : WebSocketListener() {
         val sockets = CopyOnWriteArrayList<WebSocket>()
+        /** Coupe la connexion de celui qui confie sa lecture, une fois, sans rien relayer. */
+        @Volatile var cutNextTransfer = false
 
         override fun onOpen(webSocket: WebSocket, response: Response) { sockets.add(webSocket) }
 
@@ -84,7 +86,11 @@ class RemoteTest {
             val v = Json.parseToJsonElement(text).jsonObject
             when (v["event"]!!.jsonPrimitive.content) {
                 "phx_join" -> webSocket.send("""{"topic":${v["topic"]},"event":"phx_reply","payload":{"status":"ok","response":{}},"ref":${v["ref"]}}""")
-                "broadcast" -> sockets.filter { it !== webSocket }.forEach { it.send(text) }
+                "broadcast" -> if (cutNextTransfer && "\"transfer\"" in text) {
+                    cutNextTransfer = false
+                    sockets.remove(webSocket)
+                    webSocket.cancel()
+                } else sockets.filter { it !== webSocket }.forEach { it.send(text) }
             }
         }
     }
@@ -192,6 +198,38 @@ class RemoteTest {
                 phone.choose(null, phonePlayer)
                 assertEquals("b" to true, phonePlayer.current())
                 while (pcPlayer.current() != "b" to false) delay(25)
+            }
+        } finally {
+            jobs.forEach { it.cancelAndJoin() }
+            relay.sockets.forEach { it.close(1000, null) }
+            server.close()
+        }
+    }
+
+    /** La connexion tombe juste quand on choisit l'autre appareil : la musique y arrive à la connexion suivante. */
+    @Test fun aTransferSurvivesADroppedConnection() = runBlocking {
+        val relay = Relay()
+        val server = MockWebServer()
+        repeat(3) { server.enqueue(MockResponse.Builder().webSocketUpgrade(relay).build()) }
+        server.start()
+        val url = server.url("/").toString().trimEnd('/')
+        val file = File(tmp.root, "account.json")
+        file.writeText("""{"userId":"user-1","email":"a@b.c","accessToken":"t","refreshToken":"r","expiresAt":4000000000000}""")
+        val http = OkHttpClient()
+        fun remote(id: String) = Remote(Account(file, http, url, "key"), http, id, id, url, "key")
+        val pc = remote("pc")
+        val phone = remote("phone")
+        val pcPlayer = Fake()
+        val phonePlayer = Fake(Resume.Playing(track, 1_000, true))
+        val jobs = listOf(launch { pc.run(pcPlayer) }, launch { phone.run(phonePlayer) })
+        try {
+            withTimeout(15_000) {
+                while (phone.devices.value.none { it.id == "pc" && it.pickable }) delay(25)
+                relay.cutNextTransfer = true
+                phone.choose("pc", phonePlayer)
+                while (pcPlayer.current() != "a" to true) delay(25)
+                assertFalse(relay.cutNextTransfer)
+                assertEquals("a" to false, phonePlayer.current())
             }
         } finally {
             jobs.forEach { it.cancelAndJoin() }

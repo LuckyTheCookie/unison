@@ -407,7 +407,13 @@ class Importer(
             ImportReport(favorites.size, counts, notFound, ignored, failed)
         }
         if (plan.artists.isNotEmpty()) _state.value = ImportUi.Running(name, done, total, found, artists = true)
-        val (followed, missingArtists) = runCatching { followArtists(plan.artists) }.getOrElse { 0 to plan.artists.map { it.name } }
+        val (followed, missingArtists) = try {
+            followArtists(plan.artists)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            0 to plan.artists.map { it.name }
+        }
         // Tout s'est bien passé : rien à reprendre (sauf si des recherches ont échoué faute de réseau).
         if (report.failed == 0) withContext(Dispatchers.IO) { pendingCsv.delete(); pendingName.delete(); matchesFile.delete() }
         _state.value = ImportUi.Finished(name, report.copy(artists = followed, artistsNotFound = missingArtists, failedLists = failedLists))
