@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { player } from "../player.svelte";
   import type { LyricLine } from "../types";
+  import { joinSyllables } from "../lyricWords";
   import { Mic2 } from "@lucide/svelte";
 
   /** Vrai quand les paroles sont à l'écran. */
@@ -93,7 +94,7 @@
       {:else}
         <button class="line" class:active={i === active} class:past={lyr.synced && i < active} class:plain={!lyr.synced} data-i={i}
           onclick={() => lyr.synced && player.seek(line.timeMs)}>
-          {#if line.words}{#each line.words as w}<span class="w"><span>{w.text}</span><span class="hi" aria-hidden="true">{w.text}</span></span>{/each}{:else}<span class="lw"><span>{line.text}</span><span class="hi" aria-hidden="true">{line.text}</span></span>{/if}
+          {#if line.words}{#each joinSyllables(line.words) as word}<span class="word">{#each word as w}<span class="w"><span>{w.text}</span><span class="hi" aria-hidden="true">{w.text}</span></span>{/each}</span>{/each}{:else}<span class="lw"><span>{line.text}</span><span class="hi" aria-hidden="true">{line.text}</span></span>{/if}
         </button>
       {/if}
     {/each}
@@ -118,6 +119,8 @@
      d'une grille : en position absolue, WebKitGTK décalait la copie blanche et le texte gris dépassait dessous. */
   .w, .lw { display: inline-grid; white-space: pre-wrap; color: rgba(255,255,255,0.55); --p: 0%; }
   .lw { display: grid; }
+  /* Chaque syllabe est sa propre boîte : sans ça, la ligne se coupait au milieu d'un mot. */
+  .word { white-space: nowrap; }
   .w > span, .lw > span { grid-area: 1 / 1; }
   .hi { color: #fff; pointer-events: none; clip-path: inset(-0.6em calc(100% - var(--p)) -0.6em -0.6em); }
   .line.past .w, .line.plain .w, .line.past .lw, .line.plain .lw { --p: 100%; }
