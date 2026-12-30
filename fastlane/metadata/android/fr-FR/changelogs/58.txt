@@ -1,0 +1,1 @@
+Version 4.1 : l’app parle aussi allemand et italien, les clips jouent la chanson avec des paroles calées, et le style Material a trois barres d’onglets au choix. Corrige aussi les paroles d’une autre chanson, la lecture pendant une coupure réseau, les sessions à plusieurs et la synchro des playlists.
