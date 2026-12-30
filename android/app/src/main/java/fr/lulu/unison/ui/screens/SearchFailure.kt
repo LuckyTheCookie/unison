@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -40,7 +41,8 @@ fun SearchFailure(error: String, bottom: PaddingValues, onRetry: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Le clavier cacherait la moitié de ce qu'il faut capturer.
     val focus = LocalFocusManager.current
-    LaunchedEffect(error) { focus.clearFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(error) { keyboard?.hide(); focus.clearFocus() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp).padding(bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
