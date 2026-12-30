@@ -229,6 +229,8 @@
     <string name="unreachable">Unreachable</string>
     <string name="no_manifest_at_this_address_manifest">No manifest at this address (“/manifest.json” not found)</string>
     <string name="search_refused">Search refused</string>
+    <string name="send_a_screenshot_of_this_error">Please send me a screenshot of this error.</string>
+    <string name="share_the_full_log">Share the full log</string>
     <string name="search_failed">Search failed</string>
     <string name="this_source_requires_another_apps_own">This source requires another app’s own authentication: it isn’t compatible with Unison</string>
 

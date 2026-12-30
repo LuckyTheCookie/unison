@@ -228,6 +228,8 @@
     <string name="unreachable">Injoignable</string>
     <string name="no_manifest_at_this_address_manifest">Aucun manifest à cette adresse (« /manifest.json » introuvable)</string>
     <string name="search_refused">Recherche refusée</string>
+    <string name="send_a_screenshot_of_this_error">S’il vous plaît, envoyez-moi une capture d’écran avec cette erreur.</string>
+    <string name="share_the_full_log">Partager le journal complet</string>
     <string name="search_failed">Recherche impossible</string>
     <string name="this_source_requires_another_apps_own">Cette source exige l\'authentification propre à une autre application : elle n\'est pas compatible avec Unison</string>
 
