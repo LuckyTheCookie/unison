@@ -2,11 +2,8 @@ package fr.lulu.unison.ui.screens
 
 import fr.lulu.unison.ui.theme.expressive
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.text.font.FontWeight
-import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -316,23 +313,6 @@ private fun Origin(vm: AppViewModel, sleepLabel: String?, onTimer: () -> Unit, o
     }
 }
 
-/** Material 3 : à chaque nouveau titre, les lettres passent de maigres à très grasses, par paliers de la police. */
-@Composable
-private fun swellingWeight(key: String, style: TextStyle): FontWeight {
-    val full = style.fontWeight?.weight ?: 400
-    val reduce = LocalReduceMotion.current
-    val weight = remember { Animatable(full.toFloat()) }
-    val last = remember { arrayOf(key) }
-    LaunchedEffect(key) {
-        if (last[0] == key || reduce) return@LaunchedEffect
-        last[0] = key
-        weight.snapTo(200f)
-        weight.animateTo(full.toFloat(), spring(dampingRatio = 1f, stiffness = 60f))
-    }
-    val step by remember { derivedStateOf { (weight.value / 100f).roundToInt().coerceIn(2, 9) * 100 } }
-    return FontWeight(minOf(step, full))
-}
-
 /** Titre et artiste, cœur et menu. Toucher l'artiste ouvre sa page. */
 @Composable
 private fun TitleRow(track: Track, vm: AppViewModel, title: TextStyle, artist: TextStyle, onMenu: () -> Unit, onLeave: () -> Unit) {
@@ -345,7 +325,7 @@ private fun TitleRow(track: Track, vm: AppViewModel, title: TextStyle, artist: T
         Column(Modifier.weight(1f)) {
             // Un titre trop long défile ; avec « Réduire les animations », il est coupé.
             Text(
-                track.title, style = if (expressive) title.copy(fontWeight = swellingWeight(track.id, title)) else title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                track.title, style = title, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (LocalReduceMotion.current) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = 3_000, initialDelayMillis = 2_000),
             )
             Row(
