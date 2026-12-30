@@ -11,6 +11,8 @@ use unison_core::model::Track;
 
 const MAX_KNOWN: usize = 2_000;
 const MAX_SEARCHES: usize = 3;
+/// Au-delà, ce n'est plus la même chanson avec quelques scènes en plus.
+const MAX_GAP_MS: i64 = 90_000;
 
 /// Un clip a pour pochette une image de la vidéo, une chanson celle de son album.
 pub fn is_clip(t: &Track) -> bool {
@@ -58,15 +60,31 @@ impl Clips {
 
     /// La chanson de `clip`, ou `None`. Une panne de réseau n'est pas retenue.
     pub async fn song(&self, yt: &InnerTube, clip: &Track) -> Result<Option<Track>> {
-        if is_clip(clip) { self.find(yt, clip).await } else { Ok(None) }
-    }
-
-    async fn find(&self, yt: &InnerTube, clip: &Track) -> Result<Option<Track>> {
+        if !is_clip(clip) {
+            return Ok(None);
+        }
         if let Some(k) = self.known(clip) {
             return Ok(k);
         }
         let _turn = self.searches.acquire().await;
-        // Trouvée par une autre demande pendant l'attente.
+        self.find(yt, clip).await
+    }
+
+    /// Vrai si une chanson est peut-être à jouer à la place de `t` : un clip, ou un titre que sa radio a trahi.
+    pub fn may_have_audio(&self, t: &Track) -> bool {
+        is_clip(t) || self.known(t).flatten().is_some()
+    }
+
+    /// La chanson à jouer à la place de `clip`. Sans attendre son tour derrière les pochettes de l'accueil.
+    pub async fn audio(&self, yt: &InnerTube, clip: &Track) -> Result<Option<Track>> {
+        if !self.may_have_audio(clip) {
+            return Ok(None);
+        }
+        let close = |s: &Track| clip.duration_ms <= 0 || s.duration_ms <= 0 || (clip.duration_ms - s.duration_ms).abs() <= MAX_GAP_MS;
+        Ok(self.find(yt, clip).await?.filter(close))
+    }
+
+    async fn find(&self, yt: &InnerTube, clip: &Track) -> Result<Option<Track>> {
         if let Some(k) = self.known(clip) {
             return Ok(k);
         }

@@ -62,3 +62,10 @@ fn public_alternatives_exclude_the_original_and_wrong_recordings() {
     ];
     assert_eq!(alternate_ids(&original, hits.into_iter()), ["first", "second"]);
 }
+
+#[test]
+fn another_part_or_a_rerecording_is_another_song() {
+    let same = |a: &str, b: &str| score(&t(a, "A", 0), &t(b, "A", 0)).is_some();
+    assert!(!same("Love Story", "Love Story (Taylor's Version)") && !same("Song (Part 1)", "Song (Part II)") && !same("Sonate - I. Allegro", "Sonate - II. Andante"));
+    assert!(same("Song (Pt. 2)", "Song - Part Two") && same("Song (From \"Film Vol. 2\")", "Song") && same("Song (Remastered 2011)", "Song"));
+}

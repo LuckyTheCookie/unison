@@ -17,6 +17,19 @@ static FEAT_FR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(\s[-–]|,)
 static ARTIST_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*(,|&|;|/|\bx\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\band\b|\bet\b)\s*").unwrap());
 static NON_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^\p{L}\p{N}]+").unwrap());
 
+static NUMBER_WORDS: [[&str; 2]; 5] = [["one", "un"], ["two", "deux"], ["three", "trois"], ["four", "quatre"], ["five", "cinq"]];
+/// « II. Andante », « 2. Andante » ; pas « 2.0 ».
+static LEADING_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\d{1,2}|[IVX]+)[.:](?:\D|$)").unwrap());
+/// Sur un texte normalisé : « part 2 », « pts 1 5 », « vol 3 »…
+static PART: LazyLock<Regex> = LazyLock::new(|| {
+    let n = r"(\d{1,2}|[ivx]+|one|un|two|deux|three|trois|four|quatre|five|cinq)\b";
+    Regex::new(&format!(r"\b(?:parts?|pts?|parties?|vol|volume|acte?|movements?|mouvements?|mvt)\s*{n}(?:\s+(?:(?:and|et|to|a)\s+)?{n})?")).unwrap()
+});
+/// « 2nd movement », « 2eme partie ».
+static ORDINAL_PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(\d{1,2})(?:st|nd|rd|th|ere?|re|e|eme|nde?)\s+(?:part|partie|acte?|movement|mouvement|mvt)\b").unwrap());
+static ALBUM_CONTEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:from|soundtrack|ost|extrait|tire|bande originale)\b").unwrap());
+static RERECORDING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:taylor ?s version|re ?record(?:ed|ing))\b").unwrap());
+
 pub fn normalize(s: &str) -> String {
     let plain: String = s.to_lowercase().nfkd().filter(|c| !is_combining_mark(*c)).collect();
     NON_WORD.replace_all(&plain, " ").trim().to_string()
@@ -71,6 +84,42 @@ fn version_words(title: &str) -> BTreeSet<&'static str> {
     out
 }
 
+/// Numéros de partie, volume, acte ou mouvement dans ce que [`base_title`] laisse de côté ; pas le volume d'un album ou
+/// d'un film cité (« From … Vol. 2 »).
+fn part_numbers(title: &str) -> BTreeSet<u32> {
+    let rest = BRACKETS.replace_all(title, " ").into_owned();
+    let dropped = BRACKETS.find_iter(title).map(|m| m.as_str().trim_matches(|c| "()[]{}".contains(c))).chain(rest.split(" - ").skip(1));
+    let mut out = BTreeSet::new();
+    for part in dropped {
+        if let Some(c) = LEADING_NUMBER.captures(part) {
+            out.insert(number(&c[1].to_lowercase()));
+        }
+        let text = normalize(part);
+        let text = ALBUM_CONTEXT.split(&text).next().unwrap_or("");
+        for c in PART.captures_iter(text) {
+            out.extend(c.iter().skip(1).flatten().map(|m| number(m.as_str())));
+        }
+        out.extend(ORDINAL_PART.captures_iter(text).map(|c| number(&c[1])));
+    }
+    out
+}
+
+/// « 4 », « iv » ou « four » → 4.
+fn number(s: &str) -> u32 {
+    if let Ok(n) = s.parse() {
+        return n;
+    }
+    if let Some(i) = NUMBER_WORDS.iter().position(|w| w.contains(&s)) {
+        return i as u32 + 1;
+    }
+    let digits: Vec<i32> = s.chars().map(|c| match c { 'i' => 1, 'v' => 5, _ => 10 }).collect();
+    digits.iter().enumerate().map(|(i, d)| if digits.get(i + 1).is_some_and(|n| d < n) { -d } else { *d }).sum::<i32>().max(0) as u32
+}
+
+fn is_rerecording(title: &str) -> bool {
+    RERECORDING.is_match(&normalize(title))
+}
+
 fn artists(raw: &str) -> Vec<String> {
     ARTIST_SEP.split(raw).map(normalize).filter(|a| !a.is_empty()).collect()
 }
@@ -84,6 +133,9 @@ pub fn score(a: &Track, b: &Track) -> Option<i64> {
     let clean = |t: &str| normalize(&base_title(t));
     let title = clean(&a.title);
     if title.is_empty() || title != clean(&b.title) || version_words(&a.title) != version_words(&b.title) {
+        return None;
+    }
+    if part_numbers(&a.title) != part_numbers(&b.title) || is_rerecording(&a.title) != is_rerecording(&b.title) {
         return None;
     }
     let (x, y) = (artists(&a.artist), artists(&b.artist));

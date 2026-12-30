@@ -143,6 +143,7 @@ pub async fn host_start(c: &Controller) -> Result<JoinInfo, String> {
         c.st.lock().unwrap().role = Role::Host;
     }
     change_members(c, |s| s.transport = TransportKind::Lan);
+    c.settle_clip();
     let st = status(c);
     (c.ui)(UiEvent::Together { status: st });
 
