@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { afterNavigate } from "$app/navigation";
   import * as api from "../api";
   import Icon from "./Icon.svelte";
@@ -39,19 +40,19 @@
   }
 
   const actions: [string, IconName, () => void][] = [
-    ["Lire", "play_arrow", () => run((t) => player.playAll(t))],
-    ["Lire ensuite", "queue_play_next", () => run((t) => player.cmd({ t: "addMany", tracks: t, playNext: true }), (n) => `${titres(n)} à la suite`)],
-    ["Ajouter à la file", "queue_music", () => run((t) => player.cmd({ t: "addMany", tracks: t }), (n) => `${titres(n)} dans la file`)],
-    ["Ajouter aux favoris", "favorite", () => run(async (t) => { await api.addFavorites(t); await player.refreshFavorites(); }, (n) => `${titres(n)} dans les favoris`)],
-    ["Télécharger", "download", () => run((t) => player.download(t))],
+    [tr("Lire"), "play_arrow", () => run((t) => player.playAll(t))],
+    [tr("Lire ensuite"), "queue_play_next", () => run((t) => player.cmd({ t: "addMany", tracks: t, playNext: true }), (n) => tr("{tracks} à la suite", { tracks: titres(n) }))],
+    [tr("Ajouter à la file"), "queue_music", () => run((t) => player.cmd({ t: "addMany", tracks: t }), (n) => tr("{tracks} dans la file", { tracks: titres(n) }))],
+    [tr("Ajouter aux favoris"), "favorite", () => run(async (t) => { await api.addFavorites(t); await player.refreshFavorites(); }, (n) => tr("{tracks} dans les favoris", { tracks: titres(n) }))],
+    [tr("Télécharger"), "download", () => run((t) => player.download(t))],
   ];
 </script>
 
 <svelte:window onkeydown={key} />
 
 {#if selection.count}
-  <div class="sel" role="toolbar" aria-label="Actions sur la sélection">
-    <button class="m3-round" onclick={() => selection.clear()} aria-label="Annuler la sélection" title="Annuler (Échap)"><Icon name="close" /></button>
+  <div class="sel" role="toolbar" aria-label={tr("Actions sur la sélection")}>
+    <button class="m3-round" onclick={() => selection.clear()} aria-label={tr("Annuler la sélection")} title={tr("Annuler (Échap)")}><Icon name="close" /></button>
     <b>{titres(selection.count)}</b>
     {#each actions as [label, icon, act]}<button class="m3-round" onclick={act} aria-label={label} title={label}><Icon name={icon} /></button>{/each}
     <PlaylistPicker tracks={selection.tracks()} onchoose={() => selection.clear()} above />

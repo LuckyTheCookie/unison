@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { untrack } from "svelte";
   import { player } from "../player.svelte";
   import type { LyricLine } from "../types";
@@ -81,11 +82,11 @@
   function userScroll() { userUntil = performance.now() + 3500; }
 </script>
 
-<div class="lyrics" bind:this={box} onwheel={userScroll} ontouchmove={userScroll} role="region" aria-label="Paroles">
+<div class="lyrics" bind:this={box} onwheel={userScroll} ontouchmove={userScroll} role="region" aria-label={tr("Paroles")}>
   {#if player.lyricsState === "loading"}
-    <div class="state"><div class="dots"><i></i><i></i><i></i></div>Recherche des paroles…</div>
+    <div class="state"><div class="dots"><i></i><i></i><i></i></div>{tr("Recherche des paroles…")}</div>
   {:else if player.lyricsState === "none" || !lyr}
-    <div class="state"><Mic2 size={34} />Pas de paroles pour ce titre</div>
+    <div class="state"><Mic2 size={34} />{tr("Pas de paroles pour ce titre")}</div>
   {:else}
     <div class="pad"></div>
     {#each lyr.lines as line, i (i)}
@@ -98,7 +99,7 @@
         </button>
       {/if}
     {/each}
-    <div class="src muted">Paroles · {lyr.source}</div>
+    <div class="src muted">{tr("Paroles · {source}", { source: lyr.source })}</div>
     <div class="pad"></div>
   {/if}
 </div>

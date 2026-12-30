@@ -10,6 +10,7 @@
   import Toasts from "$lib/components/Toasts.svelte";
   import ResumeBanner from "$lib/components/ResumeBanner.svelte";
   import UpdateBanner from "$lib/components/UpdateBanner.svelte";
+  import { choice } from "$lib/i18n/choice.svelte";
   import { player } from "$lib/player.svelte";
   import { page } from "$app/state";
   import { look } from "$lib/m3/look.svelte";
@@ -37,34 +38,37 @@
 
 <svelte:window onkeydown={key} />
 
-{#if look.material}
-  <Shell>
-    {#key page.url.pathname}
-      {#if Material}<div class="view m3-view"><div class="m3-in"><Material /></div></div>{:else}<div class="view">{@render children()}</div>{/if}
-    {/key}
-  </Shell>
-  <Menu />
-  <MaterialSelection />
-{:else}
-  <div class="ambient"></div>
-  <Sidebar />
-  <main>
-    {#key page.url.pathname}
-      <div class="view">{@render children()}</div>
-    {/key}
-  </main>
-  <div class="fade"></div>
-  <PlayerBar />
-  <NowPlaying />
-  <ContextMenu />
-  <SelectionBar />
-{/if}
-<ResumeBanner />
-<Toasts />
-<UpdateBanner />
-{#if player.snap.blind}
-  {#if look.material}<Arena game={player.snap.blind} />{:else}<SharedBlind game={player.snap.blind} />{/if}
-{/if}
+<!-- Les textes sont lus une fois : tout est redessiné quand la langue change. -->
+{#key choice.shown}
+  {#if look.material}
+    <Shell>
+      {#key page.url.pathname}
+        {#if Material}<div class="view m3-view"><div class="m3-in"><Material /></div></div>{:else}<div class="view">{@render children()}</div>{/if}
+      {/key}
+    </Shell>
+    <Menu />
+    <MaterialSelection />
+  {:else}
+    <div class="ambient"></div>
+    <Sidebar />
+    <main>
+      {#key page.url.pathname}
+        <div class="view">{@render children()}</div>
+      {/key}
+    </main>
+    <div class="fade"></div>
+    <PlayerBar />
+    <NowPlaying />
+    <ContextMenu />
+    <SelectionBar />
+  {/if}
+  <ResumeBanner />
+  <Toasts />
+  <UpdateBanner />
+  {#if player.snap.blind}
+    {#if look.material}<Arena game={player.snap.blind} />{:else}<SharedBlind game={player.snap.blind} />{/if}
+  {/if}
+{/key}
 
 <style>
   .ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none;

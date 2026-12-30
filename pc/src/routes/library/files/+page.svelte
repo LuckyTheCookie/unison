@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -52,11 +53,11 @@
 
 <div class="page">
   <div class="page-head">
-    <h1>Mes fichiers</h1>
+    <h1>{tr("Mes fichiers")}</h1>
     {#if view?.tracks.length}
       <div class="acts">
-        <button class="btn primary" onclick={() => player.playAll(shown, false, ctx)} disabled={!shown.length}><Play size={18} fill="currentColor" />Lire</button>
-        <button class="btn" onclick={() => player.playAll(shown, true, ctx)} disabled={!shown.length}><Shuffle size={17} />Aléatoire</button>
+        <button class="btn primary" onclick={() => player.playAll(shown, false, ctx)} disabled={!shown.length}><Play size={18} fill="currentColor" />{tr("Lire")}</button>
+        <button class="btn" onclick={() => player.playAll(shown, true, ctx)} disabled={!shown.length}><Shuffle size={17} />{tr("Aléatoire")}</button>
       </div>
     {/if}
   </div>
@@ -64,35 +65,35 @@
   {#if view}
     <div class="folders">
       {#each view.folders as f (f)}
-        <span class="chip">{f}<button onclick={() => call("local_remove_folder", { path: f })} aria-label="Retirer le dossier {f}" title="Retirer (les fichiers restent sur le disque)"><X size={14} /></button></span>
+        <span class="chip">{f}<button onclick={() => call("local_remove_folder", { path: f })} aria-label={tr("Retirer le dossier {folder}", { folder: f })} title={tr("Retirer (les fichiers restent sur le disque)")}><X size={14} /></button></span>
       {/each}
       {#each view.excluded as f (f)}
-        <span class="chip off">Ignoré : {f}<button onclick={() => call("local_include_folder", { path: f })} aria-label="Ne plus ignorer {f}" title="Ne plus ignorer"><X size={14} /></button></span>
+        <span class="chip off">{tr("Ignoré : {folder}", { folder: f })}<button onclick={() => call("local_include_folder", { path: f })} aria-label={tr("Ne plus ignorer {folder}", { folder: f })} title={tr("Ne plus ignorer")}><X size={14} /></button></span>
       {/each}
     </div>
     <div class="tools">
-      <button class="btn" onclick={() => choose("local_add_folder", "Dossier de musique à ajouter")} disabled={busy}><FolderPlus size={17} />Ajouter un dossier</button>
+      <button class="btn" onclick={() => choose("local_add_folder", tr("Dossier de musique à ajouter"))} disabled={busy}><FolderPlus size={17} />{tr("Ajouter un dossier")}</button>
       {#if view.folders.length}
-        <button class="btn ghost" onclick={() => choose("local_exclude_folder", "Sous-dossier à ignorer")} disabled={busy}><FolderMinus size={17} />Ignorer un sous-dossier</button>
-        <button class="btn ghost" onclick={() => call("local_scan")} disabled={busy}><RefreshCw size={16} />{busy ? "Analyse…" : "Actualiser"}</button>
+        <button class="btn ghost" onclick={() => choose("local_exclude_folder", tr("Sous-dossier à ignorer"))} disabled={busy}><FolderMinus size={17} />{tr("Ignorer un sous-dossier")}</button>
+        <button class="btn ghost" onclick={() => call("local_scan")} disabled={busy}><RefreshCw size={16} />{busy ? tr("Analyse…") : tr("Actualiser")}</button>
       {/if}
       {#if view.hidden}
-        <button class="btn ghost" onclick={() => call("local_restore")}>Réafficher {plural(view.hidden, "titre retiré", "titres retirés")}</button>
+        <button class="btn ghost" onclick={() => call("local_restore")}>{tr("Réafficher {tracks}", { tracks: plural(view.hidden, "titre retiré", "titres retirés") })}</button>
       {/if}
     </div>
 
     {#if view.tracks.length}
-      <input class="filter" bind:value={filter} placeholder="Filtrer par titre, artiste ou album" />
+      <input class="filter" bind:value={filter} placeholder={tr("Filtrer par titre, artiste ou album")} />
       <p class="muted">{plural(shown.length, "titre", "titres")}</p>
       {#each shown.length > progressive.limit ? shown.slice(0, progressive.limit) : shown as t, i (t.id)}
-        <TrackRow track={t} index={i} onplay={() => player.play(shown, i, ctx)} extra={[{ label: "Retirer de Mes fichiers", danger: true, run: () => call("local_hide", { ids: [t.id] }) }]} />
+        <TrackRow track={t} index={i} onplay={() => player.play(shown, i, ctx)} extra={[{ label: tr("Retirer de Mes fichiers"), danger: true, run: () => call("local_hide", { ids: [t.id] }) }]} />
       {/each}
       {#if shown.length > progressive.limit}<div class="more" use:progressive.sentinel></div>{/if}
     {:else}
       <div class="empty">
         <HardDrive size={42} />
-        <h2>{busy ? "Analyse des dossiers…" : view.folders.length ? "Aucun fichier audio trouvé" : "Écoute ta propre musique"}</h2>
-        <p class="muted">Ajoute un dossier contenant des fichiers MP3, M4A, FLAC, OGG ou WAV. Rien n'est copié ni modifié.</p>
+        <h2>{busy ? tr("Analyse des dossiers…") : view.folders.length ? tr("Aucun fichier audio trouvé") : tr("Écoute ta propre musique")}</h2>
+        <p class="muted">{tr("Ajoute un dossier contenant des fichiers MP3, M4A, FLAC, OGG ou WAV. Rien n'est copié ni modifié.")}</p>
       </div>
     {/if}
   {/if}

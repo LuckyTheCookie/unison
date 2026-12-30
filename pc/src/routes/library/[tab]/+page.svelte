@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "$lib/i18n";
   import { page } from "$app/state";
   import { Play, Shuffle, Plus, Heart, Download, Trash2, TriangleAlert } from "@lucide/svelte";
   import { listen } from "@tauri-apps/api/event";
@@ -13,7 +14,7 @@
   import type { PlaylistSummary, Saved, Subscription, Track } from "$lib/types";
 
   const tab = $derived(page.params.tab ?? "favorites");
-  const titles: Record<string, string> = { favorites: "Favoris", playlists: "Playlists", albums: "Albums & playlists", artists: "Artistes suivis", downloads: "Téléchargements" };
+  const titles: Record<string, string> = { favorites: tr("Favoris"), playlists: tr("Playlists"), albums: tr("Albums & playlists"), artists: tr("Artistes suivis"), downloads: tr("Téléchargements") };
 
   let favs = $state<Track[]>([]);
   const artwork = $derived.by(() => {
@@ -59,7 +60,7 @@
     for (const t of tracks) if (player.isFav(t.id)) await api.toggleFavorite(t);
     await player.refreshFavorites();
     favs = await api.favorites();
-    player.toast("Retiré des favoris");
+    player.toast(tr("Retiré des favoris"));
   }
 
   async function create() {
@@ -81,22 +82,22 @@
         <span><Heart size={24} fill="currentColor" /></span>
       </div>
       <div class="details">
-        <h1>Favoris</h1>
+        <h1>{tr("Favoris")}</h1>
         <p>{plural(favs.length, "titre", "titres")}{total > 0 ? " · " + longDuration(total) : ""}</p>
       <div class="acts">
-        <button class="btn primary" onclick={() => player.playAll(favs, false, favCtx)}><Play size={18} fill="currentColor" />Lire</button>
-        <button class="btn" onclick={() => player.playAll(favs, true, favCtx)}><Shuffle size={17} />Aléatoire</button>
+        <button class="btn primary" onclick={() => player.playAll(favs, false, favCtx)}><Play size={18} fill="currentColor" />{tr("Lire")}</button>
+        <button class="btn" onclick={() => player.playAll(favs, true, favCtx)}><Shuffle size={17} />{tr("Aléatoire")}</button>
       </div>
       </div>
     </header>
   {:else}
   <div class="page-head">
-    <h1>{titles[tab] ?? "Bibliothèque"}</h1>
+    <h1>{titles[tab] ?? tr("Bibliothèque")}</h1>
     {#if tab === "downloads" && done.length}
-      <div class="acts"><button class="btn primary" onclick={() => player.playAll(done, false, { key: "dl", kind: "downloads", title: "Téléchargements", subtitle: "", thumbnail: "" })}><Play size={18} fill="currentColor" />Lire</button></div>
+      <div class="acts"><button class="btn primary" onclick={() => player.playAll(done, false, { key: "dl", kind: "downloads", title: "Téléchargements", subtitle: "", thumbnail: "" })}><Play size={18} fill="currentColor" />{tr("Lire")}</button></div>
     {/if}
     {#if tab === "playlists"}
-      <button class="btn primary" onclick={() => (naming = true)}><Plus size={18} />Nouvelle playlist</button>
+      <button class="btn primary" onclick={() => (naming = true)}><Plus size={18} />{tr("Nouvelle playlist")}</button>
     {/if}
   </div>
   {/if}
@@ -107,35 +108,35 @@
         {#snippet children(i)}
           {@const t = favs[i]}
           {#key t.id}
-          <TrackRow track={t} index={i} onplay={() => player.play(favs, i, favCtx)} extra={[{ label: "Retirer des favoris", danger: true, run: () => unfavorite([t]) }]} removal={{ label: "Retirer des favoris", item: t, run: unfavorite }} />
+          <TrackRow track={t} index={i} onplay={() => player.play(favs, i, favCtx)} extra={[{ label: tr("Retirer des favoris"), danger: true, run: () => unfavorite([t]) }]} removal={{ label: tr("Retirer des favoris"), item: t, run: unfavorite }} />
           {/key}
         {/snippet}
       </TrackSearch>
     {:else}
-      <div class="empty"><Heart size={42} /><h2>Aucun favori pour l'instant</h2><p class="muted">Appuie sur le cœur d'un titre pour le retrouver ici.</p></div>
+      <div class="empty"><Heart size={42} /><h2>{tr("Aucun favori pour l'instant")}</h2><p class="muted">{tr("Appuie sur le cœur d'un titre pour le retrouver ici.")}</p></div>
     {/if}
   {:else if tab === "playlists"}
     {#if naming}
       <form class="naming glass" onsubmit={(e) => { e.preventDefault(); create(); }}>
-        <input placeholder="Nom de la playlist" bind:value={name} />
-        <button class="btn primary" type="submit">Créer</button>
-        <button class="btn ghost" type="button" onclick={() => (naming = false)}>Annuler</button>
+        <input placeholder={tr("Nom de la playlist")} bind:value={name} />
+        <button class="btn primary" type="submit">{tr("Créer")}</button>
+        <button class="btn ghost" type="button" onclick={() => (naming = false)}>{tr("Annuler")}</button>
       </form>
     {/if}
     <div class="grid">
       {#each lists as p (p.pid)}<Card title={p.name} subtitle={plural(p.count, "titre", "titres")} image={p.cover ?? ""} href="/playlist/{p.pid}" />{/each}
     </div>
-    {#if !lists.length && !naming}<div class="empty"><h2>Pas encore de playlist</h2><p class="muted">Crée-en une pour ranger tes titres préférés.</p></div>{/if}
+    {#if !lists.length && !naming}<div class="empty"><h2>{tr("Pas encore de playlist")}</h2><p class="muted">{tr("Crée-en une pour ranger tes titres préférés.")}</p></div>{/if}
   {:else if tab === "albums"}
     <div class="grid">
       {#each albums as a (a.browseId)}<Card title={a.title} subtitle={a.subtitle} image={a.thumbnail} href="/collection/{encodeURIComponent(a.browseId)}" />{/each}
     </div>
-    {#if !albums.length}<div class="empty"><h2>Rien d'enregistré</h2><p class="muted">Enregistre un album ou une playlist depuis sa page.</p></div>{/if}
+    {#if !albums.length}<div class="empty"><h2>{tr("Rien d'enregistré")}</h2><p class="muted">{tr("Enregistre un album ou une playlist depuis sa page.")}</p></div>{/if}
   {:else if tab === "artists"}
     <div class="grid">
-      {#each artists as a (a.browseId)}<Card title={a.name} subtitle="Artiste" image={a.thumbnail} round href="/artist/{encodeURIComponent(a.browseId)}" />{/each}
+      {#each artists as a (a.browseId)}<Card title={a.name} subtitle={tr("Artiste")} image={a.thumbnail} round href="/artist/{encodeURIComponent(a.browseId)}" />{/each}
     </div>
-    {#if !artists.length}<div class="empty"><h2>Aucun artiste suivi</h2><p class="muted">Suis un artiste depuis sa page pour nourrir ton accueil et la radio.</p></div>{/if}
+    {#if !artists.length}<div class="empty"><h2>{tr("Aucun artiste suivi")}</h2><p class="muted">{tr("Suis un artiste depuis sa page pour nourrir ton accueil et la radio.")}</p></div>{/if}
   {:else}
     {#each dls as d, i (d.track.id)}
       <div class="dl">
@@ -144,12 +145,12 @@
           {#if d.state === 1 || d.state === 0}<div class="bar"><i style="width:{d.totalBytes ? (d.bytes / d.totalBytes) * 100 : 5}%"></i></div>{/if}
         </div>
         <span class="st muted">
-          {#if d.state === 3}{mb(d.totalBytes)}{:else if d.state === 4}<TriangleAlert size={15} /> Échec{:else if d.state === 0}En attente{:else}{mb(d.bytes)}{/if}
+          {#if d.state === 3}{mb(d.totalBytes)}{:else if d.state === 4}<TriangleAlert size={15} /> {tr("Échec")}{:else if d.state === 0}{tr("En attente")}{:else}{mb(d.bytes)}{/if}
         </span>
-        <button class="icon-btn" aria-label="Supprimer" onclick={async () => { await api.deleteDownload(d.track.id); dls = dls.filter((x) => x.track.id !== d.track.id); }}><Trash2 size={17} /></button>
+        <button class="icon-btn" aria-label={tr("Supprimer")} onclick={async () => { await api.deleteDownload(d.track.id); dls = dls.filter((x) => x.track.id !== d.track.id); }}><Trash2 size={17} /></button>
       </div>
     {:else}
-      <div class="empty"><Download size={42} /><h2>Aucun téléchargement</h2><p class="muted">Utilise le menu ⋮ d'un titre ou le bouton de téléchargement d'un album pour l'écouter hors ligne.</p></div>
+      <div class="empty"><Download size={42} /><h2>{tr("Aucun téléchargement")}</h2><p class="muted">{tr("Utilise le menu ⋮ d'un titre ou le bouton de téléchargement d'un album pour l'écouter hors ligne.")}</p></div>
     {/each}
   {/if}
 </div>

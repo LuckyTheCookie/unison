@@ -1,6 +1,7 @@
 mod commands;
 mod discord;
 mod downloads;
+mod language;
 mod local;
 #[cfg(any(target_os = "linux", windows))]
 mod mpris;
@@ -90,6 +91,8 @@ pub fn run() {
                 rt,
             )?;
             ctl.resolver.set_cookies_browser(Some(s.yt_cookies_browser.clone()));
+            ctl.yt.set_language(&s.language);
+            language::set(&s.language);
             // Sans yt-dlp sur l'ordinateur, il est téléchargé ici ; les titres demandés d'ici là attendent la fin.
             if let Ok(guard) = ctl.resolver.installing().try_lock_owned() {
                 let (resolver, configured, dir) = (ctl.resolver.clone(), s.yt_dlp.clone(), data_dir.join("bin"));
@@ -248,6 +251,7 @@ pub fn run() {
             commands::remove_source,
             commands::search_source,
             commands::set_discord,
+            commands::set_language,
             commands::import_csv,
             commands::download_tracks,
             commands::downloads,
@@ -475,12 +479,14 @@ fn build_tray(app: &tauri::AppHandle, ctl: Controller, remote: Arc<unison_sync::
     use tauri::menu::{MenuBuilder, MenuItemBuilder};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     use unison_core::protocol::Cmd;
-    let show = MenuItemBuilder::with_id("show", "Afficher Unison").build(app)?;
-    let toggle = MenuItemBuilder::with_id("toggle", "Lecture / Pause").build(app)?;
-    let next = MenuItemBuilder::with_id("next", "Suivant").build(app)?;
-    let prev = MenuItemBuilder::with_id("prev", "Précédent").build(app)?;
-    let quit = MenuItemBuilder::with_id("quit", "Quitter").build(app)?;
+    let words = language::words();
+    let show = MenuItemBuilder::with_id("show", words.show).build(app)?;
+    let toggle = MenuItemBuilder::with_id("toggle", words.toggle).build(app)?;
+    let next = MenuItemBuilder::with_id("next", words.next).build(app)?;
+    let prev = MenuItemBuilder::with_id("prev", words.previous).build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", words.quit).build(app)?;
     let menu = MenuBuilder::new(app).items(&[&show, &toggle, &prev, &next]).separator().item(&quit).build()?;
+    let _ = language::TRAY.set(language::TrayMenu { show, toggle, previous: prev, next, quit });
     let mut b = TrayIconBuilder::with_id("unison").tooltip("Unison").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         b = b.icon(icon.clone());

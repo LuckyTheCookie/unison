@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { native, tr } from "../../i18n";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -27,7 +28,7 @@
   import { mixedCards, peopleOf } from "../items";
   import { shapeFor } from "../shapes";
 
-  const FILTERS: [SearchFilter, string][] = [["songs", "Titres"], ["albums", "Albums"], ["artists", "Artistes"], ["playlists", "Playlists"]];
+  const FILTERS: [SearchFilter, string][] = [["songs", tr("Titres")], ["albums", tr("Albums")], ["artists", tr("Artistes")], ["playlists", tr("Playlists")]];
   // La recherche est dans l'adresse : chaque retour en arrière retrouve la sienne.
   const params = $derived(page.url.searchParams);
   const asked = $derived(params.get("q") ?? "");
@@ -66,7 +67,7 @@
       if (known.size > 20) known.delete(known.keys().next().value!);
       // La réponse d'une recherche dépassée ne remplace pas la suivante.
       if (cur === key) found = all;
-    } catch (e) { if (cur === key) failed = String(e); }
+    } catch (e) { if (cur === key) failed = native(String(e)); }
   }
 
   /** Cherche [q] ; les filtres relancent la recherche en cours. */
@@ -104,11 +105,11 @@
   const best = $derived(tracks[0]);
 </script>
 
-<Head title="Rechercher" shape="clover8" />
+<Head title={tr("Rechercher")} shape="clover8" />
 <div class="bar">
   <label class="find"><Icon name="search" size={30} />
-    <input bind:this={input} bind:value={text} placeholder="Titres, albums, artistes, playlists…" aria-label="Rechercher" autocomplete="off" spellcheck="false" oninput={typing} onfocus={() => (focused = true)} onclick={() => (focused = true)} onblur={() => (focused = false)} onkeydown={press} />
-    {#if text}<button class="m3-round" onclick={clear} aria-label="Effacer"><Icon name="close" /></button>{/if}
+    <input bind:this={input} bind:value={text} placeholder={tr("Titres, albums, artistes, playlists…")} aria-label={tr("Rechercher")} autocomplete="off" spellcheck="false" oninput={typing} onfocus={() => (focused = true)} onclick={() => (focused = true)} onblur={() => (focused = false)} onkeydown={press} />
+    {#if text}<button class="m3-round" onclick={clear} aria-label={tr("Effacer")}><Icon name="close" /></button>{/if}
   </label>
   {#if drop.length}
     <div class="m3-menu">{#each drop as s, i}<button class:pick={i === pick} tabindex="-1" onpointerdown={(e) => { e.preventDefault(); go(s); }}><Icon name={text.trim() ? "search" : "history"} size={22} /><span class="ellipsis">{s}</span></button>{/each}</div>
@@ -120,27 +121,27 @@
 </div>
 
 {#if failed}
-  <Empty icon="wifi" shape="softBurst" title={source ? "Cette source ne répond pas" : "Recherche impossible"} text={failed}><button class="m3-btn main" onclick={load}>Réessayer</button></Empty>
+  <Empty icon="wifi" shape="softBurst" title={source ? tr("Cette source ne répond pas") : tr("Recherche impossible")} text={failed}><button class="m3-btn main" onclick={load}>{tr("Réessayer")}</button></Empty>
 {:else if !asked}
-  <Empty icon="search" shape="sunny" title="Que veux-tu écouter ?" text="Cherche un titre, un album, un artiste ou une playlist sur YouTube Music." />
+  <Empty icon="search" shape="sunny" title={tr("Que veux-tu écouter ?")} text={tr("Cherche un titre, un album, un artiste ou une playlist sur YouTube Music.")} />
 {:else if !found}<Loading />
 {:else}
   {#if best}
-    <h2>Meilleur résultat</h2>
+    <h2>{tr("Meilleur résultat")}</h2>
     <div class="best" class:alone={tracks.length === 1}>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="top" oncontextmenu={(e) => menu.show(e, best)}>
         <div class="pose"><div class="d1"><Shape shape="sunny" color="var(--md-primary)" spin={24} /></div><div class="pic"><Shape shape={shapeFor(best.id)}><Art src={clipCovers.of(best)} size={360} zoom={1.1} /></Shape></div></div>
-        <div class="txt"><h2 class="clamp3">{best.title}</h2><b class="clamp2">{best.artist}</b><button class="m3-btn" onclick={() => player.play(tracks, 0)}><Icon name="play_arrow" />Lire</button></div>
+        <div class="txt"><h2 class="clamp3">{best.title}</h2><b class="clamp2">{best.artist}</b><button class="m3-btn" onclick={() => player.play(tracks, 0)}><Icon name="play_arrow" />{tr("Lire")}</button></div>
       </div>
       <TrackList tracks={tracks.slice(1, 5)} showPlayNext onplay={(i) => player.play(tracks, i + 1)} />
     </div>
   {:else if found.items.length}
     <div class="cards"><Cards items={mixedCards(found.items)} /></div>
-  {:else}<Empty icon="search" title={source ? "Aucun résultat dans cette source" : `Aucun résultat pour « ${asked} »`} text="Essaie avec moins de mots, ou une autre orthographe." />{/if}
-  {#if found.mine.length}<h2>Dans ta bibliothèque</h2><TrackList tracks={found.mine} showAlbum showPlayNext />{/if}
-  {#if tracks.length > 5}<h2>Autres titres</h2><TrackList tracks={tracks.slice(5)} showAlbum showPlayNext onplay={(i) => player.play(tracks, i + 5)} />{/if}
-  {#if found.artists.length}<People title="Artistes" items={peopleOf(found.artists)} />{/if}
+  {:else}<Empty icon="search" title={source ? tr("Aucun résultat dans cette source") : tr("Aucun résultat pour « {query} »", { query: asked })} text={tr("Essaie avec moins de mots, ou une autre orthographe.")} />{/if}
+  {#if found.mine.length}<h2>{tr("Dans ta bibliothèque")}</h2><TrackList tracks={found.mine} showAlbum showPlayNext />{/if}
+  {#if tracks.length > 5}<h2>{tr("Autres titres")}</h2><TrackList tracks={tracks.slice(5)} showAlbum showPlayNext onplay={(i) => player.play(tracks, i + 5)} />{/if}
+  {#if found.artists.length}<People title={tr("Artistes")} items={peopleOf(found.artists)} />{/if}
 {/if}
 
 <style>

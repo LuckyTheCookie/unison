@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { page } from "$app/state";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
@@ -6,14 +7,14 @@
 
   type Item = { href: string; label: string; short?: string; icon: IconName; on?: IconName; also?: string[] };
   const top: Item[] = [
-    { href: "/", label: "Accueil", icon: "home", on: "home_fill" },
-    { href: "/search", label: "Rechercher", icon: "search" },
-    { href: "/library", label: "Bibliothèque", short: "Biblio", icon: "library_music", on: "library_music_fill", also: ["/playlist/", "/collection/", "/artist/"] },
+    { href: "/", label: tr("Accueil"), icon: "home", on: "home_fill" },
+    { href: "/search", label: tr("Rechercher"), icon: "search" },
+    { href: "/library", label: tr("Bibliothèque"), short: tr("Biblio"), icon: "library_music", on: "library_music_fill", also: ["/playlist/", "/collection/", "/artist/"] },
   ];
-  const lib = [["favorites", "Favoris"], ["playlists", "Playlists"], ["albums", "Albums"], ["artists", "Artistes"], ["downloads", "Téléchargements"], ["files", "Mes fichiers"]];
+  const lib = [["favorites", tr("Favoris")], ["playlists", tr("Playlists")], ["albums", tr("Albums")], ["artists", tr("Artistes")], ["downloads", tr("Téléchargements")], ["files", tr("Mes fichiers")]];
   const rest: Item[] = [
-    { href: "/together", label: "Ensemble", icon: "group", on: "group_fill" },
-    { href: "/blind", label: "Blind test", icon: "trophy" },
+    { href: "/together", label: tr("Ensemble"), icon: "group", on: "group_fill" },
+    { href: "/blind", label: tr("Blind test"), icon: "trophy" },
     { href: "/wrapped", label: "Wrapped", icon: "auto_awesome" },
   ];
   const path = $derived(page.url.pathname);
@@ -25,14 +26,14 @@
   <a href={i.href} aria-current={on ? "page" : undefined}><i><Icon name={on && i.on ? i.on : i.icon} /></i><span>{shell.wide ? i.label : (i.short ?? i.label)}</span></a>
 {/snippet}
 
-<nav class="rail" class:wide={shell.wide} aria-label="Navigation">
-  <a class="brand" href="/" aria-label="Unison, accueil"><img src="/logo.svg" alt="" />{#if shell.wide}<b>Unison</b>{/if}</a>
-  <button class="fold" onclick={() => shell.toggleRail()} aria-expanded={shell.wide} aria-label={shell.wide ? "Replier le menu" : "Déplier le menu"}><Icon name={shell.wide ? "menu_open" : "menu"} /></button>
+<nav class="rail" class:wide={shell.wide} aria-label={tr("Navigation")}>
+  <a class="brand" href="/" aria-label={tr("Unison, accueil")}><img src="/logo.svg" alt="" />{#if shell.wide}<b>Unison</b>{/if}</a>
+  <button class="fold" onclick={() => shell.toggleRail()} aria-expanded={shell.wide} aria-label={shell.wide ? tr("Replier le menu") : tr("Déplier le menu")}><Icon name={shell.wide ? "menu_open" : "menu"} /></button>
   {#each top as i (i.href)}{@render item(i)}{/each}
   {#if shell.wide}{#each lib as [tab, label]}<a class="sub" href="/library/{tab}" aria-current={path === `/library/${tab}` ? "page" : undefined}>{label}</a>{/each}{/if}
   {#each rest as i (i.href)}{@render item(i)}{/each}
   <span class="gap"></span>
-  {@render item({ href: "/settings", label: "Paramètres", icon: "settings" })}
+  {@render item({ href: "/settings", label: tr("Paramètres"), icon: "settings" })}
 </nav>
 
 <style>

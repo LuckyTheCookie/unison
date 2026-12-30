@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clipCovers } from "$lib/clipCovers.svelte";
+  import { tr } from "../i18n";
   import { Play } from "@lucide/svelte";
   import { menu } from "../ui.svelte";
   import type { Track } from "../types";
@@ -13,7 +14,7 @@
   <div class="art">
     <Cover src={track ? clipCovers.of(track) : image} size="100%" radius={round ? 999 : 16} round={round} />
     {#if onplay}
-      <button class="go" aria-label="Lire" onclick={(e) => { e.preventDefault(); e.stopPropagation(); onplay?.(); }}><Play size={20} fill="currentColor" /></button>
+      <button class="go" aria-label={tr("Lire")} onclick={(e) => { e.preventDefault(); e.stopPropagation(); onplay?.(); }}><Play size={20} fill="currentColor" /></button>
     {/if}
   </div>
   <div class="t ellipsis" class:center={round}>{title}</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { untrack } from "svelte";
   import { player } from "../player.svelte";
   import { duration } from "../format";
@@ -43,7 +44,7 @@
 <div class="seek">
   <span class="time">{duration(at)}</span>
   <div class="bar" class:drag={drag !== null} class:flat={!player.playing || player.loading} bind:this={bar} bind:clientWidth={width} style="--x:{(part * width).toFixed(1)}px"
-    role="slider" tabindex="0" aria-label="Position" aria-valuemin={0} aria-valuenow={Math.round(at)} aria-valuemax={total || 1} aria-valuetext={duration(at)}
+    role="slider" tabindex="0" aria-label={tr("Position")} aria-valuemin={0} aria-valuenow={Math.round(at)} aria-valuemax={total || 1} aria-valuetext={duration(at)}
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onkeydown={key}>
     <span class="done"><svg viewBox="0 0 2400 28" width="2400" height="28"><path d={WAVE} /></svg></span>
     <span class="rest"></span>

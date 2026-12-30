@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { LANGUAGES, tr, type Language } from "$lib/i18n";
+  import { choice } from "$lib/i18n/choice.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { update } from "$lib/update.svelte";
   import { onMount } from "svelte";
@@ -11,7 +13,7 @@
 
   let s = $state<Settings | null>(null);
   const colors = ["#8b5cf6", "#ec4899", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#ef4444"];
-  const levels = ["Désactivé", "Léger", "Modéré", "Fort", "Très fort", "Maximum"];
+  const levels = [tr("Désactivé"), tr("Léger"), tr("Modéré"), tr("Fort"), tr("Très fort"), tr("Maximum")];
   let name = $state("");
   let importing = $state(false);
   let version = $state("");
@@ -39,7 +41,7 @@
   async function addSrc() {
     if (!srcUrl.trim()) return;
     srcBusy = true;
-    try { await api.addSource(srcUrl); srcUrl = ""; srcs = await api.sources(); player.toast("Source ajoutée"); }
+    try { await api.addSource(srcUrl); srcUrl = ""; srcs = await api.sources(); player.toast(tr("Source ajoutée")); }
     catch (e) { player.toast(String(e)); }
     srcBusy = false;
   }
@@ -53,16 +55,16 @@
 </script>
 
 <div class="page narrow">
-  <div class="page-head"><h1>Paramètres</h1></div>
+  <div class="page-head"><h1>{tr("Paramètres")}</h1></div>
 
   {#if s}
     <Account />
 
     <section class="card glass">
-      <h2>Profil</h2>
-      <p class="muted">Ce nom et cette couleur sont montrés aux autres quand vous écoutez ensemble.</p>
+      <h2>{tr("Profil")}</h2>
+      <p class="muted">{tr("Ce nom et cette couleur sont montrés aux autres quand vous écoutez ensemble.")}</p>
       <div class="row">
-        <input class="field" bind:value={name} onblur={() => saveProfile()} placeholder="Ton nom" maxlength="20" />
+        <input class="field" bind:value={name} onblur={() => saveProfile()} placeholder={tr("Ton nom")} maxlength="20" />
       </div>
       <div class="swatches">
         {#each colors as c}
@@ -72,14 +74,23 @@
     </section>
 
     <section class="card glass">
-      <h2>Apparence</h2>
-      <p class="muted">Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours.</p>
-      <label class="toggle"><input type="checkbox" checked={look.material} onchange={(e) => look.set(e.currentTarget.checked)} /><span class="sw"></span>Interface Material 3 Expressive</label>
+      <h2>{tr("Apparence")}</h2>
+      <p class="muted">{tr("Le nouveau design, comme sur le téléphone : grandes formes, icônes grasses et couleurs de la pochette en cours.")}</p>
+      <label class="toggle"><input type="checkbox" checked={look.material} onchange={(e) => look.set(e.currentTarget.checked)} /><span class="sw"></span>{tr("Interface Material 3 Expressive")}</label>
     </section>
 
     <section class="card glass">
-      <h2>Lecture</h2>
-      <p class="muted">Renforce les graves, avec un limiteur pour éviter la saturation.</p>
+      <h2>{tr("Langue")}</h2>
+      <p class="muted">{tr("Sans choix, Unison suit la langue de l'ordinateur, ou passe en anglais s'il ne la connaît pas.")}</p>
+      <div class="levels">
+        <button class="chip" class:active={!choice.chosen} aria-pressed={!choice.chosen} onclick={() => choice.set(null)}>{tr("Langue de l'ordinateur")}</button>
+        {#each Object.entries(LANGUAGES) as [l, label] (l)}<button class="chip" lang={l} class:active={choice.chosen === l} aria-pressed={choice.chosen === l} onclick={() => choice.set(l as Language)}>{label}</button>{/each}
+      </div>
+    </section>
+
+    <section class="card glass">
+      <h2>{tr("Lecture#réglages")}</h2>
+      <p class="muted">{tr("Renforce les graves, avec un limiteur pour éviter la saturation.")}</p>
       <div class="levels">
         {#each levels as l, i}<button class="chip" class:active={player.bass === i} onclick={() => player.setBass(i)}>{l}</button>{/each}
       </div>
@@ -87,48 +98,48 @@
 
     <section class="card glass">
       <h2>Discord</h2>
-      <p class="muted">Affiche « Écoute Unison » sur ton profil Discord avec le titre, l'artiste, la pochette et la progression. Discord doit être ouvert.</p>
-      <label class="toggle"><input type="checkbox" checked={s.discordEnabled} onchange={(e) => discord(e.currentTarget.checked)} /><span class="sw"></span>Activer la présence Discord</label>
+      <p class="muted">{tr("Affiche « Écoute Unison » sur ton profil Discord avec le titre, l'artiste, la pochette et la progression. Discord doit être ouvert.")}</p>
+      <label class="toggle"><input type="checkbox" checked={s.discordEnabled} onchange={(e) => discord(e.currentTarget.checked)} /><span class="sw"></span>{tr("Activer la présence Discord")}</label>
     </section>
 
     <section class="card glass">
-      <h2>Importer une liste</h2>
-      <p class="muted">Un fichier CSV (titre, artiste) exporté d'un autre service. Chaque ligne est cherchée sur YouTube Music.</p>
-      <input class="field" bind:value={target} placeholder="Nom de la playlist (vide = favoris)" maxlength="60" />
-      <label class="btn file" class:busy={importing}>{importing ? "Import en cours…" : "Choisir un fichier CSV"}<input type="file" accept=".csv,text/csv,text/plain" onchange={pick} disabled={importing} hidden /></label>
+      <h2>{tr("Importer une liste")}</h2>
+      <p class="muted">{tr("Un fichier CSV (titre, artiste) exporté d'un autre service. Chaque ligne est cherchée sur YouTube Music.")}</p>
+      <input class="field" bind:value={target} placeholder={tr("Nom de la playlist (vide = favoris)")} maxlength="60" />
+      <label class="btn file" class:busy={importing}>{importing ? tr("Import en cours…") : tr("Choisir un fichier CSV")}<input type="file" accept=".csv,text/csv,text/plain" onchange={pick} disabled={importing} hidden /></label>
       {#if report}
-        <p class="rep"><b>{report.found}</b> / {report.total} titres importés.</p>
-        {#if report.missing.length}<details><summary class="muted">{report.missing.length} introuvables</summary><ul>{#each report.missing.slice(0, 50) as m}<li class="muted">{m}</li>{/each}</ul></details>{/if}
-        {#if report.failed.length}<details open><summary class="muted">{report.failed.length} non cherchés, la connexion a coupé : réessaie pour ceux-là</summary><ul>{#each report.failed.slice(0, 50) as m}<li class="muted">{m}</li>{/each}</ul></details>{/if}
+        <p class="rep">{tr("{found} / {total} titres importés.", { found: report.found, total: report.total })}</p>
+        {#if report.missing.length}<details><summary class="muted">{tr("{n} introuvables", { n: report.missing.length })}</summary><ul>{#each report.missing.slice(0, 50) as m}<li class="muted">{m}</li>{/each}</ul></details>{/if}
+        {#if report.failed.length}<details open><summary class="muted">{tr("{n} non cherchés, la connexion a coupé : réessaie pour ceux-là", { n: report.failed.length })}</summary><ul>{#each report.failed.slice(0, 50) as m}<li class="muted">{m}</li>{/each}</ul></details>{/if}
       {/if}
     </section>
 
     <section class="card glass">
-      <h2>Sources importées</h2>
-      <p class="muted">Ajoute un catalogue externe (adresse HTTPS d'un serveur « addon »). Il apparaît dans la recherche. Unison n'exécute aucun code distant. Dans une session partagée, les titres d'une source que les autres n'ont pas sont retrouvés sur YouTube Music.</p>
-      <div class="join"><input class="field" bind:value={srcUrl} placeholder="https://exemple.com/addon" onkeydown={(e) => e.key === "Enter" && addSrc()} /><button class="btn primary" onclick={addSrc} disabled={srcBusy || !srcUrl.trim()}>Ajouter</button></div>
+      <h2>{tr("Sources importées")}</h2>
+      <p class="muted">{tr("Ajoute un catalogue externe (adresse HTTPS d'un serveur « addon »). Il apparaît dans la recherche. Unison n'exécute aucun code distant. Dans une session partagée, les titres d'une source que les autres n'ont pas sont retrouvés sur YouTube Music.")}</p>
+      <div class="join"><input class="field" bind:value={srcUrl} placeholder={tr("https://exemple.com/addon")} onkeydown={(e) => e.key === "Enter" && addSrc()} /><button class="btn primary" onclick={addSrc} disabled={srcBusy || !srcUrl.trim()}>{tr("Ajouter")}</button></div>
       {#each srcs as c (c.id)}
-        <div class="src"><div><b>{c.name}</b><div class="muted small">{c.base}</div></div><button class="btn ghost" onclick={async () => { await api.removeSource(c.id); srcs = await api.sources(); }}>Retirer</button></div>
+        <div class="src"><div><b>{c.name}</b><div class="muted small">{c.base}</div></div><button class="btn ghost" onclick={async () => { await api.removeSource(c.id); srcs = await api.sources(); }}>{tr("Retirer")}</button></div>
       {/each}
     </section>
 
     <section class="card glass">
-      <h2>Système</h2>
-      <label class="toggle"><input type="checkbox" checked={s.tray} onchange={(e) => sys(e.currentTarget.checked)} /><span class="sw"></span>Garder Unison dans la zone de notification à la fermeture</label>
+      <h2>{tr("Système")}</h2>
+      <label class="toggle"><input type="checkbox" checked={s.tray} onchange={(e) => sys(e.currentTarget.checked)} /><span class="sw"></span>{tr("Garder Unison dans la zone de notification à la fermeture")}</label>
     </section>
 
     <section class="card glass">
-      <h2>Sources audio</h2>
-      <p class="muted">Les flux YouTube Music sont résolus avec <code>yt-dlp</code>. Garde-le à jour s'il arrête de fonctionner.</p>
-      <p class="muted">Titres réservés aux adultes : yt-dlp peut utiliser les cookies de ton navigateur, uniquement quand un titre l'exige.</p>
-      <div class="chips">{#each browsers as b}<button class="chip" class:active={browser === b} onclick={() => { browser = b; sys(s!.tray); }}>{b || "Aucun"}</button>{/each}</div>
-      <div class="kv"><span class="muted">Commande</span><code>{s.ytDlp}</code></div>
+      <h2>{tr("Sources audio")}</h2>
+      <p class="muted">{tr("Les flux YouTube Music sont résolus avec yt-dlp. Garde-le à jour s'il arrête de fonctionner.")}</p>
+      <p class="muted">{tr("Titres réservés aux adultes : yt-dlp peut utiliser les cookies de ton navigateur, uniquement quand un titre l'exige.")}</p>
+      <div class="chips">{#each browsers as b}<button class="chip" class:active={browser === b} onclick={() => { browser = b; sys(s!.tray); }}>{b || tr("Aucun")}</button>{/each}</div>
+      <div class="kv"><span class="muted">{tr("Commande")}</span><code>{s.ytDlp}</code></div>
     </section>
 
     <section class="card glass about">
-      <h2>À propos</h2>
-      <p class="muted">Unison pour Linux{#if version} · version {version}{/if} · logiciel libre sous licence GPL-3.0.</p>
-      <button class="btn" onclick={() => update.check(true)} disabled={update.checking}>{update.checking ? "Recherche…" : "Rechercher une mise à jour"}</button>
+      <h2>{tr("À propos")}</h2>
+      <p class="muted">{tr("Unison pour Linux · version {version} · logiciel libre sous licence GPL-3.0.", { version })}</p>
+      <button class="btn" onclick={() => update.check(true)} disabled={update.checking}>{update.checking ? tr("Recherche…#mise à jour") : tr("Rechercher une mise à jour")}</button>
     </section>
   {/if}
 </div>

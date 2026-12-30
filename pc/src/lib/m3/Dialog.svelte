@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { dialog } from "./question.svelte";
   const show = (el: HTMLDialogElement) => { el.showModal(); };
   const select = (el: HTMLInputElement) => { el.focus(); el.select(); };
@@ -10,7 +11,7 @@
   <dialog use:show oncancel={(e) => { e.preventDefault(); dialog.answer(false); }} onclick={(e) => e.target === e.currentTarget && dialog.answer(false)} onkeydown={(e) => e.stopPropagation()} aria-label={q.title}>
     <form onsubmit={(e) => { e.preventDefault(); dialog.answer(true); }}><h2>{q.title}</h2>{#if q.text}<p>{q.text}</p>{/if}
       {#if q.field}<label class="m3-field"><input use:select bind:value={dialog.text} placeholder={q.field} aria-label={q.field} /></label>{/if}
-      <div class="acts"><button class="m3-btn low" type="button" onclick={() => dialog.answer(false)}>Annuler</button><button class="m3-btn" class:main={!q.danger} class:danger={q.danger} disabled={!!q.field && !dialog.text.trim()}>{q.yes}</button></div></form>
+      <div class="acts"><button class="m3-btn low" type="button" onclick={() => dialog.answer(false)}>{tr("Annuler")}</button><button class="m3-btn" class:main={!q.danger} class:danger={q.danger} disabled={!!q.field && !dialog.text.trim()}>{q.yes}</button></div></form>
   </dialog>
 {/if}
 

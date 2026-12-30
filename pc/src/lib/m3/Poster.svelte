@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import type { Snippet } from "svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
@@ -13,7 +14,7 @@
   } = $props();
 </script>
 
-{#if back}<button class="m3-round back" onclick={() => history.back()} aria-label="Retour" title="Retour"><Icon name="arrow_back" /></button>{/if}
+{#if back}<button class="m3-round back" onclick={() => history.back()} aria-label={tr("Retour")} title={tr("Retour")}><Icon name="arrow_back" /></button>{/if}
 <header>
   <div class="pose">
     <div class="d1"><Shape shape={decorFor(key)[0]} color="var(--md-primary-container)" spin={60} /></div>

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { decode } from "$lib/wrapped/share";
-  import { build, verdict, type Question } from "$lib/wrapped/quiz";
+  import { build, verdict, whoOf, type Question } from "$lib/wrapped/quiz";
 
   let questions = $state<Question[]>([]);
   let who = $state("");
@@ -17,7 +18,7 @@
   onMount(async () => {
     const card = await decode(page.url.searchParams.get("d") ?? "");
     if (!card) { broken = true; return; }
-    who = card.name;
+    who = whoOf(card);
     questions = build(card);
   });
 
@@ -33,15 +34,15 @@
 
 <div class="page quiz">
   {#if broken}
-    <h2>Ce lien de quiz est illisible.</h2>
-    <a class="btn" href="/wrapped">Retour</a>
+    <h2>{tr("Ce lien de quiz est illisible.")}</h2>
+    <a class="btn" href="/wrapped">{tr("Retour")}</a>
   {:else if over}
-    <p class="muted">Quiz de {who}</p>
+    <p class="muted">{tr("Quiz de {name}", { name: who })}</p>
     <h1>{score} / {questions.length}</h1>
     <p>{verdict(score, questions.length)}</p>
-    <div class="row"><button class="btn primary" onclick={again}>Rejouer</button><a class="btn" href="/wrapped">Terminer</a></div>
+    <div class="row"><button class="btn primary" onclick={again}>{tr("Rejouer")}</button><a class="btn" href="/wrapped">{tr("Terminer")}</a></div>
   {:else if q}
-    <p class="muted">Quiz de {who} · question {at + 1} / {questions.length}</p>
+    <p class="muted">{tr("Quiz de {name} · question {n} / {total}", { name: who, n: at + 1, total: questions.length })}</p>
     <h2>{q.text}</h2>
     <div class="options">
       {#each q.options as o, i}
@@ -49,8 +50,8 @@
       {/each}
     </div>
     {#if chosen !== null}
-      <p>{chosen === q.answer ? "Bien vu !" : "Raté."} {q.detail}</p>
-      <button class="btn primary" onclick={next}>{at + 1 < questions.length ? "Question suivante" : "Voir le score"}</button>
+      <p>{chosen === q.answer ? tr("Bien vu !") : tr("Raté.")} {q.detail}</p>
+      <button class="btn primary" onclick={next}>{at + 1 < questions.length ? tr("Question suivante") : tr("Voir le score")}</button>
     {/if}
   {/if}
 </div>

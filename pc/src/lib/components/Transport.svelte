@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { Shuffle, SkipBack, SkipForward, Play, Pause, Repeat, Repeat1, LoaderCircle } from "@lucide/svelte";
   import { player } from "../player.svelte";
   let { size = "md" }: { size?: "md" | "lg" } = $props();
@@ -6,9 +7,9 @@
 </script>
 
 <div class="transport" style="--k:{s}">
-  <button class="icon-btn" class:on={player.snap.shuffle} onclick={() => player.cmd({ t: "shuffle", on: !player.snap.shuffle })} aria-label="Aléatoire"><Shuffle size={18} /></button>
-  <button class="icon-btn" onclick={() => player.cmd({ t: "previous" })} aria-label="Précédent"><SkipBack size={22} fill="currentColor" /></button>
-  <button class="play" onclick={() => player.toggle()} aria-label={player.playing ? "Pause" : "Lecture"} disabled={!player.current}>
+  <button class="icon-btn" class:on={player.snap.shuffle} onclick={() => player.cmd({ t: "shuffle", on: !player.snap.shuffle })} aria-label={tr("Aléatoire")}><Shuffle size={18} /></button>
+  <button class="icon-btn" onclick={() => player.cmd({ t: "previous" })} aria-label={tr("Précédent")}><SkipBack size={22} fill="currentColor" /></button>
+  <button class="play" onclick={() => player.toggle()} aria-label={player.playing ? tr("Pause") : tr("Lecture")} disabled={!player.current}>
     {#if player.loading && player.playing}
       <LoaderCircle size={24} class="spin" />
     {:else if player.playing}
@@ -17,8 +18,8 @@
       <Play size={24} fill="currentColor" style="margin-left:2px" />
     {/if}
   </button>
-  <button class="icon-btn" onclick={() => player.cmd({ t: "skip" })} aria-label="Suivant"><SkipForward size={22} fill="currentColor" /></button>
-  <button class="icon-btn" class:on={player.snap.repeat !== "OFF"} onclick={() => player.cycleRepeat()} aria-label="Répéter">
+  <button class="icon-btn" onclick={() => player.cmd({ t: "skip" })} aria-label={tr("Suivant")}><SkipForward size={22} fill="currentColor" /></button>
+  <button class="icon-btn" class:on={player.snap.repeat !== "OFF"} onclick={() => player.cycleRepeat()} aria-label={tr("Répéter")}>
     {#if player.snap.repeat === "ONE"}<Repeat1 size={18} />{:else}<Repeat size={18} />{/if}
   </button>
 </div>

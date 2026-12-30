@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { onMount } from "svelte";
   import { X, Download } from "@lucide/svelte";
   import { update } from "../update.svelte";
@@ -11,12 +12,12 @@
   <div class="banner" role="status">
     <Download size={18} />
     <div>
-      <b>Unison {update.available.version} est disponible</b>
-      {#if percent !== null}<div class="muted">Téléchargement… {percent} %</div>{/if}
+      <b>{tr("Unison {version} est disponible", { version: update.available.version })}</b>
+      {#if percent !== null}<div class="muted">{tr("Téléchargement… {n} %", { n: percent })}</div>{/if}
     </div>
     {#if percent === null}
-      <button class="btn primary" onclick={() => update.install()}>{update.available.installable ? "Installer et redémarrer" : "Télécharger"}</button>
-      <button class="icon-btn" onclick={() => (update.dismissed = true)} aria-label="Plus tard" title="Plus tard"><X size={17} /></button>
+      <button class="btn primary" onclick={() => update.install()}>{update.available.installable ? tr("Installer et redémarrer") : tr("Télécharger")}</button>
+      <button class="icon-btn" onclick={() => (update.dismissed = true)} aria-label={tr("Plus tard")} title={tr("Plus tard")}><X size={17} /></button>
     {/if}
   </div>
 {/if}

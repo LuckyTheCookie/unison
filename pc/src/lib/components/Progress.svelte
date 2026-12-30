@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { untrack } from "svelte";
   import Slider from "./Slider.svelte";
   import { player } from "../player.svelte";
@@ -27,7 +28,7 @@
 
 <div class="progress">
   <span class="time">{duration(scrubbing ? scrub : pos)}</span>
-  <Slider value={pos} max={total || 1} step={5000} label="Position" oninput={(v) => { scrubbing = true; scrub = v; }} onchange={(v) => { scrubbing = false; player.seek(v); }} />
+  <Slider value={pos} max={total || 1} step={5000} label={tr("Position")} oninput={(v) => { scrubbing = true; scrub = v; }} onchange={(v) => { scrubbing = false; player.seek(v); }} />
   <span class="time r">{duration(total)}</span>
 </div>
 

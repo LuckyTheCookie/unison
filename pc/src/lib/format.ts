@@ -1,3 +1,7 @@
+import { locale, plural, tr } from "./i18n/index.ts";
+
+export { plural };
+
 export function duration(ms: number): string {
   if (!ms || ms < 0) return "0:00";
   const s = Math.floor(ms / 1000);
@@ -9,12 +13,8 @@ export function duration(ms: number): string {
 
 export function longDuration(ms: number): string {
   const m = Math.round(ms / 60000);
-  if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
-}
-
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n > 1 ? many : one}`;
+  if (m < 60) return tr("{m} min", { m });
+  return tr("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
 }
 
 export function hexToRgb(hex: string): [number, number, number] {
@@ -49,14 +49,14 @@ export function ytLink(id: string): string {
 /** Quand un titre a été écouté : « à l'instant », « il y a 3 h », « hier », « lundi », « 4 déc. », « 4 déc. 2025 ». */
 export function ago(at: number, now = Date.now()): string {
   const minutes = Math.floor((now - at) / 60_000);
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 1) return tr("à l'instant");
+  if (minutes < 60) return tr("il y a {n} min", { n: minutes });
   const then = new Date(at), today = new Date(now);
   // Des jours de calendrier : hier à 23 h reste hier, même au lendemain d'un changement d'heure.
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
   const days = day(today) - day(then);
-  if (days <= 0) return `il y a ${Math.floor(minutes / 60)} h`;
-  if (days === 1) return "hier";
-  if (days < 7) return then.toLocaleDateString("fr-FR", { weekday: "long" });
-  return then.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: then.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  if (days <= 0) return tr("il y a {n} h", { n: Math.floor(minutes / 60) });
+  if (days === 1) return tr("hier");
+  if (days < 7) return then.toLocaleDateString(locale(), { weekday: "long" });
+  return then.toLocaleDateString(locale(), { day: "numeric", month: "short", year: then.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }

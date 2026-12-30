@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../api";
 import * as blind from "../blind";
+import { tr } from "../i18n";
 import { lyricRound } from "../lyricRound";
 import { player } from "../player.svelte";
 import type { Track, UiEvent } from "../types";
@@ -44,7 +45,7 @@ export class Solo {
     let all = this.library;
     if (all && this.hosting) {
       const group = [player.snap.anchor.item, ...player.snap.queue].flatMap((i) => (i && i.addedBy !== "auto" && i.addedBy !== "blind" ? [i.track] : []));
-      all = [...all, { name: "File commune", favorite: false, tracks: group }].map((s) => ({ ...s, tracks: s.tracks.filter((t) => !t.id.startsWith("local:")) }));
+      all = [...all, { name: tr("File commune"), favorite: false, tracks: group }].map((s) => ({ ...s, tracks: s.tracks.filter((t) => !t.id.startsWith("local:")) }));
     }
     return this.mode === "Artistes" ? all?.map((s) => ({ ...s, tracks: blind.artistPool(s.tracks, this.seconds * 1000) })) : all;
   });
@@ -88,7 +89,7 @@ export class Solo {
     try {
       const [favorites, lists] = await Promise.all([api.favorites(), api.playlists()]);
       const playlists = await Promise.all(lists.map(async (p) => ({ name: p.name, favorite: false, tracks: (await api.playlistTracks(p.pid)).map((r) => r.track) })));
-      this.library = [{ name: "Favoris", favorite: true, tracks: favorites }, ...playlists];
+      this.library = [{ name: tr("Favoris"), favorite: true, tracks: favorites }, ...playlists];
       this.picked = Math.max(0, this.library.findIndex((s) => blind.pool(s.tracks).length >= blind.MIN_TRACKS));
     } catch (e) {
       player.toast(String(e));
@@ -121,7 +122,7 @@ export class Solo {
     this.preparing = false;
     if (session !== player.snap.sessionId || this.guest) return null;
     if (questions.length) return questions;
-    player.toast("Aucune parole exploitable dans cette sélection");
+    player.toast(tr("Aucune parole exploitable dans cette sélection"));
     return null;
   }
 
@@ -129,7 +130,7 @@ export class Solo {
     if (this.preparing || !this.source) return;
     const { mode, count, challenge, hosting, seconds } = this;
     const { tracks } = this.source;
-    if (mode === "Imposteur" && (!hosting || player.snap.members.length < 3)) return player.toast("Invite au moins deux autres joueurs");
+    if (mode === "Imposteur" && (!hosting || player.snap.members.length < 3)) return player.toast(tr("Invite au moins deux autres joueurs"));
     let next = challenge === "pixel" ? blind.pixelRounds(blind.pool(tracks, seconds * 1000), count)
       : challenge === "blitz" ? blind.rounds(tracks, 50, 10_000)
       : (mode === "Artistes" ? blind.artistRounds : blind.rounds)(tracks, this.lyrics ? count * blind.LYRIC_TRIES : count, seconds * 1000);
@@ -138,7 +139,7 @@ export class Solo {
       if (!questions) return;
       next = questions;
     }
-    if (!next.length) return player.toast(mode === "Artistes" ? "Choisis au moins quatre artistes avec des extraits assez longs" : "Pas assez de titres");
+    if (!next.length) return player.toast(mode === "Artistes" ? tr("Choisis au moins quatre artistes avec des extraits assez longs") : tr("Pas assez de titres"));
     if (hosting || challenge) {
       try {
         await invoke("shared_blind_start", { rounds: next, config: {
@@ -174,7 +175,7 @@ export class Solo {
       return this.quit();
     }
     this.timer = setTimeout(() => {
-      player.toast("Extrait illisible, manche sautée");
+      player.toast(tr("Extrait illisible, manche sautée"));
       this.advance();
     }, LOAD_TIMEOUT_MS);
   }

@@ -64,7 +64,7 @@ fn activity<'a>(n: &'a Now, link: Option<&'a str>, details: &'a str, state: &'a 
         a = a.party(Party::new().size([n.listeners as i32, n.listeners as i32]));
     }
     match link {
-        Some(link) => a.buttons(vec![Button::new("Écouter sur YouTube Music", link)]),
+        Some(link) => a.buttons(vec![Button::new(crate::language::words().listen_on_youtube, link)]),
         None => a,
     }
 }

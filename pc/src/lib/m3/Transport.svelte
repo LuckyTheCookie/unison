@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import Icon from "./Icon.svelte";
   import { player } from "../player.svelte";
   let { big = false }: { big?: boolean } = $props();
@@ -7,13 +8,13 @@
 
 <!-- Un groupe de boutons : celui qu'on presse s'élargit, ses voisins s'écrasent. -->
 <div class="keys" class:big class:playing={player.playing}>
-  <button class="side" aria-pressed={player.snap.shuffle} aria-label="Aléatoire" onclick={() => player.cmd({ t: "shuffle", on: !player.snap.shuffle })}><Icon name="shuffle" size={big ? 26 : 22} /></button>
-  <button aria-label="Précédent" onclick={() => player.cmd({ t: "previous" })}><Icon name="skip_previous" size={big ? 36 : 26} /></button>
-  <button class="play" aria-label={player.playing ? "Pause" : "Lecture"} disabled={!player.current} onclick={() => player.toggle()}>
+  <button class="side" aria-pressed={player.snap.shuffle} aria-label={tr("Aléatoire")} onclick={() => player.cmd({ t: "shuffle", on: !player.snap.shuffle })}><Icon name="shuffle" size={big ? 26 : 22} /></button>
+  <button aria-label={tr("Précédent")} onclick={() => player.cmd({ t: "previous" })}><Icon name="skip_previous" size={big ? 36 : 26} /></button>
+  <button class="play" aria-label={player.playing ? tr("Pause") : tr("Lecture")} disabled={!player.current} onclick={() => player.toggle()}>
     {#if busy}<span class="wait"></span>{:else}<Icon name={player.playing ? "pause" : "play_arrow"} size={big ? 50 : 32} />{/if}
   </button>
-  <button aria-label="Suivant" onclick={() => player.cmd({ t: "skip" })}><Icon name="skip_next" size={big ? 36 : 26} /></button>
-  <button class="side" aria-pressed={player.snap.repeat !== "OFF"} aria-label="Répéter" onclick={() => player.cycleRepeat()}><Icon name={player.snap.repeat === "ONE" ? "repeat_one" : "repeat"} size={big ? 26 : 22} /></button>
+  <button aria-label={tr("Suivant")} onclick={() => player.cmd({ t: "skip" })}><Icon name="skip_next" size={big ? 36 : 26} /></button>
+  <button class="side" aria-pressed={player.snap.repeat !== "OFF"} aria-label={tr("Répéter")} onclick={() => player.cycleRepeat()}><Icon name={player.snap.repeat === "ONE" ? "repeat_one" : "repeat"} size={big ? 26 : 22} /></button>
 </div>
 
 <style>

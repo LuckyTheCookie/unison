@@ -1,4 +1,8 @@
-<div class="wait" role="status" aria-label="Chargement"><span></span></div>
+<script lang="ts">
+  import { tr } from "../i18n";
+</script>
+
+<div class="wait" role="status" aria-label={tr("Chargement")}><span></span></div>
 
 <style>
   .wait { display: grid; place-items: center; padding: 72px; }

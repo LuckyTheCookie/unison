@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clipCovers } from "$lib/clipCovers.svelte";
+  import { tr } from "../i18n";
   import type { Snippet } from "svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
@@ -46,25 +47,25 @@
   }
 
   function showMenu(e: MouseEvent) {
-    menu.show(e, track, [{ label: selected ? "Désélectionner" : "Sélectionner", run: () => selection.toggle(key) }, ...extra]);
+    menu.show(e, track, [{ label: selected ? tr("Désélectionner") : tr("Sélectionner"), run: () => selection.toggle(key) }, ...extra]);
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="row" class:now class:selected role="row" tabindex="-1" aria-selected={selected} use:selectable
   onclickcapture={pick} ondblclick={(e) => !picking(e) && !(e.target as HTMLElement).closest(".act") && onplay()} oncontextmenu={showMenu}>
-  <button class="lead" onclick={onplay} aria-label="Lire {track.title}">
+  <button class="lead" onclick={onplay} aria-label={tr("Lire {title}", { title: track.title })}>
     {#if selection.count}<Shape shape={selected ? "cookie9" : "circle"} size="34px" color={selected ? "var(--md-tertiary)" : "var(--md-surface-container-highest)"}>{#if selected}<span class="tick"><Icon name="check" size={20} /></span>{/if}</Shape>
     {:else}
       {#if showCover}<Shape shape={now ? shapeFor(track.id) : "square"} size={now ? "54px" : "48px"}><Art src={clipCovers.of(track)} size={120} /></Shape>{:else}<span class="num">{index !== undefined ? index + 1 : ""}</span>{/if}
       <span class="over" class:on={now && player.playing}>{#if now && player.playing}<i></i><i></i><i></i>{:else}<Icon name="play_arrow" size={26} />{/if}</span>
     {/if}
   </button>
-  <span class="n"><b class="ellipsis">{track.title}{#if track.explicit}<em title="Contenu explicite">E</em>{/if}</b><small class="ellipsis">{track.artist}</small></span>
+  <span class="n"><b class="ellipsis">{track.title}{#if track.explicit}<em title={tr("Contenu explicite")}>E</em>{/if}</b><small class="ellipsis">{track.artist}</small></span>
   {#if showAlbum}<span class="alb ellipsis">{track.album}</span>{/if}
-  {#if showPlayNext && !selection.count}<button class="m3-round act" title="Écouter juste après" aria-label="Écouter juste après : {track.title}" onclick={() => player.addNext(track)}><Icon name="queue_play_next" size={22} /></button>{/if}
-  <button class="m3-round act" class:fav aria-pressed={fav} aria-label="Favori" onclick={() => player.toggleFav(track)}><Icon name={fav ? "favorite_fill" : "favorite"} size={22} /></button>
-  <button class="m3-round act" aria-label="Plus d'actions pour {track.title}" onclick={showMenu}><Icon name="more_vert" size={22} /></button>
+  {#if showPlayNext && !selection.count}<button class="m3-round act" title={tr("Écouter juste après")} aria-label={tr("Écouter juste après : {title}", { title: track.title })} onclick={() => player.addNext(track)}><Icon name="queue_play_next" size={22} /></button>{/if}
+  <button class="m3-round act" class:fav aria-pressed={fav} aria-label={tr("Favori")} onclick={() => player.toggleFav(track)}><Icon name={fav ? "favorite_fill" : "favorite"} size={22} /></button>
+  <button class="m3-round act" aria-label={tr("Plus d'actions pour {title}", { title: track.title })} onclick={showMenu}><Icon name="more_vert" size={22} /></button>
   {#if end}{@render end()}{:else if note || track.durationMs > 0}<time class:note={!!note}>{note || duration(track.durationMs)}</time>{/if}
 </div>
 

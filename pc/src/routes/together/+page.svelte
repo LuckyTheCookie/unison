@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native, tr } from "$lib/i18n";
   import { blend } from "$lib/blend";
   import QRCode from "qrcode";
   import { Users, Copy, LogOut, Wifi, Link2, Crown } from "@lucide/svelte";
@@ -20,7 +21,7 @@
       const tracks = (await api.favorites()).filter(t => !t.id.startsWith("local:")).slice(0, 5);
       if (session !== player.snap.sessionId || !player.shared) return;
       if (tracks.length) await player.cmd({ t: "addMany", tracks });
-      else player.toast("Aucun favori partageable");
+      else player.toast(tr("Aucun favori partageable"));
     } catch (e) { player.toast(String(e)); }
     finally { busy = false; }
   }
@@ -32,7 +33,7 @@
     try {
       const pid = await api.createPlaylist("Unison Blend");
       await api.addToPlaylist(pid, tracks);
-      player.toast("Unison Blend enregistré");
+      player.toast(tr("Unison Blend enregistré"));
     } catch (e) { player.toast(String(e)); }
     finally { busy = false; }
   }
@@ -55,78 +56,78 @@
     busy = false;
   }
   async function paste() { try { link = await navigator.clipboard.readText(); } catch {} }
-  function copy() { navigator.clipboard?.writeText(st.joinUri); player.toast("Lien copié"); }
+  function copy() { navigator.clipboard?.writeText(st.joinUri); player.toast(tr("Lien copié")); }
 </script>
 
 <div class="page">
   <div class="page-head">
-    <div><h1>Ensemble</h1><p class="muted lead">Écoutez la même musique, au même instant, sur plusieurs appareils du même réseau.</p></div>
+    <div><h1>{tr("Ensemble")}</h1><p class="muted lead">{tr("Écoutez la même musique, au même instant, sur plusieurs appareils du même réseau.")}</p></div>
   </div>
 
   {#if (st.state === "hosting" || st.state === "guest") && members.length > 1 && !player.current?.id.startsWith("blind:")}
     <section class="card glass wide">
       <h2>Unison Blend</h2>
-      <p class="muted">Ajoutez chacun des titres à la file. Le mix alterne vos choix, jusqu’à 10 par personne.</p>
-      <button class="btn" disabled={busy} onclick={contribute}>Ajouter mes 5 premiers favoris à la file commune</button>
+      <p class="muted">{tr("Ajoutez chacun des titres à la file. Le mix alterne vos choix, jusqu'à 10 par personne.")}</p>
+      <button class="btn" disabled={busy} onclick={contribute}>{tr("Ajouter mes 5 premiers favoris à la file commune")}</button>
       {#if mix}
-        {#if mix.percent !== null}<strong>{mix.percent} % des artistes choisis par plusieurs personnes</strong>{/if}
-        {#if mix.artists.length}<p>Artistes en commun · {mix.artists.slice(0, 4).join(", ")}</p>{/if}
-        {#if mix.common.length}<p>Titres en commun · {mix.common.slice(0, 4).join(", ")}</p>{/if}
-        <button class="btn primary" disabled={busy} onclick={saveMix}>Enregistrer le mix ({mix.tracks.length})</button>
+        {#if mix.percent !== null}<strong>{tr("{n} % des artistes choisis par plusieurs personnes", { n: mix.percent })}</strong>{/if}
+        {#if mix.artists.length}<p>{tr("Artistes en commun : {names}", { names: mix.artists.slice(0, 4).join(", ") })}</p>{/if}
+        {#if mix.common.length}<p>{tr("Titres en commun : {names}", { names: mix.common.slice(0, 4).join(", ") })}</p>{/if}
+        <button class="btn primary" disabled={busy} onclick={saveMix}>{tr("Enregistrer le mix ({n})", { n: mix.tracks.length })}</button>
       {/if}
     </section>
   {/if}
   {#if st.state === "hosting"}
     <div class="grid">
       <section class="card glass host">
-        <div class="tag"><Wifi size={14} />Session ouverte</div>
-        <h2>Invite tes amis</h2>
-        <p class="muted">Scanne le code avec Unison sur Android, ou envoie le lien à une autre machine.</p>
-        {#if qr}<img class="qr" src={qr} alt="QR code de la session" />{/if}
-        <div class="linkbox"><code>{st.joinUri}</code><button class="icon-btn" onclick={copy} aria-label="Copier"><Copy size={17} /></button></div>
-        <a class="btn primary" href="/blind">Lancer un blind test</a>
-        <button class="btn" onclick={() => api.togetherLeave()}><LogOut size={17} />Fermer la session</button>
+        <div class="tag"><Wifi size={14} />{tr("Session ouverte")}</div>
+        <h2>{tr("Invite tes amis")}</h2>
+        <p class="muted">{tr("Scanne le code avec Unison sur Android, ou envoie le lien à une autre machine.")}</p>
+        {#if qr}<img class="qr" src={qr} alt={tr("QR code de la session")} />{/if}
+        <div class="linkbox"><code>{st.joinUri}</code><button class="icon-btn" onclick={copy} aria-label={tr("Copier")}><Copy size={17} /></button></div>
+        <a class="btn primary" href="/blind">{tr("Lancer un blind test")}</a>
+        <button class="btn" onclick={() => api.togetherLeave()}><LogOut size={17} />{tr("Fermer la session")}</button>
       </section>
       <section class="card glass">
-        <h2>Auditeurs · {members.length}</h2>
+        <h2>{tr("Auditeurs · {n}", { n: members.length })}</h2>
         <ul class="members">
           {#each members as m (m.id)}
-            <li><span class="dot" style="background:{intColor(m.color)}">{m.name.slice(0, 1).toUpperCase()}</span><span class="n">{m.name}</span>{#if m.isHost}<span class="host-tag"><Crown size={13} />Hôte</span>{/if}</li>
+            <li><span class="dot" style="background:{intColor(m.color)}">{m.name.slice(0, 1).toUpperCase()}</span><span class="n">{m.name}</span>{#if m.isHost}<span class="host-tag"><Crown size={13} />{tr("Hôte")}</span>{/if}</li>
           {/each}
         </ul>
       </section>
     </div>
   {:else if st.state === "guest"}
     <section class="card glass wide">
-      <div class="tag"><Users size={14} />Connecté</div>
-      <h2>Tu écoutes avec {st.hostName}</h2>
-      <p class="muted">La lecture reste calée sur l'hôte. Tu peux ajouter des titres à la file commune.</p>
+      <div class="tag"><Users size={14} />{tr("Connecté")}</div>
+      <h2>{tr("Tu écoutes avec {name}", { name: st.hostName })}</h2>
+      <p class="muted">{tr("La lecture reste calée sur l'hôte. Tu peux ajouter des titres à la file commune.")}</p>
       <ul class="members row">
         {#each members as m (m.id)}<li><span class="dot" style="background:{intColor(m.color)}">{m.name.slice(0, 1).toUpperCase()}</span><span class="n">{m.name}</span></li>{/each}
       </ul>
       {#if player.current && !player.current.id.startsWith("blind:")}
-        <p>Quitter et remplacer ma file par celle du groupe, sans interrompre les autres.</p>
-        <button class="btn primary" onclick={() => api.togetherKeepQueue().catch(e => player.toast(String(e)))}>Continuer ici</button>
+        <p>{tr("Quitter et remplacer ta file par celle du groupe, sans interrompre les autres.")}</p>
+        <button class="btn primary" onclick={() => api.togetherKeepQueue().catch(e => player.toast(String(e)))}>{tr("Continuer ici")}</button>
       {/if}
-      <button class="btn" onclick={() => api.togetherLeave()}><LogOut size={17} />Quitter la session</button>
+      <button class="btn" onclick={() => api.togetherLeave()}><LogOut size={17} />{tr("Quitter la session")}</button>
     </section>
   {:else}
     <div class="grid">
       <section class="card glass">
         <div class="ic"><Wifi size={26} /></div>
-        <h2>Créer une session</h2>
-        <p class="muted">Tu deviens l'hôte : ta musique joue sur tous les appareils connectés, au même instant.</p>
-        <button class="btn primary" onclick={host} disabled={busy}>Démarrer</button>
+        <h2>{tr("Créer une session")}</h2>
+        <p class="muted">{tr("Tu deviens l'hôte : ta musique joue sur tous les appareils connectés, au même instant.")}</p>
+        <button class="btn primary" onclick={host} disabled={busy}>{tr("Démarrer")}</button>
       </section>
       <section class="card glass">
         <div class="ic"><Link2 size={26} /></div>
-        <h2>Rejoindre</h2>
-        <p class="muted">Colle le lien <code>unison://join?…</code> reçu de l'hôte.</p>
-        <div class="join"><input bind:value={link} placeholder="unison://join?…" onkeydown={(e) => e.key === "Enter" && join()} /><button class="btn ghost" onclick={paste}>Coller</button></div>
-        <button class="btn primary" onclick={join} disabled={busy || !link.trim()}>Rejoindre</button>
-        {#if st.state === "joining"}<p class="muted">Connexion…</p>{/if}
-        {#if st.state === "rejected"}<p class="bad">{st.reason}</p>{/if}
-        {#if st.state === "lost"}<p class="bad">Connexion perdue avec l'hôte.</p>{/if}
+        <h2>{tr("Rejoindre")}</h2>
+        <p class="muted">{tr("Colle le lien reçu de l'hôte.")}</p>
+        <div class="join"><input bind:value={link} placeholder="unison://join?…" onkeydown={(e) => e.key === "Enter" && join()} /><button class="btn ghost" onclick={paste}>{tr("Coller")}</button></div>
+        <button class="btn primary" onclick={join} disabled={busy || !link.trim()}>{tr("Rejoindre")}</button>
+        {#if st.state === "joining"}<p class="muted">{tr("Connexion…#session")}</p>{/if}
+        {#if st.state === "rejected"}<p class="bad">{native(st.reason)}</p>{/if}
+        {#if st.state === "lost"}<p class="bad">{tr("Connexion perdue avec l'hôte.")}</p>{/if}
       </section>
     </div>
   {/if}

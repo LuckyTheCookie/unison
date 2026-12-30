@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../i18n";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import * as api from "$lib/api";
@@ -32,11 +33,11 @@
   const ctx = $derived<PlayContext>({ key: `p:${pid}`, kind: "playlist", title: info?.name ?? "", subtitle: plural(rows.length, "titre", "titres"), thumbnail: info?.cover ?? "" });
 
   async function rename() {
-    const name = await dialog.write({ title: "Renommer la playlist", field: "Nom de la playlist", yes: "Renommer" }, info?.name);
+    const name = await dialog.write({ title: tr("Renommer la playlist"), field: tr("Nom de la playlist"), yes: tr("Renommer") }, info?.name);
     if (name) { await api.renamePlaylist(pid, name); await load(); }
   }
   async function remove() {
-    if (await dialog.ask({ title: `Supprimer « ${info?.name} » ?`, text: "Ses titres restent dans tes favoris et tes autres playlists.", yes: "Supprimer", danger: true })) {
+    if (await dialog.ask({ title: tr("Supprimer « {name} » ?", { name: info?.name ?? "" }), text: tr("Ses titres restent dans tes favoris et tes autres playlists."), yes: tr("Supprimer"), danger: true })) {
       await api.deletePlaylist(pid);
       goto("/library/playlists", { replaceState: true });
     }
@@ -49,14 +50,14 @@
 
 {#if info}
   <Poster title={info.name} cover={info.cover ?? ""} key="p:{pid}" note="{plural(rows.length, 'titre', 'titres')}{total ? ` · ${longDuration(total)}` : ''}" back>
-    <button class="m3-btn main huge" onclick={() => player.playAll(tracks, false, ctx)} disabled={!rows.length}><Icon name="play_arrow" size={28} />Lire</button>
-    <button class="m3-btn huge icon" onclick={() => player.playAll(tracks, true, ctx)} disabled={!rows.length} aria-label="Lire en aléatoire" title="Aléatoire"><Icon name="shuffle" size={26} /></button>
-    <button class="m3-btn low huge icon" onclick={() => player.download(tracks)} disabled={!rows.length} aria-label="Télécharger" title="Télécharger"><Icon name="download" size={26} /></button>
-    <button class="m3-btn low huge icon" onclick={rename} aria-label="Renommer" title="Renommer"><Icon name="edit" size={26} /></button>
-    <button class="m3-btn low huge icon" onclick={remove} aria-label="Supprimer la playlist" title="Supprimer"><Icon name="delete" size={26} /></button>
+    <button class="m3-btn main huge" onclick={() => player.playAll(tracks, false, ctx)} disabled={!rows.length}><Icon name="play_arrow" size={28} />{tr("Lire")}</button>
+    <button class="m3-btn huge icon" onclick={() => player.playAll(tracks, true, ctx)} disabled={!rows.length} aria-label={tr("Lire en aléatoire")} title={tr("Aléatoire")}><Icon name="shuffle" size={26} /></button>
+    <button class="m3-btn low huge icon" onclick={() => player.download(tracks)} disabled={!rows.length} aria-label={tr("Télécharger")} title={tr("Télécharger")}><Icon name="download" size={26} /></button>
+    <button class="m3-btn low huge icon" onclick={rename} aria-label={tr("Renommer")} title={tr("Renommer")}><Icon name="edit" size={26} /></button>
+    <button class="m3-btn low huge icon" onclick={remove} aria-label={tr("Supprimer la playlist")} title={tr("Supprimer")}><Icon name="delete" size={26} /></button>
   </Poster>
   {#if rows.length}
-    <TrackList {tracks} {ctx} search showAlbum keyOf={(i) => rows[i].rowId} extra={(i) => [{ label: "Retirer de la playlist", danger: true, run: () => drop([rows[i].rowId]) }]} removal={(i) => ({ label: "Retirer de la playlist", item: rows[i].rowId, run: drop })} />
-  {:else}<Empty icon="playlist_add" title="Cette playlist est vide" text="Ajoute des titres avec le menu de n'importe quel morceau." />{/if}
-{:else if ready}<Empty icon="queue_music" title="Cette playlist n'existe plus"><a class="m3-btn main" href="/library/playlists">Voir tes playlists</a></Empty>
+    <TrackList {tracks} {ctx} search showAlbum keyOf={(i) => rows[i].rowId} extra={(i) => [{ label: tr("Retirer de la playlist"), danger: true, run: () => drop([rows[i].rowId]) }]} removal={(i) => ({ label: tr("Retirer de la playlist"), item: rows[i].rowId, run: drop })} />
+  {:else}<Empty icon="playlist_add" title={tr("Cette playlist est vide")} text={tr("Ajoute des titres avec le menu de n'importe quel morceau.")} />{/if}
+{:else if ready}<Empty icon="queue_music" title={tr("Cette playlist n'existe plus")}><a class="m3-btn main" href="/library/playlists">{tr("Voir tes playlists")}</a></Empty>
 {:else}<Loading />{/if}

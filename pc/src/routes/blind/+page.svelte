@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decimal, tr } from "$lib/i18n";
   import { onDestroy, onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
@@ -18,7 +19,10 @@
   let picked = $state(0);
   let count = $state(10);
   let seconds = $state(20);
-  let mode = $state("Titres");
+  const MODES = ["Titres", "Artistes", "Expert", "Paroles", "Paroles + Expert", "Blitz", "Pixel", "Survie", "Imposteur"] as const;
+  const modes = $derived(MODES.filter((m) => m !== "Imposteur" || hosting));
+  /** Gardé en français : il sert de clé pour les records. */
+  let mode = $state<(typeof MODES)[number]>("Titres");
   const challenge = $derived(mode === "Blitz" ? "blitz" : mode === "Pixel" ? "pixel" : mode === "Survie" ? "survival" : "");
   const expert = $derived(mode === "Expert" || mode === "Paroles + Expert");
   const lyrics = $derived(mode === "Paroles" || mode === "Paroles + Expert");
@@ -30,7 +34,7 @@
   const group = $derived([player.snap.anchor.item, ...player.snap.queue]
     .flatMap(item => item && item.addedBy !== "auto" && item.addedBy !== "blind" ? [item.track] : []));
   const options = $derived(hosting && library
-    ? [...library, { name: "File commune", favorite: false, tracks: group }].map(s => ({
+    ? [...library, { name: tr("File commune"), favorite: false, tracks: group }].map(s => ({
         ...s, tracks: s.tracks.filter(t => !t.id.startsWith("local:"))
       })) : library);
   let input = $state("");
@@ -74,7 +78,7 @@
     try {
       const [favorites, lists] = await Promise.all([api.favorites(), api.playlists()]);
       const playlists = await Promise.all(lists.map(async (p) => ({ name: p.name, favorite: false, tracks: (await api.playlistTracks(p.pid)).map((r) => r.track) })));
-      library = [{ name: "Favoris", favorite: true, tracks: favorites }, ...playlists];
+      library = [{ name: tr("Favoris"), favorite: true, tracks: favorites }, ...playlists];
       picked = Math.max(0, library.findIndex((s) => blind.pool(s.tracks).length >= blind.MIN_TRACKS));
     } catch (e) {
       player.toast(String(e));
@@ -101,7 +105,7 @@
   async function start() {
     if (preparing) return;
     if (mode === "Imposteur" && (!hosting || player.snap.members.length < 3)) {
-      player.toast("Invite au moins deux autres joueurs");
+      player.toast(tr("Invite au moins deux autres joueurs"));
       return;
     }
     const next = challenge === "pixel" ? blind.pixelRounds(blind.pool(source!.tracks, seconds * 1000), count)
@@ -123,13 +127,13 @@
       preparing = false;
       if (session !== player.snap.sessionId || guest) return;
       if (!questions.length) {
-        player.toast("Aucune parole exploitable dans cette sélection");
+        player.toast(tr("Aucune parole exploitable dans cette sélection"));
         return;
       }
       next.splice(0, next.length, ...questions);
     }
     if (!next.length) {
-      player.toast(mode === "Artistes" ? "Choisis au moins quatre artistes avec des extraits assez longs" : "Pas assez de titres");
+      player.toast(mode === "Artistes" ? tr("Choisis au moins quatre artistes avec des extraits assez longs") : tr("Pas assez de titres"));
       return;
     }
     if (hosting || challenge) {
@@ -168,7 +172,7 @@
       return quit();
     }
     timer = setTimeout(() => {
-      player.toast("Extrait illisible, manche sautée");
+      player.toast(tr("Extrait illisible, manche sautée"));
       advance();
     }, LOAD_TIMEOUT_MS);
   }
@@ -231,42 +235,42 @@
 <svelte:window onkeydown={key} />
 
 <div class="page">
-  <div class="page-head"><h1>Blind test</h1></div>
+  <div class="page-head"><h1>{tr("Blind test")}</h1></div>
 
   {#if guest}
-    <p>La partie s’ouvrira automatiquement dès que l’hôte la lancera.</p>
+    <p>{tr("La partie s'ouvrira automatiquement dès que l'hôte la lancera.")}</p>
   {:else if preparing}
-    <p>Préparation des paroles…</p>
-    <button class="btn" onclick={() => { request++; preparing = false; }}>Annuler</button>
+    <p>{tr("Préparation des paroles…")}</p>
+    <button class="btn" onclick={() => { request++; preparing = false; }}>{tr("Annuler")}</button>
   {:else if sources}
     {#if hosting}
-      <p>Ensemble · {player.snap.members.length} joueurs · {player.shared ? "Les invités répondront sur leur appareil." : "Invite au moins un autre joueur."}</p>
-      <p class="muted">Les fichiers locaux restent réservés au mode solo.</p>
+      <p>{tr("Ensemble · {players}", { players: plural(player.snap.members.length, "joueur", "joueurs") })} · {player.shared ? tr("Les invités répondront sur leur appareil.") : tr("Invite au moins un autre joueur.")}</p>
+      <p class="muted">{tr("Les fichiers locaux restent réservés au mode solo.")}</p>
     {:else}
-      <a class="btn" href="/together">Jouer à plusieurs</a>
+      <a class="btn" href="/together">{tr("Jouer à plusieurs")}</a>
     {/if}
-    <p class="muted">Devine le titre à partir d'un extrait. Plus tu réponds vite, plus tu marques.</p>
-    <h3>Mode</h3>
+    <p class="muted">{tr("Devine le titre à partir d'un extrait. Plus tu réponds vite, plus tu marques.")}</p>
+    <h3>{tr("Mode")}</h3>
     <div class="chips">
-      {#each ["Titres", "Artistes", "Expert", "Paroles", "Paroles + Expert", "Blitz", "Pixel", "Survie", ...(hosting ? ["Imposteur"] : [])] as name}
-        <button class="chip" class:active={mode === name} onclick={() => (mode = name)}>{name}</button>
+      {#each modes as name}
+        <button class="chip" class:active={mode === name} onclick={() => (mode = name)}>{tr(name)}</button>
       {/each}
-      {#if !challenge}<button class="chip" class:active={faster} aria-pressed={faster} onclick={() => (faster = !faster)}>−2 s par manche</button>{/if}
+      {#if !challenge}<button class="chip" class:active={faster} aria-pressed={faster} onclick={() => (faster = !faster)}>{tr("−2 s par manche")}</button>{/if}
       {#if !hosting && !challenge}
-        <button class="chip" class:active={death} aria-pressed={death} onclick={() => (death = !death)}>Mort subite</button>
+        <button class="chip" class:active={death} aria-pressed={death} onclick={() => (death = !death)}>{tr("Mort subite")}</button>
       {:else if player.snap.members.length >= 4}
-        <button class="chip" class:active={teams} aria-pressed={teams} onclick={() => (teams = !teams)}>Deux équipes</button>
+        <button class="chip" class:active={teams} aria-pressed={teams} onclick={() => (teams = !teams)}>{tr("Deux équipes")}</button>
       {/if}
     </div>
-    {#if mode === "Paroles + Expert"}<p>Écris le mot manquant sans proposition de réponse.</p>{/if}
-    {#if mode === "Paroles"}<p>Complète le dernier mot. Les morceaux sans paroles utilisables seront ignorés.</p>{/if}
-    {#if mode === "Imposteur"}<p>Au moins trois joueurs, chacun au casque. Discutez puis votez pour la personne qui entend un autre morceau.</p>{/if}
-    {#if mode === "Artistes"}<p>Un extrait par artiste · {playable} disponibles. Il faut quatre artistes différents.</p>{/if}
-    {#if mode === "Expert"}<p>Écris le titre. Tu peux ignorer les accents, la ponctuation et les mentions entre parenthèses.</p>{/if}
-    {#if challenge === "blitz"}<p>30 secondes de jeu au total, 5 secondes maximum par titre. Les pauses ne comptent pas.</p>{/if}
-    {#if challenge === "survival"}<p>Trois vies. Une erreur ou un délai dépassé coûte une vie. Les extraits raccourcissent à chaque manche.</p>{/if}
-    {#if challenge === "pixel"}<p>Identifie l’album avec l’extrait et sa pochette de moins en moins pixelisée.</p>{/if}
-    <h3>Sur quoi ?</h3>
+    {#if mode === "Paroles + Expert"}<p>{tr("Écris le mot manquant, sans proposition de réponse.")}</p>{/if}
+    {#if mode === "Paroles"}<p>{tr("Complète le dernier mot. Les morceaux sans paroles utilisables seront ignorés.")}</p>{/if}
+    {#if mode === "Imposteur"}<p>{tr("Au moins trois joueurs, chacun au casque. Discutez puis votez pour la personne qui entend un autre morceau.")}</p>{/if}
+    {#if mode === "Artistes"}<p>{tr("Un extrait par artiste · {n} disponibles. Il faut quatre artistes différents.", { n: playable })}</p>{/if}
+    {#if mode === "Expert"}<p>{tr("Écris le titre. Tu peux ignorer les accents, la ponctuation et les mentions entre parenthèses.")}</p>{/if}
+    {#if challenge === "blitz"}<p>{tr("30 secondes de jeu au total, 5 secondes maximum par titre. Les pauses ne comptent pas.")}</p>{/if}
+    {#if challenge === "survival"}<p>{tr("Trois vies. Une erreur ou un délai dépassé coûte une vie. Les extraits raccourcissent à chaque manche.")}</p>{/if}
+    {#if challenge === "pixel"}<p>{tr("Identifie l'album avec l'extrait et sa pochette de moins en moins pixelisée.")}</p>{/if}
+    <h3>{tr("Sur quoi ?")}</h3>
     <div class="sources">
       {#each sources as s, i}
         <button class="source" class:on={picked === i} onclick={() => (picked = i)} disabled={available(s.tracks) < blind.MIN_TRACKS}>
@@ -277,19 +281,19 @@
       {/each}
     </div>
     {#if challenge !== "blitz"}
-    <h3>Durée d'un extrait</h3>
-    <div class="chips">{#each [10, 20, 30] as n}<button class="chip" class:active={seconds === n} onclick={() => (seconds = n)}>{n} s</button>{/each}</div>
+    <h3>{tr("Durée d'un extrait")}</h3>
+    <div class="chips">{#each [10, 20, 30] as n}<button class="chip" class:active={seconds === n} onclick={() => (seconds = n)}>{tr("{s} s", { s: n })}</button>{/each}</div>
     {/if}
     {#if playable >= blind.MIN_TRACKS}
       {#if challenge !== "blitz"}
-      <h3>Nombre de manches</h3>
+      <h3>{tr("Nombre de manches")}</h3>
       <div class="chips">{#each [5, 10, 15, 20] as n}<button class="chip" class:active={count === n} onclick={() => (count = n)}>{n}</button>{/each}</div>
       {/if}
-      <button class="btn primary start" disabled={hosting && !player.shared} onclick={start}><Trophy size={18} />Lancer {challenge === "blitz" ? "le Blitz" : plural(Math.min(count, playable), "manche", "manches")}</button>
+      <button class="btn primary start" disabled={hosting && !player.shared} onclick={start}><Trophy size={18} />{tr("Lancer {what}", { what: challenge === "blitz" ? tr("le Blitz") : plural(Math.min(count, playable), "manche", "manches") })}</button>
     {:else if challenge === "pixel"}
-      <p>Il faut quatre albums avec des pochettes différentes.</p>
+      <p>{tr("Il faut quatre albums avec des pochettes différentes.")}</p>
     {:else}
-      <p class="muted">Il faut au moins {blind.MIN_TRACKS} titres différents assez longs. Essaie un extrait plus court.</p>
+      <p class="muted">{tr("Il faut au moins {n} titres différents assez longs. Essaie un extrait plus court.", { n: blind.MIN_TRACKS })}</p>
     {/if}
   {/if}
 </div>
@@ -298,25 +302,25 @@
   {#if phase !== "setup"}
     <div class="game" use:fullscreen>
       <header>
-        {#if phase !== "done"}<span>Manche {at + 1} / {rounds.length}</span><b>{total.points} points</b>{:else}<span></span>{/if}
-        <button class="icon-btn" onclick={quit} aria-label="Quitter le blind test"><X size={22} /></button>
+        {#if phase !== "done"}<span>{tr("Manche {n} / {total}", { n: at + 1, total: rounds.length })}</span><b>{tr("{n} points", { n: total.points })}</b>{:else}<span></span>{/if}
+        <button class="icon-btn" onclick={quit} aria-label={tr("Quitter le blind test")}><X size={22} /></button>
       </header>
 
       <div class="body">
         {#if phase === "loading"}
-          <h2>Écoute bien…</h2>
-          <p class="muted">Chargement de l'extrait</p>
+          <h2>{tr("Écoute bien…")}</h2>
+          <p class="muted">{tr("Chargement de l'extrait")}</p>
         {:else if phase === "guess"}
           <div class="count">{Math.ceil(left / 1000)}</div>
           <div class="time"><i style="width:{(left / duration) * 100}%"></i></div>
-          <h2>{round.prompt || (mode === "Artistes" ? "Qui chante ?" : "Quel est ce titre ?")}</h2>
+          <h2>{round.prompt || (mode === "Artistes" ? tr("Qui chante ?") : tr("Quel est ce titre ?"))}</h2>
           {#if expert}
             <form onsubmit={(e) => {
               e.preventDefault();
               if (input.trim()) reveal(blind.matchesTitle(input, round.prompt ? round.choices[round.correct] : round.track.title) ? round.correct : -1);
             }}>
-              <input aria-label={round.prompt ? "Mot manquant" : "Titre"} placeholder={round.prompt ? "Mot manquant" : "Titre"} maxlength="256" bind:value={input} autocomplete="off" />
-              <button class="btn primary" disabled={!input.trim()}>Valider</button>
+              <input aria-label={round.prompt ? tr("Mot manquant") : tr("Titre")} placeholder={round.prompt ? tr("Mot manquant") : tr("Titre")} maxlength="256" bind:value={input} autocomplete="off" />
+              <button class="btn primary" disabled={!input.trim()}>{tr("Valider")}</button>
             </form>
           {:else}
           <div class="choices">
@@ -329,17 +333,17 @@
           <h2>{round.track.title}</h2>
           <p class="muted">{round.track.artist}</p>
           {#if round.prompt}<h3>{round.choices[round.correct]}</h3>{/if}
-          <p class="verdict" class:ok={r.ok}>{r.ok ? `Bien joué ! +${r.points} points` : chosen === null ? "Temps écoulé" : `Raté : ${chosen === -1 ? input : round.choices[chosen]}`}</p>
-          <button class="btn primary" onclick={advance}>{!eliminated && at + 1 < rounds.length ? "Manche suivante" : "Voir le score"}</button>
+          <p class="verdict" class:ok={r.ok}>{r.ok ? tr("Bien joué ! +{n} points", { n: r.points }) : chosen === null ? tr("Temps écoulé") : tr("Raté : {answer}", { answer: chosen === -1 ? input : round.choices[chosen] })}</p>
+          <button class="btn primary" onclick={advance}>{!eliminated && at + 1 < rounds.length ? tr("Manche suivante") : tr("Voir le score")}</button>
         {:else}
           <Trophy size={54} />
           <div class="count">{total.points}</div>
-          <p>Record personnel · {record} pts</p>
-          <h2>{total.correct} / {total.total} bonnes réponses</h2>
+          <p>{tr("Record personnel · {n} pts", { n: record })}</p>
+          <h2>{tr("{n} / {total} bonnes réponses", { n: total.correct, total: total.total })}</h2>
           <p class="muted">
-            Meilleure série : {total.bestStreak}{#if total.averageMs !== null}{" · "}réponse en {(total.averageMs / 1000).toFixed(1)} s en moyenne{/if}
+            {tr("Meilleure série : {n}", { n: total.bestStreak })}{#if total.averageMs !== null}{" · "}{tr("réponse en {s} s en moyenne", { s: decimal(total.averageMs / 1000) })}{/if}
           </p>
-          <div class="row"><button class="btn primary" onclick={start}>Rejouer</button><button class="btn" onclick={quit}>Terminer</button></div>
+          <div class="row"><button class="btn primary" onclick={start}>{tr("Rejouer")}</button><button class="btn" onclick={quit}>{tr("Terminer")}</button></div>
         {/if}
       </div>
     </div>

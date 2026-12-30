@@ -1,11 +1,12 @@
 /** Playlists qui se composent toutes seules d'après ce qu'on écoute, portées de l'app Android (SmartPlaylists.kt). */
+import type { Phrase } from "./i18n";
 import type { Track } from "./types";
 import type { PlayEvent } from "./wrapped/stats";
 
 /** L'identifiant sert d'adresse et de clé : il ne change jamais. L'ordre est celui de l'affichage. */
 export const KINDS = ["month", "forgotten", "discoveries", "classics", "night", "unplayed"] as const;
 export type SmartKind = (typeof KINDS)[number];
-export const SMART: Record<SmartKind, { title: string; detail: string }> = {
+export const SMART: Record<SmartKind, { title: Phrase; detail: Phrase }> = {
   month: { title: "Top du mois", detail: "Ce que tu as le plus écouté ces 30 derniers jours." },
   forgotten: { title: "Favoris oubliés", detail: "Des favoris que tu n'as pas écoutés depuis plus d'un mois." },
   discoveries: { title: "Découvertes récentes", detail: "Entendus pour la première fois ces 30 derniers jours, et déjà réécoutés." },
