@@ -71,6 +71,8 @@ class HostSession(
     private val logic: SessionLogic = SessionLogic(),
     /** Position réelle du lecteur local (uid du titre, position), pour repartir d'une ancre juste. */
     private val playerPosition: () -> Pair<String, Long>? = { null },
+    /** Durée du titre chargé dans le lecteur local (uid du titre, durée) : le catalogue peut en annoncer une autre. */
+    private val playerDuration: () -> Pair<String, Long>? = { null },
     trusted: TrustedGuests = TrustedGuests.None,
 ) : SessionHandle {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -118,7 +120,9 @@ class HostSession(
                     delay(200)
                     if (state.value.blind != null) mutate { logic.blindTick(it) }
                     val margin = if (localPlayback) OVERDUE_WITH_PLAYER_MS else 250L
-                    if (logic.isOverdue(state.value, margin)) mutate { if (logic.isOverdue(it, margin)) logic.advance(it) else it }
+                    fun overdue(s: SessionSnapshot) =
+                        logic.isOverdue(s, margin, playerDuration()?.takeIf { localPlayback && it.first == s.anchor.item?.uid }?.second)
+                    if (overdue(state.value)) mutate { if (overdue(it)) logic.advance(it) else it }
                 }
             }
         }
@@ -205,6 +209,9 @@ class HostSession(
             else -> it
         }
     }
+
+    /** Met la version [audio] à la place du clip [clipId] (voir [SessionLogic.useAudio]). */
+    fun useAudio(uid: String, clipId: String, audio: Track) = mutate { logic.useAudio(it, uid, clipId, audio) }
 
     /** Recale l'ancre sur la position réelle du lecteur (sans effet à plusieurs). */
     fun reanchor(uid: String, positionMs: Long) = mutate { logic.reanchor(it, uid, positionMs) }

@@ -62,10 +62,15 @@ class SessionManager(
     @Volatile
     var playerPosition: () -> Pair<String, Long>? = { null }
 
+    /** Fournie par le lecteur : durée réelle du titre en cours. */
+    @Volatile
+    var playerDuration: () -> Pair<String, Long>? = { null }
+
     val local = HostSession(
         me = Member("local", tr(R.string.me), 0, isHost = true),
         initial = restore(),
         playerPosition = { playerPosition() },
+        playerDuration = { playerDuration() },
         trusted = prefs,
     )
 
