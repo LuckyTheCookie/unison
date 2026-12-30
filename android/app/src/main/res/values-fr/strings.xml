@@ -1086,12 +1086,14 @@
     <string name="plays_recorded_periods">%1$s écoutes enregistrées sur %2$s périodes</string>
     <string name="installing_version">Installation de la %1$s…</string>
     <string name="language">Langue</string>
-    <string name="with_no_choice_made_the_app_follows">Sans choix, l\'app suit la langue du téléphone : français, ou anglais pour toutes les autres. Les titres et les rangées de YouTube Music restent dans la langue du téléphone.</string>
+    <string name="with_no_choice_made_the_app_follows">Sans choix, l\'app suit la langue du téléphone : français, allemand ou italien, ou anglais pour toutes les autres. Les titres et les rangées de YouTube Music restent dans la langue du téléphone.</string>
 
     <!-- i18n/AppLanguage.kt -->
     <string name="language_system">Langue du téléphone</string>
     <string name="language_french">Français</string>
     <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_italian">Italiano</string>
 
     <!-- i18n/WireText.kt -->
     <string name="wire_bad_code">Code de session invalide</string>

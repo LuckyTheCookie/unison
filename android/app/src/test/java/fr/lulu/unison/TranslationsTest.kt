@@ -1,5 +1,6 @@
 package fr.lulu.unison
 
+import fr.lulu.unison.i18n.AppLanguage
 import fr.lulu.unison.i18n.Texts
 import fr.lulu.unison.i18n.WireText
 import fr.lulu.unison.i18n.trackCountLabel
@@ -14,40 +15,55 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Les deux fichiers de textes vont ensemble, et ce que le code compose se lit dans les deux langues. */
+/** Les fichiers de textes vont ensemble, et ce que le code compose se lit dans chaque langue. */
 class TranslationsTest {
     private val english = StringsFile("values")
     private val french = StringsFile("values-fr")
+    private val translations = listOf("values-fr", "values-de", "values-it").map(::StringsFile)
     private val placeholder = Regex("""%(\d+\$)?[a-zA-Z%]""")
 
     @Before fun start() = FileTexts.english()
     @After fun stop() = FileTexts.french()
 
-    @Test fun sameKeysInBothLanguages() {
-        assertEquals(english.texts.keys - english.fixed, french.texts.keys)
-        assertEquals(english.plurals.keys, french.plurals.keys)
-        (english.plurals + french.plurals).forEach { (name, forms) -> assertEquals(name, setOf("one", "other"), forms.keys) }
+    @Test fun sameKeysInEveryLanguage() {
+        for (other in translations) {
+            assertEquals(english.texts.keys - english.fixed, other.texts.keys)
+            assertEquals(english.plurals.keys, other.plurals.keys)
+        }
+        for (file in translations + english) file.plurals.forEach { (name, forms) -> assertEquals(name, setOf("one", "other"), forms.keys) }
     }
 
-    @Test fun samePlaceholdersInBothLanguages() {
+    /** Une langue oubliée dans `localeFilters` n'est pas embarquée dans l'APK : l'app resterait en anglais. */
+    @Test fun everyLanguageIsPackagedAndOffered() {
+        val offered = AppLanguage.entries.map { it.tag }.filter { it.isNotEmpty() }.toSet()
+        val packaged = Regex("""localeFilters \+= listOf\((.*)\)""").find(File("build.gradle.kts").readText())!!.groupValues[1]
+        val declared = Regex("""<locale android:name="(\w+)"""").findAll(File("src/main/res/xml/locales_config.xml").readText())
+        assertEquals(offered, Regex("\\w+").findAll(packaged).map { it.value }.toSet())
+        assertEquals(offered, declared.map { it.groupValues[1] }.toSet())
+    }
+
+    @Test fun samePlaceholdersInEveryLanguage() {
         fun of(text: String) = placeholder.findAll(text).map { it.value }.sorted().toList()
-        french.texts.forEach { (name, text) -> assertEquals(name, of(english.texts.getValue(name)).toSet(), of(text).toSet()) }
-        // Une forme au singulier peut se passer du nombre (« nouvel artiste »), jamais en ajouter un autre.
-        french.plurals.forEach { (name, forms) ->
-            val all = english.plurals.getValue(name)
-            assertEquals(name, of(all.getValue("other")).toSet(), of(forms.getValue("other")).toSet())
-            assertEquals(name, of(all.getValue("one")).toSet(), of(forms.getValue("one")).toSet())
+        for (other in translations) {
+            other.texts.forEach { (name, text) -> assertEquals(name, of(english.texts.getValue(name)).toSet(), of(text).toSet()) }
+            // Une forme au singulier peut se passer du nombre (« nouvel artiste »), jamais en ajouter un autre.
+            other.plurals.forEach { (name, forms) ->
+                val all = english.plurals.getValue(name)
+                assertEquals(name, of(all.getValue("other")).toSet(), of(forms.getValue("other")).toSet())
+                assertEquals(name, of(all.getValue("one")).toSet(), of(forms.getValue("one")).toSet())
+            }
         }
     }
 
     /** Un `%` isolé, ou un argument sans numéro, ferait planter le formatage. */
     @Test fun everyTextFormats() {
         val args = Array<Any?>(9) { "x" }
-        for (file in listOf(english, french)) {
+        for (file in translations + english) {
             (file.texts.values + file.plurals.values.flatMap { it.values }).filter { it.contains(Regex("""%\d+\$""")) }.forEach { text ->
                 assertTrue(text, placeholder.findAll(text).all { it.value == "%%" || it.value.contains('$') })
                 String.format(text, *args)
