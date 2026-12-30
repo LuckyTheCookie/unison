@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Row from "./Row.svelte";
@@ -20,7 +21,7 @@
       {#each shown as i (i.key)}
         <button class="card" class:on={i.key === open} aria-label="{i.href ? 'Ouvrir' : 'Lire'} {i.title}, {i.subtitle}" onpointerenter={() => (on = i.key)} onfocus={() => (on = i.key)} onclick={() => go(i)}
           oncontextmenu={(e) => i.track && menu.show(e, i.track)}>
-          <Art src={i.cover} size={544} empty={i.href ? "album" : "music_note"} />
+          <Art src={i.track ? clipCovers.of(i.track) : i.cover} size={544} empty={i.href ? "album" : "music_note"} />
           <span class="txt"><span class="n"><b class="ellipsis">{i.title}</b><span class="ellipsis">{i.subtitle}</span></span>
             <Shape shape="cookie9" size="64px" color="var(--md-primary)"><span style="color:var(--md-on-primary)"><Icon name={i.href ? "chevron_right" : "play_arrow"} size={30} /></span></Shape></span>
         </button>

@@ -15,6 +15,7 @@ use unison_core::session_logic::{system_now, SessionLogic};
 use unison_core::sleep_timer::SleepTimer;
 use unison_core::sync_policy::{self, SyncAction};
 use unison_library::Library;
+use unison_net::clips::{same_song_key, Clips};
 use unison_net::innertube::InnerTube;
 use unison_net::resolve::Resolver;
 
@@ -149,6 +150,7 @@ pub struct Controller {
     pub yt: InnerTube,
     pub resolver: Resolver,
     local_files: Arc<std::sync::OnceLock<LocalLookup>>,
+    clips: Arc<std::sync::OnceLock<Arc<Clips>>>,
     pub lib: Arc<Library>,
     pub rt: tokio::runtime::Handle,
     meta: Arc<Mutex<HashMap<String, Track>>>,
@@ -311,6 +313,7 @@ impl Controller {
             yt,
             resolver,
             local_files,
+            clips: Default::default(),
             lib,
             rt: rt.clone(),
             meta,
@@ -401,6 +404,11 @@ impl Controller {
     /// Indique où trouver les fichiers de l'ordinateur (à appeler une fois, au démarrage).
     pub fn set_local_files(&self, find: LocalLookup) {
         let _ = self.local_files.set(find);
+    }
+
+    /// Donne de quoi trouver la chanson d'un clip, d'où part alors la radio (à appeler une fois, au démarrage).
+    pub fn set_clips(&self, clips: Arc<Clips>) {
+        let _ = self.clips.set(clips);
     }
 
     pub fn set_context(&self, ctx: Option<PlayContext>) {
@@ -858,12 +866,13 @@ impl Controller {
                         return;
                     }
                 };
-                let mut known: HashSet<String> = {
+                // Par leur nom aussi : un clip déjà écouté ne revient pas en chanson.
+                let (mut known, songs): (HashSet<String>, HashSet<String>) = {
                     let st = this.st.lock().unwrap();
-                    st.snap.history.iter().map(|h| h.track.id.clone()).collect()
+                    st.snap.history.iter().map(|h| (h.track.id.clone(), same_song_key(&h.track))).unzip()
                 };
                 known.extend(this.lib.hidden_recommendations().unwrap_or_default());
-                let tracks: Vec<Track> = tracks.into_iter().filter(|t| !known.contains(&t.id)).take(25).collect();
+                let tracks: Vec<Track> = tracks.into_iter().filter(|t| !known.contains(&t.id) && !songs.contains(&same_song_key(t))).take(25).collect();
                 this.radio_found(&uid, tracks);
             });
         }
@@ -877,6 +886,8 @@ impl Controller {
                 Some(id) => id,
                 None => return Ok(vec![]),
             }
+        } else if let Some(clips) = self.clips.get() {
+            return clips.radio(&self.yt, seed).await.map(|(_, tracks)| tracks).map_err(|e| e.to_string());
         } else {
             seed.id.clone()
         };

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import * as api from "$lib/api";
@@ -67,7 +68,7 @@
 
 {#if shown}
   <div class="resume glass">
-    <Cover src={shown.track.cover} size="46px" radius={12} />
+    <Cover src={clipCovers.of(shown.track)} size="46px" radius={12} />
     <div class="text">
       <div class="muted small">{shown.live ? "En cours" : "Écouté"} sur {shown.deviceName} · {clock(shown.positionMs)}</div>
       <div class="title">{shown.track.title} <span class="muted">· {shown.track.artist}</span></div>

@@ -36,6 +36,7 @@ pub struct AppState {
     pub local: Arc<unison_library::local::LocalMusic>,
     pub presence: Arc<discord::Presence>,
     pub personal: std::sync::Mutex<Option<(std::time::Instant, commands::Personal)>>,
+    pub clips: Arc<unison_net::clips::Clips>,
     pub palettes: std::sync::Mutex<std::collections::HashMap<String, palette::Palette>>,
 }
 
@@ -111,6 +112,8 @@ pub fn run() {
                     .into_iter()
                     .find_map(|candidate| files.path_of(&candidate))
             }));
+            let clips = Arc::new(unison_net::clips::Clips::open(data_dir.join("clips.json")));
+            ctl.set_clips(clips.clone());
             let files = local.clone();
             std::thread::spawn(move || files.scan());
             let lyrics = LyricsRepository::new(ctl.yt.http().clone());
@@ -137,7 +140,7 @@ pub fn run() {
                     let _ = handle.emit("remote-status", commands::RemoteStatus { target: r.target(), devices: r.devices() });
                 }
             });
-            app.manage(AppState { account, sync, share, remote, remote_player, ctl, local, lib, lyrics, settings: store, downloads: downloads::Manager::new(data_dir.join("downloads")), jobs: Default::default(), presence, personal: Default::default(), palettes: Default::default() });
+            app.manage(AppState { account, sync, share, remote, remote_player, ctl, local, lib, lyrics, settings: store, downloads: downloads::Manager::new(data_dir.join("downloads")), jobs: Default::default(), presence, personal: Default::default(), clips, palettes: Default::default() });
             commands::resume_downloads(app.handle(), &app.state::<AppState>());
             Ok(())
         })
@@ -238,6 +241,7 @@ pub fn run() {
             commands::palette,
             commands::cover_pixels,
             commands::home_personal,
+            commands::clip_cover,
             commands::set_tray_and_cookies,
             commands::sources,
             commands::add_source,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { ChevronDown, Heart, Mic2, ListMusic, Users } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import Transport from "./Transport.svelte";
@@ -38,7 +39,7 @@
     <section class="left">
       <div class="art" class:paused={!player.playing}>
         <div class="glow"></div>
-        <Cover src={t?.cover} size="100%" radius={26} />
+        <Cover src={clipCovers.of(t)} size="100%" radius={26} />
       </div>
       <div class="info">
         <div class="titles">

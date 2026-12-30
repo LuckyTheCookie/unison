@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
+import { clipCovers } from "./clipCovers.svelte";
 import { downloadable } from "./format";
 import { joinsQueue } from "./queue";
 import type { Cmd, Lyrics, PlayContext, SleepStatus, Snapshot, TogetherStatus, Track, UiEvent } from "./types";
@@ -135,7 +136,7 @@ class PlayerStore {
     }
     if (t.cover && t.cover !== this.paletteFor) {
       this.paletteFor = t.cover;
-      api.palette(t.cover).then((p) => this.paletteFor === t.cover && this.setPalette(p.colors)).catch(() => {});
+      clipCovers.find(t).then(api.palette).then((p) => this.paletteFor === t.cover && this.setPalette(p.colors)).catch(() => {});
     }
     // Blind test : chercher les paroles n'aurait pas de sens.
     if (t.id.startsWith("blind:")) {
