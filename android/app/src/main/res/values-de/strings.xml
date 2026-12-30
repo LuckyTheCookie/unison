@@ -1084,13 +1084,14 @@
     <string name="plays_recorded_periods">Erfasste Wiedergaben: %1$s · Zeiträume: %2$s</string>
     <string name="installing_version">%1$s wird installiert…</string>
     <string name="language">Sprache</string>
-    <string name="with_no_choice_made_the_app_follows">Ohne Auswahl folgt die App der Sprache des Handys: Französisch oder Deutsch, sonst Englisch. Titel und Rubriken von YouTube Music bleiben in der Sprache des Handys.</string>
+    <string name="with_no_choice_made_the_app_follows">Ohne Auswahl folgt die App der Sprache des Handys: Französisch, Deutsch oder Italienisch, sonst Englisch. Titel und Rubriken von YouTube Music bleiben in der Sprache des Handys.</string>
 
     <!-- i18n/AppLanguage.kt -->
     <string name="language_system">Sprache des Handys</string>
     <string name="language_french">Français</string>
     <string name="language_english">English</string>
     <string name="language_german">Deutsch</string>
+    <string name="language_italian">Italiano</string>
 
     <!-- i18n/WireText.kt -->
     <string name="wire_bad_code">Ungültiger Session-Code</string>

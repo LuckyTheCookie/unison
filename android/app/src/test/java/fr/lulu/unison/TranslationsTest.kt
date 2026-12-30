@@ -22,7 +22,7 @@ import kotlin.random.Random
 class TranslationsTest {
     private val english = StringsFile("values")
     private val french = StringsFile("values-fr")
-    private val translations = listOf("values-fr", "values-de").map(::StringsFile)
+    private val translations = listOf("values-fr", "values-de", "values-it").map(::StringsFile)
     private val placeholder = Regex("""%(\d+\$)?[a-zA-Z%]""")
 
     @Before fun start() = FileTexts.english()

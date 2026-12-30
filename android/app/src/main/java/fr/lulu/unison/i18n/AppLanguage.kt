@@ -17,6 +17,7 @@ enum class AppLanguage(val tag: String, @param:StringRes val label: Int) {
     French("fr", R.string.language_french),
     English("en", R.string.language_english),
     German("de", R.string.language_german),
+    Italian("it", R.string.language_italian),
     ;
 
     companion object {
