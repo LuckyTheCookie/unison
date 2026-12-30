@@ -252,6 +252,21 @@ class ImportVersionsTest {
     }
 }
 
+class ImportOriginalVersionTest {
+    private fun best(title: String, vararg found: String) =
+        ImportMatch.best(ImportEntry.Song(1, title, "A", "", 0, ImportTarget.Favorites), found.map { Track(it, it, "A") })?.id
+
+    @Test fun albumVersionIsTheOriginal() {
+        for (title in listOf("Song - Album Version", "Song (Single Version)", "Song - Original Version", "Song (Version originale)", "Song - 2011 Remastered Version"))
+            assertEquals(title, "Song", best(title, "Song (Demo Version)", "Song"))
+    }
+
+    @Test fun otherVersionsStayDistinct() {
+        assertEquals("Song (Demo Version)", best("Song - Demo Version", "Song", "Song (Extended Version)", "Song (Demo Version)"))
+        assertEquals("Song (Live)", best("Song - Live Version", "Song", "Song (Live)"))
+    }
+}
+
 class ImportMatchAlbumTest {
     @Test fun versionOutweighsAlbum() {
         // Cas réel : l'album du fichier est celui des versions alternatives, mais le titre est l'original.
