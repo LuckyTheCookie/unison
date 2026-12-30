@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { locale, native, tr } from "../../i18n";
   import { onMount } from "svelte";
   import * as api from "$lib/api";
   import { player } from "$lib/player.svelte";
-  import { greeting, songs } from "$lib/nav";
+  import { contextTitle, greeting, songs } from "$lib/nav";
   import { events, fresh } from "$lib/wrapped/data";
   import { periodKey, periodLabel, type Period } from "$lib/wrapped/stats";
   import type { HistoryEntry, PlayContext, Section, Subscription, Track } from "$lib/types";
@@ -33,7 +34,7 @@
     api.history(24).then((h) => (recent = h)).catch(() => {});
     api.homePersonal().then((p) => (personal = p)).catch(() => {});
     api.subscriptions().then((v) => (subs = v)).catch(() => {});
-    try { sections = await api.home(); } catch (e) { error = String(e); }
+    try { sections = await api.home(); } catch (e) { error = native(String(e)); }
     loading = false;
   });
 
@@ -62,10 +63,10 @@
 </script>
 
 <div class="home">
-  <Head title="{greeting()}." note={new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} shape="softBurst" />
+  <Head title="{greeting()}." note={new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })} shape="softBurst" />
 
   {#if wrapped}
-    <a class="wrapped" href="/wrapped/story?p={periodKey(wrapped)}"><Shape shape="verySunny" size="54px" color="#ffd84a" spin={24} steady><span style="display:grid;place-items:center;height:100%;color:#3b1fa8"><Icon name="auto_awesome" /></span></Shape>Ton Wrapped de {periodLabel(wrapped)} est prêt</a>
+    <a class="wrapped" href="/wrapped/story?p={periodKey(wrapped)}"><Shape shape="verySunny" size="54px" color="#ffd84a" spin={24} steady><span style="display:grid;place-items:center;height:100%;color:#3b1fa8"><Icon name="auto_awesome" /></span></Shape>{tr("Ton Wrapped de {period} est prêt", { period: periodLabel(wrapped) })}</a>
   {/if}
 
   {#if shortcuts.length}
@@ -74,31 +75,31 @@
         <div class="short morph">
           <a href={href(c)}>
             <Shape shape={shapeFor(c.key)} hover="cookie4" size="58px" color="var(--mark, var(--md-secondary-container))">{#if c.thumbnail}<Art src={c.thumbnail} size={160} />{:else}<span class="glyph"><Icon name={glyph(c)} size={28} /></span>{/if}</Shape>
-            <span class="clamp2">{c.title}</span>
+            <span class="clamp2">{contextTitle(c)}</span>
           </a>
-          {#if !c.key.startsWith("a:")}<button class="m3-round go" aria-label="Lire {c.title}" onclick={() => play(c)}><Icon name="play_arrow" size={26} /></button>{/if}
+          {#if !c.key.startsWith("a:")}<button class="m3-round go" aria-label={tr("Lire {title}", { title: contextTitle(c) })} onclick={() => play(c)}><Icon name="play_arrow" size={26} /></button>{/if}
         </div>
       {/each}
     </div>
   {/if}
 
-  {#if again.length}<Deck title="Réécouter" items={cardsOf(again)} />{/if}
-  {#if forYou.length}<Deck title="Pour toi" items={cardsOf(forYou)} />{/if}
-  {#if subs.length}<People title="Tes artistes" items={subs.map((a) => ({ id: a.browseId, name: a.name, cover: a.thumbnail }))} />{/if}
-  {#if discover.length}<Deck title="À découvrir" items={cardsOf(discover)} />{/if}
-  {#if close.length}<People title="Artistes proches de tes goûts" items={close} />{/if}
-  {#if most.length}<Deck title="Les plus écoutés" items={cardsOf(most)} />{/if}
+  {#if again.length}<Deck title={tr("Réécouter")} items={cardsOf(again)} />{/if}
+  {#if forYou.length}<Deck title={tr("Pour toi")} items={cardsOf(forYou)} />{/if}
+  {#if subs.length}<People title={tr("Tes artistes")} items={subs.map((a) => ({ id: a.browseId, name: a.name, cover: a.thumbnail }))} />{/if}
+  {#if discover.length}<Deck title={tr("À découvrir")} items={cardsOf(discover)} />{/if}
+  {#if close.length}<People title={tr("Artistes proches de tes goûts")} items={close} />{/if}
+  {#if most.length}<Deck title={tr("Les plus écoutés")} items={cardsOf(most)} />{/if}
 
   {#if loading}
     <Loading />
   {:else if error}
-    <div class="err"><Shape shape="softBurst" size="72px" color="var(--md-secondary-container)"><span style="color:var(--md-on-secondary-container)"><Icon name="wifi" size={32} /></span></Shape><span><b>Impossible de charger l'accueil YouTube Music</b><small>{error}</small></span></div>
+    <div class="err"><Shape shape="softBurst" size="72px" color="var(--md-secondary-container)"><span style="color:var(--md-on-secondary-container)"><Icon name="wifi" size={32} /></span></Shape><span><b>{tr("Impossible de charger l'accueil YouTube Music")}</b><small>{error}</small></span></div>
   {/if}
 
   {#each shown as s, n (s.title + n)}
     {#if only(s.items, "song")}
-      {@const tr = songs(s.items).slice(0, 12)}
-      <section><h2>{s.title}</h2><div class="cols">{#each columns(tr) as col, c}<div class="m3-list">{#each col as t, i (t.id)}<TrackRow track={t} onplay={() => player.play(tr, c * 4 + i)} />{/each}</div>{/each}</div></section>
+      {@const list = songs(s.items).slice(0, 12)}
+      <section><h2>{s.title}</h2><div class="cols">{#each columns(list) as col, c}<div class="m3-list">{#each col as t, i (t.id)}<TrackRow track={t} onplay={() => player.play(list, c * 4 + i)} />{/each}</div>{/each}</div></section>
     {:else if only(s.items, "artist")}
       <People title={s.title} items={peopleOf(s.items)} />
     {:else}

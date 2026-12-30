@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "$lib/i18n";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { Sparkles } from "@lucide/svelte";
@@ -20,7 +21,7 @@
     e.preventDefault();
     const data = extract(pasted);
     if (data) goto(`/wrapped/quiz?d=${data}`);
-    else player.toast("Ce n'est pas un lien de quiz Unison");
+    else player.toast(tr("Ce n'est pas un lien de quiz Unison"));
   }
 </script>
 
@@ -28,8 +29,8 @@
   <div class="page-head"><h1>Wrapped</h1></div>
 
   <form class="friend" onsubmit={openQuiz}>
-    <input bind:value={pasted} placeholder="Un ami t'a envoyé son quiz ? Colle le lien ici" />
-    <button class="btn" type="submit" disabled={!pasted.trim()}>Jouer</button>
+    <input bind:value={pasted} placeholder={tr("Un ami t'a envoyé son quiz ? Colle le lien ici")} />
+    <button class="btn" type="submit" disabled={!pasted.trim()}>{tr("Jouer")}</button>
   </form>
 
   {#if list?.length}
@@ -38,15 +39,15 @@
         <a class="tile" class:year={a.period.month === null} href="/wrapped/story?p={periodKey(a.period)}">
           <Sparkles size={22} />
           <b>{periodLabel(a.period)}</b>
-          <span>{plural(a.plays, "écoute", "écoutes")}{#if !a.over} · aperçu{/if}</span>
+          <span>{plural(a.plays, "écoute", "écoutes")}{#if !a.over} · {tr("aperçu")}{/if}</span>
         </a>
       {/each}
     </div>
   {:else if list}
     <div class="empty">
       <Sparkles size={42} />
-      <h2>Ton Wrapped se prépare</h2>
-      <p class="muted">Il faut au moins {MIN_PLAYS} écoutes sur un mois. Les écoutes d'avant cette version ne comptent pas.</p>
+      <h2>{tr("Ton Wrapped se prépare")}</h2>
+      <p class="muted">{tr("Il faut au moins {n} écoutes sur un mois. Les écoutes d'avant cette version ne comptent pas.", { n: MIN_PLAYS })}</p>
     </div>
   {/if}
 </div>

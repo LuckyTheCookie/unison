@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../../i18n";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -37,38 +38,38 @@
   const total = $derived(view?.tracks.reduce((n, t) => n + Math.max(0, t.durationMs), 0) ?? 0);
 </script>
 
-{#snippet add(main: boolean)}<button class="m3-btn" class:main class:huge={main} onclick={() => choose("local_add_folder", "Dossier de musique à ajouter")} disabled={busy}><Icon name="create_new_folder" />Ajouter un dossier</button>{/snippet}
+{#snippet add(main: boolean)}<button class="m3-btn" class:main class:huge={main} onclick={() => choose("local_add_folder", tr("Dossier de musique à ajouter"))} disabled={busy}><Icon name="create_new_folder" />{tr("Ajouter un dossier")}</button>{/snippet}
 
 <Sections />
 {#if view}
   {@const v = view}
   {#if v.tracks.length}
-    <Poster title="Mes fichiers" key="local" glyph="computer" note="{plural(v.tracks.length, 'titre', 'titres')}{total ? ` · ${longDuration(total)}` : ''}">
-      <button class="m3-btn main huge" onclick={() => player.playAll(v.tracks, false, ctx)}><Icon name="play_arrow" size={28} />Lire</button>
-      <button class="m3-btn huge" onclick={() => player.playAll(v.tracks, true, ctx)}><Icon name="shuffle" />Aléatoire</button>
+    <Poster title={tr("Mes fichiers")} key="local" glyph="computer" note="{plural(v.tracks.length, 'titre', 'titres')}{total ? ` · ${longDuration(total)}` : ''}">
+      <button class="m3-btn main huge" onclick={() => player.playAll(v.tracks, false, ctx)}><Icon name="play_arrow" size={28} />{tr("Lire")}</button>
+      <button class="m3-btn huge" onclick={() => player.playAll(v.tracks, true, ctx)}><Icon name="shuffle" />{tr("Aléatoire")}</button>
     </Poster>
   {:else}
-    <Empty icon="computer" shape="pentagon" title={busy ? "Analyse des dossiers…" : v.folders.length ? "Aucun fichier audio trouvé" : "Écoute ta propre musique"} text="Ajoute un dossier contenant des fichiers MP3, M4A, FLAC, OGG ou WAV. Rien n'est copié ni modifié.">{#if !v.folders.length}{@render add(true)}{/if}</Empty>
+    <Empty icon="computer" shape="pentagon" title={busy ? tr("Analyse des dossiers…") : v.folders.length ? tr("Aucun fichier audio trouvé") : tr("Écoute ta propre musique")} text={tr("Ajoute un dossier contenant des fichiers MP3, M4A, FLAC, OGG ou WAV. Rien n'est copié ni modifié.")}>{#if !v.folders.length}{@render add(true)}{/if}</Empty>
   {/if}
 
   {#if v.folders.length}
     <div class="m3-list folders">
       {#each v.folders as f (f)}
-        <div><Icon name="folder" /><span class="ellipsis">{f}</span><button class="m3-round" onclick={() => call("local_remove_folder", { path: f })} aria-label="Retirer le dossier {f}" title="Retirer (les fichiers restent sur le disque)"><Icon name="close" size={22} /></button></div>
+        <div><Icon name="folder" /><span class="ellipsis">{f}</span><button class="m3-round" onclick={() => call("local_remove_folder", { path: f })} aria-label={tr("Retirer le dossier {folder}", { folder: f })} title={tr("Retirer (les fichiers restent sur le disque)")}><Icon name="close" size={22} /></button></div>
       {/each}
       {#each v.excluded as f (f)}
-        <div class="off"><Icon name="folder_off" /><span class="ellipsis">Ignoré : {f}</span><button class="m3-round" onclick={() => call("local_include_folder", { path: f })} aria-label="Ne plus ignorer {f}" title="Ne plus ignorer"><Icon name="close" size={22} /></button></div>
+        <div class="off"><Icon name="folder_off" /><span class="ellipsis">{tr("Ignoré : {folder}", { folder: f })}</span><button class="m3-round" onclick={() => call("local_include_folder", { path: f })} aria-label={tr("Ne plus ignorer {folder}", { folder: f })} title={tr("Ne plus ignorer")}><Icon name="close" size={22} /></button></div>
       {/each}
     </div>
     <div class="tools">
       {@render add(false)}
-      <button class="m3-btn low" onclick={() => choose("local_exclude_folder", "Sous-dossier à ignorer")} disabled={busy}><Icon name="folder_off" size={22} />Ignorer un sous-dossier</button>
-      <button class="m3-btn low" onclick={() => call("local_scan")} disabled={busy}><Icon name="refresh" size={22} />{busy ? "Analyse…" : "Actualiser"}</button>
-      {#if v.hidden}<button class="m3-btn low" onclick={() => call("local_restore")}><Icon name="visibility" size={22} />Réafficher {plural(v.hidden, "titre retiré", "titres retirés")}</button>{/if}
+      <button class="m3-btn low" onclick={() => choose("local_exclude_folder", tr("Sous-dossier à ignorer"))} disabled={busy}><Icon name="folder_off" size={22} />{tr("Ignorer un sous-dossier")}</button>
+      <button class="m3-btn low" onclick={() => call("local_scan")} disabled={busy}><Icon name="refresh" size={22} />{busy ? tr("Analyse…") : tr("Actualiser")}</button>
+      {#if v.hidden}<button class="m3-btn low" onclick={() => call("local_restore")}><Icon name="visibility" size={22} />{tr("Réafficher {tracks}", { tracks: plural(v.hidden, "titre retiré", "titres retirés") })}</button>{/if}
     </div>
   {/if}
   {#if v.tracks.length}
-    <TrackList tracks={v.tracks} {ctx} search showAlbum keyOf={(i) => v.tracks[i].id} extra={(i) => [{ label: "Retirer de Mes fichiers", danger: true, run: () => hide([v.tracks[i].id]) }]} removal={(i) => ({ label: "Retirer de Mes fichiers", item: v.tracks[i].id, run: hide })} />
+    <TrackList tracks={v.tracks} {ctx} search showAlbum keyOf={(i) => v.tracks[i].id} extra={(i) => [{ label: tr("Retirer de Mes fichiers"), danger: true, run: () => hide([v.tracks[i].id]) }]} removal={(i) => ({ label: tr("Retirer de Mes fichiers"), item: v.tracks[i].id, run: hide })} />
   {/if}
 {:else}<Loading />{/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   let { src, progress }: { src: string; progress: number } = $props();
   let canvas: HTMLCanvasElement;
   let image = $state<HTMLImageElement>();
@@ -18,7 +19,7 @@
   });
 </script>
 
-<canvas bind:this={canvas} aria-label="Pochette pixelisée"></canvas>
+<canvas bind:this={canvas} aria-label={tr("Pochette pixelisée")}></canvas>
 
 <style>
   canvas { width: min(20vh, 160px); aspect-ratio: 1; image-rendering: pixelated; border-radius: 12px; }

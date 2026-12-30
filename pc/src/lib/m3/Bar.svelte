@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clipCovers } from "$lib/clipCovers.svelte";
+  import { tr } from "../i18n";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Seek from "./Seek.svelte";
@@ -15,24 +16,24 @@
   const fav = $derived(t ? player.isFav(t.id) : false);
   let last = 1;
   function mute() { if (player.volume > 0) { last = player.volume; player.setVolume(0); } else player.setVolume(last || 1); }
-  const views: [View, string, IconName][] = [["lyrics", "Paroles", "lyrics"], ["queue", "File d'attente", "queue_music"], ["devices", "Appareils", "speaker"], ["sleep", "Minuteur de sommeil", "bedtime"]];
+  const views: [View, string, IconName][] = [["lyrics", tr("Paroles"), "lyrics"], ["queue", tr("File d'attente"), "queue_music"], ["devices", tr("Appareils"), "speaker"], ["sleep", tr("Minuteur de sommeil"), "bedtime"]];
 </script>
 
-<section class="bar" aria-label="Lecteur">
-  <button class="now" disabled={!t} onclick={() => shell.openPlayer()} aria-label={t ? `Ouvrir le lecteur : ${t.title}, ${t.artist}` : undefined}>
+<section class="bar" aria-label={tr("Lecteur")}>
+  <button class="now" disabled={!t} onclick={() => shell.openPlayer()} aria-label={t ? tr("Ouvrir le lecteur : {title}, {artist}", { title: t.title, artist: t.artist }) : undefined}>
     <Shape shape={shapeFor(t?.id ?? "")} size="78px" spin={16} steady><Art src={clipCovers.of(t)} size={226} zoom={1.2} /></Shape>
     <span class="txt">
-      <b class="ellipsis">{t?.title ?? "Rien en lecture"}</b>
-      <span class="ellipsis">{t?.artist ?? "Choisis un titre pour commencer"}</span>
-      {#if remote.status.target}<small class="ellipsis">Sur {remote.target?.name ?? "un autre appareil"}</small>{/if}
+      <b class="ellipsis">{t?.title ?? tr("Rien en lecture")}</b>
+      <span class="ellipsis">{t?.artist ?? tr("Choisis un titre pour commencer")}</span>
+      {#if remote.status.target}<small class="ellipsis">{tr("Sur {device}", { device: remote.target?.name ?? tr("un autre appareil") })}</small>{/if}
     </span>
   </button>
   <div class="mid"><Transport /><Seek /></div>
   <div class="tools">
-    {#if t}<button class="m3-round" class:on={fav} aria-pressed={fav} aria-label="Favori" onclick={() => player.toggleFav(t)}><Icon name={fav ? "favorite_fill" : "favorite"} /></button>{/if}
+    {#if t}<button class="m3-round" class:on={fav} aria-pressed={fav} aria-label={tr("Favori")} onclick={() => player.toggleFav(t)}><Icon name={fav ? "favorite_fill" : "favorite"} /></button>{/if}
     {#each views as [v, label, icon]}<button class="m3-round" class:on={shell.panel === v} class:set={v === "sleep" && !!player.sleep} aria-pressed={shell.panel === v} aria-label={label} title={label} onclick={() => shell.toggle(v)}><Icon name={icon} /></button>{/each}
-    <button class="m3-round mute" onclick={mute} aria-label={player.volume ? "Couper le son" : "Remettre le son"}><Icon name={player.volume ? "volume_up" : "volume_off"} /></button>
-    <input class="vol" type="range" min="0" max="1" step="0.05" value={player.volume} aria-label="Volume" oninput={(e) => player.setVolume(+e.currentTarget.value)} onpointerup={(e) => e.currentTarget.blur()} />
+    <button class="m3-round mute" onclick={mute} aria-label={player.volume ? tr("Couper le son") : tr("Remettre le son")}><Icon name={player.volume ? "volume_up" : "volume_off"} /></button>
+    <input class="vol" type="range" min="0" max="1" step="0.05" value={player.volume} aria-label={tr("Volume")} oninput={(e) => player.setVolume(+e.currentTarget.value)} onpointerup={(e) => e.currentTarget.blur()} />
   </div>
 </section>
 

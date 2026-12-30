@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clipCovers } from "$lib/clipCovers.svelte";
+  import { tr } from "../i18n";
   import { X, GripVertical, Trash2, Sparkles } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import { player } from "../player.svelte";
@@ -25,7 +26,7 @@
 
 <div class="queue">
   {#if cur}
-    <h3 class="label">En cours</h3>
+    <h3 class="label">{tr("En cours")}</h3>
     <div class="item now">
       <Cover src={clipCovers.of(cur.track)} size={46} radius={10} />
       <div class="info"><div class="t ellipsis">{cur.track.title}</div><div class="a ellipsis muted">{cur.track.artist}</div></div>
@@ -34,8 +35,8 @@
   {/if}
 
   <div class="head">
-    <h3 class="label">À suivre{#if q.length} <span class="muted">· {q.length} · {duration(total)}</span>{/if}</h3>
-    {#if q.length}<button class="clear" onclick={() => player.removePending(null)}><Trash2 size={14} />Vider</button>{/if}
+    <h3 class="label">{tr("À suivre")}{#if q.length} <span class="muted">· {q.length} · {duration(total)}</span>{/if}</h3>
+    {#if q.length}<button class="clear" onclick={() => player.removePending(null)}><Trash2 size={14} />{tr("Vider")}</button>{/if}
   </div>
 
   <div class="list" role="list" ondragover={(e) => e.preventDefault()}>
@@ -52,10 +53,10 @@
           </div>
         </button>
         <span class="d muted">{duration(item.track.durationMs)}</span>
-        <button class="icon-btn rm" onclick={() => player.removePending(item.uid)} aria-label="Retirer"><X size={16} /></button>
+        <button class="icon-btn rm" onclick={() => player.removePending(item.uid)} aria-label={tr("Retirer")}><X size={16} /></button>
       </div>
     {:else}
-      <div class="empty muted">La file est vide.{#if player.snap.autoplay} La radio la remplira automatiquement.{/if}</div>
+      <div class="empty muted">{tr("La file est vide.")}{#if player.snap.autoplay}{" "}{tr("La radio la remplira automatiquement.")}{/if}</div>
     {/each}
     {#if shown.length < q.length}<div class="more" use:progressive.sentinel></div>{/if}
   </div>
@@ -63,7 +64,7 @@
   <label class="auto">
     <input type="checkbox" checked={player.snap.autoplay} onchange={(e) => player.cmd({ t: "autoplay", on: e.currentTarget.checked })} />
     <span class="sw"></span>
-    <span><b>Radio automatique</b><br /><span class="muted">Prolonge la file avec des titres proches</span></span>
+    <span><b>{tr("Radio automatique")}</b><br /><span class="muted">{tr("Prolonge la file avec des titres proches")}</span></span>
   </label>
 </div>
 

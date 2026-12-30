@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decimal, tr } from "../../i18n";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -52,11 +53,11 @@
     for (const t of tracks) if (player.isFav(t.id)) await api.toggleFavorite(t);
     await player.refreshFavorites();
     favs = await api.favorites();
-    player.toast("Retiré des favoris");
+    player.toast(tr("Retiré des favoris"));
   }
 
   async function create() {
-    const name = await dialog.write({ title: "Nouvelle playlist", field: "Nom de la playlist", yes: "Créer" });
+    const name = await dialog.write({ title: tr("Nouvelle playlist"), field: tr("Nom de la playlist"), yes: tr("Créer") });
     if (name) goto(`/playlist/${await api.createPlaylist(name)}`);
   }
 
@@ -64,46 +65,46 @@
     for (const id of ids) await api.deleteDownload(id);
     dls = (dls ?? []).filter((d) => !ids.includes(d.track.id));
   }
-  const mb = (n: number) => `${(n / 1048576).toFixed(1).replace(".", ",")} Mo`;
+  const mb = (n: number) => tr("{n} Mo", { n: decimal(n / 1048576) });
 </script>
 
 {#snippet play(tracks: Track[], ctx: PlayContext)}
-  <button class="m3-btn main huge" onclick={() => player.playAll(tracks, false, ctx)} disabled={!tracks.length}><Icon name="play_arrow" size={28} />Lire</button>
-  <button class="m3-btn huge" onclick={() => player.playAll(tracks, true, ctx)} disabled={!tracks.length}><Icon name="shuffle" />Aléatoire</button>
+  <button class="m3-btn main huge" onclick={() => player.playAll(tracks, false, ctx)} disabled={!tracks.length}><Icon name="play_arrow" size={28} />{tr("Lire")}</button>
+  <button class="m3-btn huge" onclick={() => player.playAll(tracks, true, ctx)} disabled={!tracks.length}><Icon name="shuffle" />{tr("Aléatoire")}</button>
 {/snippet}
 
 <Sections />
 {#if tab === "favorites"}
   {#if favs?.length}
     {@const all = favs}
-    <Poster title="Favoris" key="fav" glyph="favorite_fill" note={about(all)}>{@render play(all, favCtx)}</Poster>
-    <TrackList tracks={all} ctx={favCtx} search showAlbum keyOf={(i) => all[i].id} extra={(i) => [{ label: "Retirer des favoris", danger: true, run: () => unfavorite([all[i]]) }]} removal={(i) => ({ label: "Retirer des favoris", item: all[i], run: unfavorite })} />
-  {:else if favs}<Empty icon="favorite_fill" shape="cookie12" title="Aucun favori pour l'instant" text="Appuie sur le cœur d'un titre pour le retrouver ici." />
+    <Poster title={tr("Favoris")} key="fav" glyph="favorite_fill" note={about(all)}>{@render play(all, favCtx)}</Poster>
+    <TrackList tracks={all} ctx={favCtx} search showAlbum keyOf={(i) => all[i].id} extra={(i) => [{ label: tr("Retirer des favoris"), danger: true, run: () => unfavorite([all[i]]) }]} removal={(i) => ({ label: tr("Retirer des favoris"), item: all[i], run: unfavorite })} />
+  {:else if favs}<Empty icon="favorite_fill" shape="cookie12" title={tr("Aucun favori pour l'instant")} text={tr("Appuie sur le cœur d'un titre pour le retrouver ici.")} />
   {:else}<Loading />{/if}
 {:else if tab === "playlists"}
-  <Head title="Playlists" shape="clover4"><div class="acts"><button class="m3-btn main huge" onclick={create}><Icon name="add" size={28} />Nouvelle playlist</button></div></Head>
+  <Head title={tr("Playlists")} shape="clover4"><div class="acts"><button class="m3-btn main huge" onclick={create}><Icon name="add" size={28} />{tr("Nouvelle playlist")}</button></div></Head>
   {#if lists?.length}<Cards items={lists.map((p) => ({ key: `${p.pid}`, title: p.name, subtitle: plural(p.count, "titre", "titres"), cover: p.cover ?? "", href: `/playlist/${p.pid}` }))} />
-  {:else if lists}<Empty icon="queue_music" shape="clover4" title="Pas encore de playlist" text="Crée-en une pour ranger tes titres préférés." />{:else}<Loading />{/if}
+  {:else if lists}<Empty icon="queue_music" shape="clover4" title={tr("Pas encore de playlist")} text={tr("Crée-en une pour ranger tes titres préférés.")} />{:else}<Loading />{/if}
 {:else if tab === "albums"}
-  <Head title="Albums" shape="sunny" />
+  <Head title={tr("Albums")} shape="sunny" />
   {#if albums?.length}<Cards items={albums.map((a) => ({ key: a.browseId, title: a.title, subtitle: a.subtitle, cover: a.thumbnail, href: `/collection/${encodeURIComponent(a.browseId)}` }))} />
-  {:else if albums}<Empty icon="album_fill" shape="sunny" title="Rien d'enregistré" text="Enregistre un album ou une playlist depuis sa page." />{:else}<Loading />{/if}
+  {:else if albums}<Empty icon="album_fill" shape="sunny" title={tr("Rien d'enregistré")} text={tr("Enregistre un album ou une playlist depuis sa page.")} />{:else}<Loading />{/if}
 {:else if tab === "artists"}
-  <Head title="Artistes" shape="cookie6" />
+  <Head title={tr("Artistes")} shape="cookie6" />
   {#if artists?.length}<Cards items={artists.map((a) => ({ key: a.browseId, title: a.name, subtitle: "", cover: a.thumbnail, artist: true, href: `/artist/${encodeURIComponent(a.browseId)}` }))} />
-  {:else if artists}<Empty icon="mic" shape="cookie6" title="Aucun artiste suivi" text="Suis un artiste depuis sa page pour nourrir ton accueil et la radio." />{:else}<Loading />{/if}
+  {:else if artists}<Empty icon="mic" shape="cookie6" title={tr("Aucun artiste suivi")} text={tr("Suis un artiste depuis sa page pour nourrir ton accueil et la radio.")} />{:else}<Loading />{/if}
 {:else if dls?.length}
   {@const rows = dls}
-  <Poster title="Téléchargements" key="dl" glyph="download_done" note="{about(done)} · {mb(rows.reduce((n, d) => n + (d.state === 3 ? d.totalBytes : 0), 0))}">{@render play(done, dlCtx)}</Poster>
+  <Poster title={tr("Téléchargements")} key="dl" glyph="download_done" note="{about(done)} · {mb(rows.reduce((n, d) => n + (d.state === 3 ? d.totalBytes : 0), 0))}">{@render play(done, dlCtx)}</Poster>
   <TrackList tracks={rows.map((d) => d.track)} search showAlbum keyOf={(i) => rows[i].track.id} onplay={(i) => rows[i].state === 3 && player.play(done, done.findIndex((t) => t.id === rows[i].track.id), dlCtx)}
-    removal={(i) => ({ label: "Supprimer les téléchargements", item: rows[i].track.id, run: forget })}>
+    removal={(i) => ({ label: tr("Supprimer les téléchargements"), item: rows[i].track.id, run: forget })}>
     {#snippet end(i)}
       {@const d = rows[i]}
-      <span class="st" class:bad={d.state === 4}>{#if d.state === 3}{mb(d.totalBytes)}{:else if d.state === 4}Échec{:else if d.state === 0}En attente{:else}<i style="--p:{d.totalBytes ? Math.round((d.bytes / d.totalBytes) * 100) : 5}"></i>{mb(d.bytes)}{/if}</span>
-      <button class="m3-round" aria-label="Supprimer le téléchargement de {d.track.title}" title="Supprimer le téléchargement" onclick={() => forget([d.track.id])}><Icon name="delete" size={22} /></button>
+      <span class="st" class:bad={d.state === 4}>{#if d.state === 3}{mb(d.totalBytes)}{:else if d.state === 4}{tr("Échec")}{:else if d.state === 0}{tr("En attente")}{:else}<i style="--p:{d.totalBytes ? Math.round((d.bytes / d.totalBytes) * 100) : 5}"></i>{mb(d.bytes)}{/if}</span>
+      <button class="m3-round" aria-label={tr("Supprimer le téléchargement de {title}", { title: d.track.title })} title={tr("Supprimer le téléchargement")} onclick={() => forget([d.track.id])}><Icon name="delete" size={22} /></button>
     {/snippet}
   </TrackList>
-{:else if dls}<Empty icon="download" title="Aucun téléchargement" text="Le menu d'un titre et la page d'un album permettent de les écouter hors ligne." />
+{:else if dls}<Empty icon="download" title={tr("Aucun téléchargement")} text={tr("Le menu d'un titre et la page d'un album permettent de les écouter hors ligne.")} />
 {:else}<Loading />{/if}
 
 <style>

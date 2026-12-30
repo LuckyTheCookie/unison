@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clipCovers } from "$lib/clipCovers.svelte";
+  import { tr } from "../i18n";
   import { Heart, EllipsisVertical, Play, Check, ListStart } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import { player } from "../player.svelte";
@@ -37,14 +38,14 @@
   }
 
   function showMenu(e: MouseEvent) {
-    menu.show(e, track, [{ label: selected ? "Désélectionner" : "Sélectionner", run: () => selection.toggle(key) }, ...extra]);
+    menu.show(e, track, [{ label: selected ? tr("Désélectionner") : tr("Sélectionner"), run: () => selection.toggle(key) }, ...extra]);
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="row" class:active class:selected role="row" tabindex="-1" aria-selected={selected} use:selectable
   onclickcapture={pick} ondblclick={(e) => !(selection.count || e.ctrlKey || e.metaKey || e.shiftKey) && onplay()} oncontextmenu={showMenu}>
-  <button class="lead" onclick={onplay} aria-label="Lire {track.title}">
+  <button class="lead" onclick={onplay} aria-label={tr("Lire {title}", { title: track.title })}>
     {#if selection.count}
       <span class="box">{#if selected}<Check size={13} strokeWidth={3.5} />{/if}</span>
     {:else if active && player.playing}
@@ -61,14 +62,14 @@
   </div>
   {#if showAlbum}<div class="alb ellipsis muted">{track.album}</div>{/if}
   {#if showPlayNext && !selection.count}
-    <button class="icon-btn" title="Écouter juste après" aria-label="Écouter juste après : {track.title}"
+    <button class="icon-btn" title={tr("Écouter juste après")} aria-label={tr("Écouter juste après : {title}", { title: track.title })}
       onclick={() => player.addNext(track)} ondblclick={(e) => e.stopPropagation()}>
       <ListStart size={18} />
     </button>
   {/if}
-  <button class="icon-btn fav" class:on={fav} onclick={() => player.toggleFav(track)} aria-label="Favori"><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>
+  <button class="icon-btn fav" class:on={fav} onclick={() => player.toggleFav(track)} aria-label={tr("Favori")}><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>
   <div class="dur muted">{duration(track.durationMs)}</div>
-  <button class="icon-btn more" onclick={showMenu} aria-label="Plus"><EllipsisVertical size={18} /></button>
+  <button class="icon-btn more" onclick={showMenu} aria-label={tr("Plus")}><EllipsisVertical size={18} /></button>
 </div>
 
 <style>

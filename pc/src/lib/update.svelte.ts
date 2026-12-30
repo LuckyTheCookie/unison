@@ -1,3 +1,4 @@
+import { native, tr } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -21,7 +22,7 @@ class UpdateStore {
       this.available = await invoke<Available | null>("check_update");
       if (manual) {
         this.dismissed = false;
-        if (!this.available) player.toast("Unison est à jour");
+        if (!this.available) player.toast(tr("Unison est à jour"));
       }
     } catch (e) {
       if (manual) player.toast(String(e));
@@ -39,7 +40,7 @@ class UpdateStore {
       // En cas de succès, Unison redémarre.
       await invoke("install_update");
     } catch (e) {
-      player.toast("Mise à jour impossible : " + e);
+      player.toast(tr("Mise à jour impossible : {error}", { error: native(String(e)) }));
     }
     stop();
     this.progress = null;

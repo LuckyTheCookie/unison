@@ -2,6 +2,7 @@
  * Le lien d'un quiz Wrapped, au même format que sur Android : `unison://wrapped?d=…`, un résumé JSON compressé
  * (deflate brut) puis encodé en base64 URL. Rien ne passe par un serveur.
  */
+import { tr } from "../i18n";
 import { PERSONAS, parsePeriod, periodKey, periodLabel, type Persona, type Wrapped } from "./stats";
 
 export interface Card {
@@ -14,6 +15,8 @@ export interface Card {
   persona: Persona;
 }
 
+/** Sans nom : ce qu'écrit cette app (dans toutes les langues, le lien voyage), puis ce qu'écrit Android en anglais. */
+export const ANONYMOUS = ["Un ami", "A friend"];
 const VERSION = 1;
 const MAX_NAME = 24;
 const MAX_TEXT = 80;
@@ -23,7 +26,7 @@ const MAX_INFLATED = 8 * 1024;
 export function cardOf(w: Wrapped, name: string): Card {
   const cut = (s: string) => s.slice(0, MAX_TEXT);
   return {
-    name: name.trim().slice(0, MAX_NAME) || "Un ami",
+    name: name.trim().slice(0, MAX_NAME) || ANONYMOUS[0],
     period: periodKey(w.period),
     minutes: w.minutes,
     plays: w.plays,
@@ -68,7 +71,7 @@ export async function link(c: Card): Promise<string> {
 
 export const message = async (c: Card) => {
   const p = parsePeriod(c.period);
-  return `Mon Wrapped Unison de ${p ? periodLabel(p) : c.period} : sauras-tu deviner ce que j'ai écouté ? Ouvre ce lien dans Unison pour passer mon quiz.\n${await link(c)}`;
+  return tr("Mon Wrapped Unison de {period} : sauras-tu deviner ce que j'ai écouté ? Ouvre ce lien dans Unison pour passer mon quiz.\n{link}", { period: p ? periodLabel(p) : c.period, link: await link(c) });
 };
 
 /** Les données d'un lien trouvé dans un texte collé, ou null. */
@@ -87,7 +90,7 @@ export async function decode(data: string): Promise<Card | null> {
     const tracks = list(o.t);
     const trackArtists = list(o.u);
     return {
-      name: String(o.n ?? "").trim().slice(0, MAX_NAME) || "Un ami",
+      name: String(o.n ?? "").trim().slice(0, MAX_NAME) || ANONYMOUS[0],
       period: o.p,
       minutes: int(o.m, 0, 10_000_000),
       plays: int(o.c, 0, 10_000_000),

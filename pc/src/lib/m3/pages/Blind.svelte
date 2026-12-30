@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decimal, type Phrase, tr } from "../../i18n";
   import { onMount } from "svelte";
   import { MIN_TRACKS } from "$lib/blind";
   import { plural } from "$lib/format";
@@ -18,18 +19,18 @@
   const g = new Solo();
   onMount(() => g.open());
 
-  const RULES: Record<string, string> = {
-    Titres: "Devine le titre à partir d'un extrait. Plus tu réponds vite, plus tu marques.",
-    Artistes: "Un extrait par artiste. Il faut quatre artistes différents.",
-    Expert: "Écris le titre. Tu peux ignorer les accents, la ponctuation et les mentions entre parenthèses.",
-    Paroles: "Complète le dernier mot. Les morceaux sans paroles utilisables seront ignorés.",
-    "Paroles + Expert": "Écris le mot manquant, sans proposition de réponse.",
-    Blitz: "30 secondes de jeu au total, 5 secondes maximum par titre. Les pauses ne comptent pas.",
-    Pixel: "Identifie l'album avec l'extrait et sa pochette de moins en moins pixelisée.",
-    Survie: "Trois vies. Une erreur ou un délai dépassé coûte une vie. Les extraits raccourcissent à chaque manche.",
-    Imposteur: "Au moins trois joueurs, chacun au casque. Discutez puis votez pour la personne qui entend un autre morceau.",
+  const RULES: Partial<Record<Phrase, string>> = {
+    Titres: tr("Devine le titre à partir d'un extrait. Plus tu réponds vite, plus tu marques."),
+    Artistes: tr("Un extrait par artiste. Il faut quatre artistes différents."),
+    Expert: tr("Écris le titre. Tu peux ignorer les accents, la ponctuation et les mentions entre parenthèses."),
+    Paroles: tr("Complète le dernier mot. Les morceaux sans paroles utilisables seront ignorés."),
+    "Paroles + Expert": tr("Écris le mot manquant, sans proposition de réponse."),
+    Blitz: tr("30 secondes de jeu au total, 5 secondes maximum par titre. Les pauses ne comptent pas."),
+    Pixel: tr("Identifie l'album avec l'extrait et sa pochette de moins en moins pixelisée."),
+    Survie: tr("Trois vies. Une erreur ou un délai dépassé coûte une vie. Les extraits raccourcissent à chaque manche."),
+    Imposteur: tr("Au moins trois joueurs, chacun au casque. Discutez puis votez pour la personne qui entend un autre morceau."),
   };
-  const modes = $derived(Object.keys(RULES).filter((m) => m !== "Imposteur" || g.hosting));
+  const modes = $derived((Object.keys(RULES) as Phrase[]).filter((m) => m !== "Imposteur" || g.hosting));
   const focus = (el: HTMLInputElement) => el.focus();
 
   function key(e: KeyboardEvent) {
@@ -45,25 +46,25 @@
   <div class="join">{#each values as n}<button aria-pressed={now === n} onclick={() => set(n)}>{n}{unit}</button>{/each}</div>
 {/snippet}
 
-<Head title="Blind test" shape="sunny" />
-{#if g.guest}<Empty icon="trophy" shape="sunny" title="En attente de l'hôte" text="La partie s'ouvrira automatiquement dès que l'hôte la lancera." />
-{:else if g.preparing}<Loading /><div class="wait"><h2>Préparation des paroles…</h2><button class="m3-btn low" onclick={() => g.cancel()}>Annuler</button></div>
+<Head title={tr("Blind test")} shape="sunny" />
+{#if g.guest}<Empty icon="trophy" shape="sunny" title={tr("En attente de l'hôte")} text={tr("La partie s'ouvrira automatiquement dès que l'hôte la lancera.")} />
+{:else if g.preparing}<Loading /><div class="wait"><h2>{tr("Préparation des paroles…")}</h2><button class="m3-btn low" onclick={() => g.cancel()}>{tr("Annuler")}</button></div>
 {:else if !g.sources}<Loading />
 {:else}
-  <div class="party"><Icon name="group_fill" />{#if g.hosting}<span><b>Ensemble · {plural(player.snap.members.length, "joueur", "joueurs")}</b><small>{player.shared ? "Les invités répondront sur leur appareil." : "Invite au moins un autre joueur."} Les fichiers locaux restent réservés au mode solo.</small></span>{:else}<span><b>Tu joues en solo</b><small>Ouvre une session pour affronter tes amis.</small></span><a class="m3-btn" href="/together">Jouer à plusieurs</a>{/if}</div>
+  <div class="party"><Icon name="group_fill" />{#if g.hosting}<span><b>{tr("Ensemble · {players}", { players: plural(player.snap.members.length, "joueur", "joueurs") })}</b><small>{player.shared ? tr("Les invités répondront sur leur appareil.") : tr("Invite au moins un autre joueur.")} {tr("Les fichiers locaux restent réservés au mode solo.")}</small></span>{:else}<span><b>{tr("Tu joues en solo")}</b><small>{tr("Ouvre une session pour affronter tes amis.")}</small></span><a class="m3-btn" href="/together">{tr("Jouer à plusieurs")}</a>{/if}</div>
 
-  <h2>Mode</h2>
-  <div class="m3-chips">{#each modes as m}<button class="m3-chip" aria-pressed={g.mode === m} onclick={() => (g.mode = m)}>{m}</button>{/each}</div>
-  <p class="rule">{RULES[g.mode]}</p>
+  <h2>{tr("Mode")}</h2>
+  <div class="m3-chips">{#each modes as m}<button class="m3-chip" aria-pressed={g.mode === m} onclick={() => (g.mode = m)}>{tr(m)}</button>{/each}</div>
+  <p class="rule">{RULES[g.mode as Phrase]}</p>
   {#if !g.challenge || player.snap.members.length >= 4}
     <div class="m3-chips">
-      {#if !g.challenge}<button class="m3-chip" aria-pressed={g.faster} onclick={() => (g.faster = !g.faster)}><Icon name="timer" size={20} />−2 s par manche</button>{/if}
-      {#if !g.hosting && !g.challenge}<button class="m3-chip" aria-pressed={g.death} onclick={() => (g.death = !g.death)}><Icon name="local_fire_department" size={20} />Mort subite</button>
-      {:else if player.snap.members.length >= 4}<button class="m3-chip" aria-pressed={g.teams} onclick={() => (g.teams = !g.teams)}><Icon name="group" size={20} />Deux équipes</button>{/if}
+      {#if !g.challenge}<button class="m3-chip" aria-pressed={g.faster} onclick={() => (g.faster = !g.faster)}><Icon name="timer" size={20} />{tr("−2 s par manche")}</button>{/if}
+      {#if !g.hosting && !g.challenge}<button class="m3-chip" aria-pressed={g.death} onclick={() => (g.death = !g.death)}><Icon name="local_fire_department" size={20} />{tr("Mort subite")}</button>
+      {:else if player.snap.members.length >= 4}<button class="m3-chip" aria-pressed={g.teams} onclick={() => (g.teams = !g.teams)}><Icon name="group" size={20} />{tr("Deux équipes")}</button>{/if}
     </div>
   {/if}
 
-  <h2>Sur quoi ?</h2>
+  <h2>{tr("Sur quoi ?")}</h2>
   <div class="sources">
     {#each g.sources as s, i}
       {@const n = g.available(s.tracks)}
@@ -76,41 +77,41 @@
 
   {#if g.challenge !== "blitz"}
     <div class="two">
-      <div><h2>Durée d'un extrait</h2>{@render pick([10, 20, 30], g.seconds, (n) => (g.seconds = n), " s")}</div>
-      <div><h2>Nombre de manches</h2>{@render pick([5, 10, 15, 20], g.count, (n) => (g.count = n))}</div>
+      <div><h2>{tr("Durée d'un extrait")}</h2>{@render pick([10, 20, 30], g.seconds, (n) => (g.seconds = n), " s")}</div>
+      <div><h2>{tr("Nombre de manches")}</h2>{@render pick([5, 10, 15, 20], g.count, (n) => (g.count = n))}</div>
     </div>
   {/if}
   {#if g.playable >= MIN_TRACKS}
-    <button class="m3-btn main huge start" disabled={g.hosting && !player.shared} onclick={() => g.start()}><Icon name="play_arrow" size={28} />Lancer {g.challenge === "blitz" ? "le Blitz" : plural(Math.min(g.count, g.playable), "manche", "manches")}</button>
-  {:else}<p class="rule start">{g.challenge === "pixel" ? "Il faut quatre albums avec des pochettes différentes." : `Il faut au moins ${MIN_TRACKS} titres différents assez longs. Essaie un extrait plus court.`}</p>{/if}
+    <button class="m3-btn main huge start" disabled={g.hosting && !player.shared} onclick={() => g.start()}><Icon name="play_arrow" size={28} />{tr("Lancer {what}", { what: g.challenge === "blitz" ? tr("le Blitz") : plural(Math.min(g.count, g.playable), "manche", "manches") })}</button>
+  {:else}<p class="rule start">{g.challenge === "pixel" ? tr("Il faut quatre albums avec des pochettes différentes.") : tr("Il faut au moins {n} titres différents assez longs. Essaie un extrait plus court.", { n: MIN_TRACKS })}</p>{/if}
 {/if}
 
 {#if g.phase !== "setup"}
   {@const round = g.round}
   <Game>
     {#snippet header()}
-      <span>{#if g.phase !== "done"}Manche {g.at + 1} / {g.rounds.length} · {g.total.points} points{/if}</span>
-      <button class="m3-round quit" onclick={() => g.quit()} aria-label="Quitter le blind test" title="Quitter (Échap)"><Icon name="close" /></button>
+      <span>{#if g.phase !== "done"}{tr("Manche {n} / {total} · {points} points", { n: g.at + 1, total: g.rounds.length, points: g.total.points })}{/if}</span>
+      <button class="m3-round quit" onclick={() => g.quit()} aria-label={tr("Quitter le blind test")} title={tr("Quitter (Échap)")}><Icon name="close" /></button>
     {/snippet}
-    {#if g.phase === "loading"}<Loading /><h1>Écoute bien…</h1><p>Chargement de l'extrait</p>
+    {#if g.phase === "loading"}<Loading /><h1>{tr("Écoute bien…")}</h1><p>{tr("Chargement de l'extrait")}</p>
     {:else if g.phase === "guess"}
       <Countdown left={g.left} total={g.duration} />
-      <h1>{round.prompt || (g.mode === "Artistes" ? "Qui chante ?" : "Quel est ce titre ?")}</h1>
+      <h1>{round.prompt || (g.mode === "Artistes" ? tr("Qui chante ?") : tr("Quel est ce titre ?"))}</h1>
       {#if g.expert}
-        {@const ask = round.prompt ? "Mot manquant" : "Titre"}
-        <form onsubmit={(e) => { e.preventDefault(); g.write(); }}><label class="m3-field"><input use:focus bind:value={g.input} aria-label={ask} placeholder={ask} maxlength="256" autocomplete="off" /></label><button class="m3-btn main" disabled={!g.input.trim()}>Valider</button></form>
+        {@const ask = round.prompt ? tr("Mot manquant") : tr("Titre")}
+        <form onsubmit={(e) => { e.preventDefault(); g.write(); }}><label class="m3-field"><input use:focus bind:value={g.input} aria-label={ask} placeholder={ask} maxlength="256" autocomplete="off" /></label><button class="m3-btn main" disabled={!g.input.trim()}>{tr("Valider")}</button></form>
       {:else}<Answers choices={round.choices} onpick={(i) => g.reveal(i)} />{/if}
     {:else if g.phase === "reveal"}
       {@const r = g.results[g.results.length - 1]}
       <Shape shape={shapeFor(round.track.id)} size="min(260px, 32vh)"><Art src={round.track.cover} size={360} zoom={1.08} /></Shape>
       <h1>{round.track.title}</h1><p>{round.track.artist}</p>{#if round.prompt}<h2>{round.choices[round.correct]}</h2>{/if}
-      <p class="verdict" class:ok={r.ok} role="status">{r.ok ? `Bien joué ! +${r.points} points` : g.chosen === null ? "Temps écoulé" : `Raté : ${g.chosen === -1 ? g.input : round.choices[g.chosen]}`}</p>
-      <button class="m3-btn main huge" onclick={() => g.advance()}>{g.last ? "Voir le score" : "Manche suivante"}</button>
+      <p class="verdict" class:ok={r.ok} role="status">{r.ok ? tr("Bien joué ! +{n} points", { n: r.points }) : g.chosen === null ? tr("Temps écoulé") : tr("Raté : {answer}", { answer: g.chosen === -1 ? g.input : round.choices[g.chosen] })}</p>
+      <button class="m3-btn main huge" onclick={() => g.advance()}>{g.last ? tr("Voir le score") : tr("Manche suivante")}</button>
     {:else}
       <Shape shape="verySunny" size="min(320px, 40vh)" color="var(--md-primary)" spin={30} steady><span class="score">{g.total.points}</span></Shape>
-      <h1>{g.total.correct} / {g.total.total} bonnes réponses</h1>
-      <p>Record personnel : {g.record} points · meilleure série : {g.total.bestStreak}{#if g.total.averageMs !== null}{" · "}réponse en {(g.total.averageMs / 1000).toFixed(1).replace(".", ",")} s en moyenne{/if}</p>
-      <div><button class="m3-btn main huge" onclick={() => g.start()}>Rejouer</button> <button class="m3-btn huge" onclick={() => g.quit()}>Terminer</button></div>
+      <h1>{tr("{n} / {total} bonnes réponses", { n: g.total.correct, total: g.total.total })}</h1>
+      <p>{tr("Record personnel : {n} points", { n: g.record })} · {tr("meilleure série : {n}", { n: g.total.bestStreak })}{#if g.total.averageMs !== null}{" · "}{tr("réponse en {s} s en moyenne", { s: decimal(g.total.averageMs / 1000) })}{/if}</p>
+      <div><button class="m3-btn main huge" onclick={() => g.start()}>{tr("Rejouer")}</button> <button class="m3-btn huge" onclick={() => g.quit()}>{tr("Terminer")}</button></div>
     {/if}
   </Game>
 {/if}

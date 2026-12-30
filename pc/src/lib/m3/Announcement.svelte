@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { cssName, schemeOf, UNISON_SEED, type Role } from "./color";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
@@ -19,6 +20,8 @@
     { shape: "clover4", icon: "favorite_fill", tone: "tertiary" },
     { shape: "sunny", icon: "headphones_fill", tone: "secondary" },
   ];
+  // Les noms entre astérisques passent en gras, quelle que soit leur place dans la phrase traduite.
+  const advice = $derived(tr("Tu pourras toujours changer d'avis dans {settings}, puis {appearance}.", { settings: `*${tr("Paramètres")}*`, appearance: `*${tr("Apparence")}*` }).split("*"));
 </script>
 
 <!-- Échap garde l'interface actuelle ; un clic à côté ne ferme rien, il compterait pour une réponse. -->
@@ -40,14 +43,14 @@
   </div>
 
   <div class="body">
-    <span class="tag"><Icon name="auto_awesome" size={16} />Nouvelle version</span>
-    <h2 id="announce-title">Unison a un nouveau thème</h2>
-    <p id="announce-text">Voici Material 3 Expressive, le même style que sur le téléphone : de grandes formes, des icônes plus grasses et les couleurs de la pochette en cours.</p>
-    <p class="note"><Icon name="settings" size={20} /><span>Tu pourras toujours changer d'avis dans <b>Paramètres</b>, puis <b>Apparence</b>.</span></p>
+    <span class="tag"><Icon name="auto_awesome" size={16} />{tr("Nouvelle version")}</span>
+    <h2 id="announce-title">{tr("Unison a un nouveau thème")}</h2>
+    <p id="announce-text">{tr("Voici Material 3 Expressive, le même style que sur le téléphone : de grandes formes, des icônes plus grasses et les couleurs de la pochette en cours.")}</p>
+    <p class="note"><Icon name="settings" size={20} /><span>{#each advice as part, n}{#if n % 2}<b>{part}</b>{:else}{part}{/if}{/each}</span></p>
     <div class="acts">
-      <button class="m3-btn low" onclick={() => look.set(false)}>Garder l'interface actuelle</button>
+      <button class="m3-btn low" onclick={() => look.set(false)}>{tr("Garder l'interface actuelle")}</button>
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="m3-btn main" autofocus onclick={() => look.set(true)}><Icon name="palette" size={20} />Activer le thème</button>
+      <button class="m3-btn main" autofocus onclick={() => look.set(true)}><Icon name="palette" size={20} />{tr("Activer le thème")}</button>
     </div>
   </div>
 </dialog>

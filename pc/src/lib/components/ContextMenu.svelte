@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { EyeOff, Eye, ListStart, ListPlus, Heart, ListMusic, Link, Plus, ChevronRight, Play, Download } from "@lucide/svelte";
   import * as api from "../api";
   import { menu } from "../ui.svelte";
@@ -19,26 +20,26 @@
 {#if menu.open && menu.track}
   {@const t = menu.track}
   <div class="menu glass" bind:this={el} style="left:{pos.x}px;top:{pos.y}px" onclick={(e) => e.stopPropagation()} role="menu" tabindex="-1" onkeydown={() => {}}>
-    <button onclick={() => run(() => player.playAll([t]))}><Play size={17} />Lire maintenant</button>
-    <button onclick={() => run(() => player.addNext(t))}><ListStart size={17} />Écouter juste après</button>
-    <button onclick={() => run(() => player.addToQueue(t))}><ListPlus size={17} />Ajouter à la file</button>
-    <button onclick={() => run(() => player.toggleFav(t))}><Heart size={17} fill={fav ? "currentColor" : "none"} />{fav ? "Retirer des favoris" : "Ajouter aux favoris"}</button>
+    <button onclick={() => run(() => player.playAll([t]))}><Play size={17} />{tr("Lire maintenant")}</button>
+    <button onclick={() => run(() => player.addNext(t))}><ListStart size={17} />{tr("Écouter juste après")}</button>
+    <button onclick={() => run(() => player.addToQueue(t))}><ListPlus size={17} />{tr("Ajouter à la file")}</button>
+    <button onclick={() => run(() => player.toggleFav(t))}><Heart size={17} fill={fav ? "currentColor" : "none"} />{fav ? tr("Retirer des favoris") : tr("Ajouter aux favoris")}</button>
     <button onclick={() => run(() => player.toggleRecommendation(t.id))}>
-      {#if player.hidden.has(t.id)}<Eye size={17} />Recommander à nouveau ce titre
-      {:else}<EyeOff size={17} />Ne plus me recommander ce titre{/if}
+      {#if player.hidden.has(t.id)}<Eye size={17} />{tr("Recommander à nouveau ce titre")}
+      {:else}<EyeOff size={17} />{tr("Ne plus me recommander ce titre")}{/if}
     </button>
     <div class="sep"></div>
-    <button class="has-sub" onclick={() => (menu.sub = !menu.sub)}><ListMusic size={17} />Ajouter à une playlist<ChevronRight size={16} class="chev" /></button>
+    <button class="has-sub" onclick={() => (menu.sub = !menu.sub)}><ListMusic size={17} />{tr("Ajouter à une playlist")}<ChevronRight size={16} class="chev" /></button>
     {#if menu.sub}
       <div class="sub">
-        <button onclick={() => menu.newPlaylist()}><Plus size={16} />Nouvelle playlist</button>
+        <button onclick={() => menu.newPlaylist()}><Plus size={16} />{tr("Nouvelle playlist")}</button>
         {#each menu.playlists as p (p.pid)}
           <button onclick={() => menu.addToPlaylist(p.pid)}>{p.name}<span class="muted">{p.count}</span></button>
         {/each}
       </div>
     {/if}
-    {#if downloadable(t.id)}<button onclick={() => run(() => player.download([t]))}><Download size={17} />Télécharger</button>{/if}
-    {#if onYouTube(t.id)}<button onclick={() => menu.copyLink()}><Link size={17} />Copier le lien</button>{/if}
+    {#if downloadable(t.id)}<button onclick={() => run(() => player.download([t]))}><Download size={17} />{tr("Télécharger")}</button>{/if}
+    {#if onYouTube(t.id)}<button onclick={() => menu.copyLink()}><Link size={17} />{tr("Copier le lien")}</button>{/if}
     {#if menu.extra.length}<div class="sep"></div>{/if}
     {#each menu.extra as x}
       <button class:danger={x.danger} onclick={() => run(x.run)}>{x.label}</button>

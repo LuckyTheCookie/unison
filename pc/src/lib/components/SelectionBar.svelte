@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { Play, ListStart, ListPlus, Heart, Download, Trash2, X } from "@lucide/svelte";
   import { afterNavigate } from "$app/navigation";
   import * as api from "../api";
@@ -47,16 +48,16 @@
 <svelte:window onkeydown={key} />
 
 {#if selection.count}
-  <div class="bar" role="toolbar" aria-label="Actions sur la sélection">
-    <button class="icon-btn" onclick={() => selection.clear()} aria-label="Annuler la sélection" title="Annuler (Échap)"><X size={18} /></button>
+  <div class="bar" role="toolbar" aria-label={tr("Actions sur la sélection")}>
+    <button class="icon-btn" onclick={() => selection.clear()} aria-label={tr("Annuler la sélection")} title={tr("Annuler (Échap)")}><X size={18} /></button>
     <b>{titres(selection.count)}</b>
     <span class="sep"></span>
-    <button class="icon-btn" onclick={() => run((t) => player.playAll(t))} aria-label="Lire" title="Lire"><Play size={18} fill="currentColor" /></button>
-    <button class="icon-btn" onclick={() => run((t) => player.cmd({ t: "addMany", tracks: t, playNext: true }), (n) => `${titres(n)} à la suite`)} aria-label="Lire ensuite" title="Lire ensuite"><ListStart size={18} /></button>
-    <button class="icon-btn" onclick={() => run((t) => player.cmd({ t: "addMany", tracks: t }), (n) => `${titres(n)} dans la file`)} aria-label="Ajouter à la file" title="Ajouter à la file"><ListPlus size={18} /></button>
-    <button class="icon-btn" onclick={() => run(async (t) => { await api.addFavorites(t); await player.refreshFavorites(); }, (n) => `${titres(n)} dans les favoris`)} aria-label="Ajouter aux favoris" title="Ajouter aux favoris"><Heart size={18} /></button>
+    <button class="icon-btn" onclick={() => run((t) => player.playAll(t))} aria-label={tr("Lire")} title={tr("Lire")}><Play size={18} fill="currentColor" /></button>
+    <button class="icon-btn" onclick={() => run((t) => player.cmd({ t: "addMany", tracks: t, playNext: true }), (n) => tr("{tracks} à la suite", { tracks: titres(n) }))} aria-label={tr("Lire ensuite")} title={tr("Lire ensuite")}><ListStart size={18} /></button>
+    <button class="icon-btn" onclick={() => run((t) => player.cmd({ t: "addMany", tracks: t }), (n) => tr("{tracks} dans la file", { tracks: titres(n) }))} aria-label={tr("Ajouter à la file")} title={tr("Ajouter à la file")}><ListPlus size={18} /></button>
+    <button class="icon-btn" onclick={() => run(async (t) => { await api.addFavorites(t); await player.refreshFavorites(); }, (n) => tr("{tracks} dans les favoris", { tracks: titres(n) }))} aria-label={tr("Ajouter aux favoris")} title={tr("Ajouter aux favoris")}><Heart size={18} /></button>
     <PlaylistButton tracks={selection.tracks()} onchoose={() => selection.clear()} above />
-    <button class="icon-btn" onclick={() => run((t) => player.download(t))} aria-label="Télécharger" title="Télécharger"><Download size={18} /></button>
+    <button class="icon-btn" onclick={() => run((t) => player.download(t))} aria-label={tr("Télécharger")} title={tr("Télécharger")}><Download size={18} /></button>
     {#if removal}
       <button class="icon-btn danger" onclick={remove} aria-label={removal.label} title={removal.label}><Trash2 size={18} /></button>
     {/if}

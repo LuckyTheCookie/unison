@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "$lib/i18n";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { Play, Shuffle, Pencil, Trash2, Check } from "@lucide/svelte";
@@ -29,7 +30,7 @@
   const ctx = $derived<PlayContext>({ key: `p:${pid}`, kind: "playlist", title: info?.name ?? "", subtitle: plural(rows.length, "titre", "titres"), thumbnail: info?.cover ?? "" });
 
   async function rename() { await api.renamePlaylist(pid, name); editing = false; await load(); }
-  async function remove() { if (confirm(`Supprimer « ${info?.name} » ?`)) { await api.deletePlaylist(pid); goto("/library/playlists"); } }
+  async function remove() { if (confirm(tr("Supprimer « {name} » ?", { name: info?.name ?? "" }))) { await api.deletePlaylist(pid); goto("/library/playlists"); } }
   async function drop(rowIds: number[]) {
     for (const id of rowIds) await api.removePlaylistTrack(id);
     await load();
@@ -41,16 +42,16 @@
     <div class="head enter">
       <div class="cov"><Cover src={info.cover ?? ""} size="100%" radius={22} /></div>
       <div class="meta">
-        <div class="kicker muted">Playlist</div>
+        <div class="kicker muted">{tr("Playlist")}</div>
         {#if editing}
-          <form onsubmit={(e) => { e.preventDefault(); rename(); }} class="edit"><input bind:value={name} /><button class="btn primary" type="submit"><Check size={17} />OK</button></form>
+          <form onsubmit={(e) => { e.preventDefault(); rename(); }} class="edit"><input bind:value={name} /><button class="btn primary" type="submit"><Check size={17} />{tr("OK")}</button></form>
         {:else}<h1 class="clamp2">{info.name}</h1>{/if}
         <div class="muted">{plural(rows.length, "titre", "titres")}{#if total} · {longDuration(total)}{/if}</div>
         <div class="actions">
-          <button class="btn primary" onclick={() => player.playAll(tracks, false, ctx)} disabled={!rows.length}><Play size={18} fill="currentColor" />Lire</button>
-          <button class="btn" onclick={() => player.playAll(tracks, true, ctx)} disabled={!rows.length}><Shuffle size={17} />Aléatoire</button>
-          <button class="icon-btn" onclick={() => (editing = !editing)} aria-label="Renommer"><Pencil size={18} /></button>
-          <button class="icon-btn" onclick={remove} aria-label="Supprimer"><Trash2 size={18} /></button>
+          <button class="btn primary" onclick={() => player.playAll(tracks, false, ctx)} disabled={!rows.length}><Play size={18} fill="currentColor" />{tr("Lire")}</button>
+          <button class="btn" onclick={() => player.playAll(tracks, true, ctx)} disabled={!rows.length}><Shuffle size={17} />{tr("Aléatoire")}</button>
+          <button class="icon-btn" onclick={() => (editing = !editing)} aria-label={tr("Renommer")}><Pencil size={18} /></button>
+          <button class="icon-btn" onclick={remove} aria-label={tr("Supprimer")}><Trash2 size={18} /></button>
         </div>
       </div>
     </div>
@@ -60,13 +61,13 @@
           {#snippet children(i)}
             {@const r = rows[i]}
             {#key r.rowId}
-              <TrackRow track={r.track} index={i} onplay={() => player.play(tracks, i, ctx)} extra={[{ label: "Retirer de la playlist", danger: true, run: () => drop([r.rowId]) }]} removal={{ label: "Retirer de la playlist", item: r.rowId, run: drop }} />
+              <TrackRow track={r.track} index={i} onplay={() => player.play(tracks, i, ctx)} extra={[{ label: tr("Retirer de la playlist"), danger: true, run: () => drop([r.rowId]) }]} removal={{ label: tr("Retirer de la playlist"), item: r.rowId, run: drop }} />
             {/key}
           {/snippet}
         </TrackSearch>
       {/key}
     {:else}
-      <div class="muted empty">Cette playlist est vide. Ajoute des titres avec le menu ⋮ de n'importe quel morceau.</div>
+      <div class="muted empty">{tr("Cette playlist est vide. Ajoute des titres avec le menu ⋮ de n'importe quel morceau.")}</div>
     {/if}
   {/if}
 </div>

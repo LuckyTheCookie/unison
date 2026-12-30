@@ -1,6 +1,7 @@
 use crate::parser::{self, ArtistPage, CollectionPage, Section, SectionsPage, YtItem};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::{Arc, RwLock};
 use unison_core::model::Track;
 
 const BASE: &str = "https://music.youtube.com/youtubei/v1";
@@ -50,7 +51,8 @@ impl SearchFilter {
 pub struct InnerTube {
     http: reqwest::Client,
     gl: String,
-    hl: String,
+    /// Commun à toutes les copies : la langue peut changer pendant que l'app tourne.
+    hl: Arc<RwLock<String>>,
 }
 
 impl InnerTube {
@@ -59,7 +61,12 @@ impl InnerTube {
             .user_agent(UA)
             .timeout(std::time::Duration::from_secs(20))
             .build()?;
-        Ok(Self { http, gl: gl.into(), hl: hl.into() })
+        Ok(Self { http, gl: gl.into(), hl: Arc::new(RwLock::new(hl.into())) })
+    }
+
+    /// Langue des titres de rangées et des descriptions, pour les prochaines demandes.
+    pub fn set_language(&self, hl: &str) {
+        *self.hl.write().unwrap() = hl.into();
     }
 
     pub fn http(&self) -> &reqwest::Client {
@@ -67,7 +74,7 @@ impl InnerTube {
     }
 
     fn context(&self) -> Value {
-        json!({"client": {"clientName": "WEB_REMIX", "clientVersion": CLIENT_VERSION, "hl": self.hl, "gl": self.gl}})
+        json!({"client": {"clientName": "WEB_REMIX", "clientVersion": CLIENT_VERSION, "hl": *self.hl.read().unwrap(), "gl": self.gl}})
     }
 
     async fn post(&self, endpoint: &str, mut body: Value, query: &str) -> Result<Value> {

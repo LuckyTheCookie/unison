@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   /** Une rangée d'éléments, page par page : [min] est la largeur au-dessous de laquelle un élément serait trop petit. */
@@ -14,8 +15,8 @@
   <header>
     <h2>{title}</h2>
     {#if count > per}<span class="go">
-      <button class="m3-round" disabled={from === 0} aria-label="Précédents" onclick={() => (first = Math.max(0, from - per))}><span class="flip"><Icon name="chevron_right" /></span></button>
-      <button class="m3-round" disabled={from >= last} aria-label="Suivants" onclick={() => (first = Math.min(last, from + per))}><Icon name="chevron_right" /></button>
+      <button class="m3-round" disabled={from === 0} aria-label={tr("Précédents")} onclick={() => (first = Math.max(0, from - per))}><span class="flip"><Icon name="chevron_right" /></span></button>
+      <button class="m3-round" disabled={from >= last} aria-label={tr("Suivants")} onclick={() => (first = Math.min(last, from + per))}><Icon name="chevron_right" /></button>
     </span>{/if}
   </header>
   <div bind:clientWidth={width}>{#if width}{@render children(from, Math.min(count, from + per), per)}{/if}</div>

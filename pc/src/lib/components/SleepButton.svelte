@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n";
   import { Timer } from "@lucide/svelte";
   import * as api from "../api";
   import { player } from "../player.svelte";
@@ -13,7 +14,7 @@
 
   const timer = $derived(player.sleep);
   const left = $derived(timer?.endsAtMs ? Math.max(0, timer.endsAtMs - now) : null);
-  const label = $derived(timer ? (left === null ? "Fin du titre" : clock(left)) : "");
+  const label = $derived(timer ? (left === null ? tr("Fin du titre") : clock(left)) : "");
 
   $effect(() => {
     if (!timer?.endsAtMs) return;
@@ -33,10 +34,10 @@
     open = false;
     // Refusé à plusieurs : une pause couperait tout le monde.
     if (!(await api.setSleepTimer(minutes))) {
-      player.toast("Le minuteur n'est disponible qu'en écoute seul");
+      player.toast(tr("Le minuteur n'est disponible qu'en écoute seul"));
       return;
     }
-    player.toast(minutes === null ? "La musique s'arrêtera à la fin du titre" : `La musique s'arrêtera dans ${minutes} min`);
+    player.toast(minutes === null ? tr("La musique s'arrêtera à la fin du titre") : tr("La musique s'arrêtera dans {m} min", { m: minutes }));
   }
 
   function submit(e: SubmitEvent) {
@@ -50,7 +51,7 @@
 
   function stop() {
     api.cancelSleepTimer();
-    player.toast("Minuteur désactivé");
+    player.toast(tr("Minuteur désactivé"));
     open = false;
   }
 </script>
@@ -63,21 +64,21 @@
 <!-- À plusieurs, une pause couperait tout le monde : pas de minuteur. -->
 {#if !player.shared && player.together.state === "idle"}
   <div class="sleep" bind:this={root}>
-    <button class="icon-btn" class:on={!!timer} onclick={() => (open = !open)} aria-label="Minuteur de sommeil" title={label || "Minuteur de sommeil"}>
+    <button class="icon-btn" class:on={!!timer} onclick={() => (open = !open)} aria-label={tr("Minuteur de sommeil")} title={label || tr("Minuteur de sommeil")}>
       <Timer size={18} />
     </button>
     {#if open}
       <div class="pop">
-        <div class="head">{timer ? `Arrêt : ${label}` : "Arrêter la musique dans"}</div>
+        <div class="head">{timer ? tr("Arrêt : {time}", { time: label }) : tr("Arrêter la musique dans")}</div>
         {#each PRESETS as m}
-          <button onclick={() => start(m)}>{m === 60 ? "1 heure" : `${m} minutes`}</button>
+          <button onclick={() => start(m)}>{m === 60 ? tr("1 heure") : tr("{m} minutes", { m })}</button>
         {/each}
-        <button onclick={() => start(null)}>À la fin du titre</button>
+        <button onclick={() => start(null)}>{tr("À la fin du titre")}</button>
         <form onsubmit={submit}>
-          <input type="number" min="1" max={MAX_MIN} bind:value={custom} placeholder="Minutes" aria-label="Durée en minutes" />
-          <button type="submit">Lancer</button>
+          <input type="number" min="1" max={MAX_MIN} bind:value={custom} placeholder={tr("Minutes")} aria-label={tr("Durée en minutes")} />
+          <button type="submit">{tr("Lancer")}</button>
         </form>
-        {#if timer}<button class="danger" onclick={stop}>Désactiver le minuteur</button>{/if}
+        {#if timer}<button class="danger" onclick={stop}>{tr("Désactiver le minuteur")}</button>{/if}
       </div>
     {/if}
   </div>

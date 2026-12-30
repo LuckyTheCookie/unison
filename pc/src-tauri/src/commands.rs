@@ -740,6 +740,20 @@ pub fn set_tray_and_cookies(s: State<'_, AppState>, tray: bool, browser: String)
     })
 }
 
+/// L'interface annonce la langue affichée, au démarrage puis à chaque changement.
+#[tauri::command]
+pub fn set_language(s: State<'_, AppState>, language: String) -> R<()> {
+    if !crate::language::valid(&language) {
+        return Err("Langue inconnue".into());
+    }
+    s.ctl.yt.set_language(&language);
+    crate::language::set(&language);
+    if s.settings.get().language != language {
+        s.settings.update(|c| c.language = language);
+    }
+    Ok(())
+}
+
 // ---- sources importées ----
 
 #[tauri::command]
