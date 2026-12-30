@@ -121,6 +121,7 @@ import fr.lulu.unison.wrapped.Wrapped
 import fr.lulu.unison.wrapped.WrappedCard
 import fr.lulu.unison.wrapped.WrappedPeriod
 import fr.lulu.unison.ui.theme.AppFont
+import fr.lulu.unison.ui.theme.TabBarStyle
 import fr.lulu.unison.ui.theme.SkinController
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -1388,6 +1389,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setReduceMotion(on: Boolean) = viewModelScope.launch { graph.prefs.setReduceMotion(on) }
     fun setMaterial3(on: Boolean) = viewModelScope.launch { graph.prefs.setMaterial3(on) }
     fun setFont(font: AppFont) = viewModelScope.launch { graph.prefs.setFont(font) }
+    fun setTabBar(style: TabBarStyle) = viewModelScope.launch { graph.prefs.setTabBar(style) }
     fun setBoldIcons(on: Boolean) = viewModelScope.launch { graph.prefs.setBoldIcons(settings.value.look.iconsFor(on)) }
 
     // --- Sources audio ---

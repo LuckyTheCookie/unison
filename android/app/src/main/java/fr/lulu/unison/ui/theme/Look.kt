@@ -21,6 +21,9 @@ enum class AppFont(@param:StringRes val label: Int) {
     }
 }
 
+/** Barre d'onglets de l'habillage Material 3 ; celui d'Unison garde la sienne. */
+enum class TabBarStyle(@param:StringRes val label: Int) { STANDARD(R.string.tab_bar_standard), PILL(R.string.tab_bar_pill), SPLIT(R.string.tab_bar_split) }
+
 /** L'apparence choisie dans les réglages. [boldIcons] null : les icônes suivent l'habillage, grasses en Material 3. */
 data class Look(val material3: Boolean = false, val font: AppFont = AppFont.THEME, val boldIcons: Boolean? = null) {
     val bold: Boolean get() = boldIcons ?: material3
