@@ -60,17 +60,17 @@ class YouTubeAccountStore(private val file: File) {
  * l'utilisateur.
  */
 object MicroG {
-    /** Type de compte de microG RE et de GmsCore (ReVanced). */
-    const val ACCOUNT_TYPE = "app.revanced"
+    /** Types de compte de microG RE : depuis la version 8, puis avant (et GmsCore, de ReVanced). Les deux peuvent cohabiter. */
+    private val ACCOUNT_TYPES = arrayOf("app.morphe", "app.revanced")
     private const val CONTINUE = "https://music.youtube.com/"
     private val SERVICE = "weblogin:continue=" + URLEncoder.encode(CONTINUE, "UTF-8")
 
     fun installed(context: Context): Boolean =
-        runCatching { AccountManager.get(context).authenticatorTypes.any { it.type == ACCOUNT_TYPE } }.getOrDefault(false)
+        runCatching { AccountManager.get(context).authenticatorTypes.any { it.type in ACCOUNT_TYPES } }.getOrDefault(false)
 
     /** Choix du compte (ou ajout d'un compte dans microG s'il n'y en a pas). */
     fun chooseAccountIntent(): Intent =
-        AccountManager.newChooseAccountIntent(null, null, arrayOf(ACCOUNT_TYPE), null, null, null, null)
+        AccountManager.newChooseAccountIntent(null, null, ACCOUNT_TYPES, null, null, null, null)
 
     /**
      * L'adresse de connexion à usage unique pour [account]. microG peut d'abord afficher sa demande
