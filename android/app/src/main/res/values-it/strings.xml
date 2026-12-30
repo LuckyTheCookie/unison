@@ -1013,8 +1013,6 @@
     <string name="tab_bar_standard">Standard</string>
     <string name="tab_bar_pill">Pillola</string>
     <string name="tab_bar_split">Ricerca a parte</string>
-    <string name="tab_bar_detail">La pillola si ripiega accanto al mini player quando scorri la pagina.</string>
-    <string name="show_tabs">Mostra le schede</string>
     <string name="font">Carattere</string>
     <string name="font_theme">Quello del tema</string>
     <string name="font_theme_unison">Inter e Montserrat</string>

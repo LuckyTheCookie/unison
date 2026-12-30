@@ -1013,8 +1013,6 @@
     <string name="tab_bar_standard">Standard</string>
     <string name="tab_bar_pill">Pille</string>
     <string name="tab_bar_split">Suche getrennt</string>
-    <string name="tab_bar_detail">Die Pille klappt sich beim Scrollen neben den Mini-Player.</string>
-    <string name="show_tabs">Tabs anzeigen</string>
     <string name="font">Schriftart</string>
     <string name="font_theme">Die des Designs</string>
     <string name="font_theme_unison">Inter und Montserrat</string>

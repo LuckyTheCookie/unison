@@ -503,7 +503,6 @@ private fun AppearancePage(vm: AppViewModel) {
         Label(stringResource(R.string.tab_bar))
         GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
             TabBarChoice(settings.tabBar) { vm.setTabBar(it) }
-            Text(stringResource(R.string.tab_bar_detail), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 12.dp))
         }
     }
     Label(stringResource(R.string.font))

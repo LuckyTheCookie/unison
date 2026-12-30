@@ -1012,8 +1012,6 @@
     <string name="tab_bar_standard">Standard</string>
     <string name="tab_bar_pill">Pilule</string>
     <string name="tab_bar_split">Recherche à part</string>
-    <string name="tab_bar_detail">La pilule se range à côté du mini-lecteur quand tu fais défiler la page.</string>
-    <string name="show_tabs">Afficher les onglets</string>
     <string name="font">Police</string>
     <string name="font_theme">Celle du thème</string>
     <string name="font_theme_unison">Inter et Montserrat</string>

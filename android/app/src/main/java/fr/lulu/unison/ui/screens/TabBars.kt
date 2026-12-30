@@ -1,9 +1,6 @@
 package fr.lulu.unison.ui.screens
 
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -28,27 +25,16 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import fr.lulu.unison.R
 import fr.lulu.unison.Tab
 import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.components.BarText
@@ -75,110 +60,21 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.TabBarStyle
 import fr.lulu.unison.ui.theme.Type
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /*
  * Les barres d'onglets de l'habillage Material 3, au choix dans Réglages > Apparence. Toutes ont la même hauteur :
  * en changer ne déplace pas le contenu.
  */
 
-/** Hauteur des barres d'onglets de Material, et du mini-lecteur posé dessus. */
+/** Hauteur des barres d'onglets de Material. */
 internal val EXPRESSIVE_TABS = 64.dp
 
-/** Écart entre le mini-lecteur et la barre d'onglets. */
-internal val DOCK_GAP = 8.dp
-
-/**
- * Le repli de la pilule : quand la page défile vers le bas, la barre se réduit à l'onglet ouvert et le mini-lecteur
- * descend à côté. Elle se déplie dès qu'on remonte. À poser en `nestedScroll` autour des pages.
- */
-@Stable
-class DockFold(private val scope: CoroutineScope, private val slop: Float) : NestedScrollConnection {
-    var enabled = false
-        set(value) { field = value; if (!value) fold(false) }
-    var reduce = false
-
-    var folded by mutableStateOf(false)
-        private set
-    private val progress = Animatable(0f)
-
-    /** 0 dépliée, 1 repliée. À lire à la mesure ou au dessin : elle change à chaque image. */
-    val fraction: Float get() = progress.value.coerceIn(0f, 1f)
-
-    /** Chemin parcouru dans le même sens depuis le dernier demi-tour. */
-    private var run = 0f
-
-    fun fold(on: Boolean) {
-        run = 0f
-        if (folded == on) return
-        folded = on
-        val to = if (on) 1f else 0f
-        scope.launch { if (reduce) progress.snapTo(to) else progress.animateTo(to, spring(dampingRatio = 0.86f, stiffness = 420f)) }
-    }
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        // Tirer une page déjà tout en haut déplie aussi ; pousser une page trop courte pour défiler ne replie rien.
-        val dy = if (consumed.y != 0f) consumed.y else available.y.coerceAtLeast(0f)
-        if (dy == 0f) return Offset.Zero
-        run = if (sign(dy) == sign(run)) run + dy else dy
-        if (run > slop) fold(false) else if (run < -slop && enabled) fold(true)
-        return Offset.Zero
-    }
-}
-
-/** [allowed] faux : la barre reste dépliée. Elle l'est toujours avec TalkBack, où l'on ne voit pas la page défiler. */
+/** La barre d'onglets choisie ; [selected] vaut -1 hors des onglets. */
 @Composable
-internal fun rememberDockFold(allowed: Boolean): DockFold {
-    val scope = rememberCoroutineScope()
-    val slop = with(LocalDensity.current) { 24.dp.toPx() }
-    val fold = remember(slop) { DockFold(scope, slop) }
-    val touchExploration = rememberTouchExploration()
-    val reduce = LocalReduceMotion.current
-    SideEffect {
-        fold.reduce = reduce
-        fold.enabled = allowed && !touchExploration
-    }
-    return fold
-}
-
-@Composable
-private fun rememberTouchExploration(): Boolean {
-    val manager = LocalContext.current.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
-    var on by remember { mutableStateOf(manager.isTouchExplorationEnabled) }
-    DisposableEffect(manager) {
-        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
-        manager.addTouchExplorationStateChangeListener(listener)
-        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
-    }
-    return on
-}
-
-/** La place du mini-lecteur au-dessus des onglets ; repliés, ils partagent une seule ligne. */
-@Composable
-internal fun FoldingDock(fold: DockFold, mini: @Composable () -> Unit, tabs: @Composable () -> Unit) {
-    Layout(content = { Box(propagateMinConstraints = true) { mini() }; Box(propagateMinConstraints = true) { tabs() } }) { measurables, constraints ->
-        val f = fold.fraction
-        val width = constraints.maxWidth
-        val h = EXPRESSIVE_TABS.roundToPx()
-        val gap = DOCK_GAP.roundToPx()
-        val top = measurables[0].measure(Constraints.fixed(lerp(width, (width - h - gap).coerceAtLeast(0), f), h))
-        val bar = measurables[1].measure(Constraints.fixed(lerp(width, h.coerceAtMost(width), f), h))
-        val height = lerp(2 * h + gap, h, f)
-        layout(width, height) {
-            top.place(0, 0)
-            bar.place(width - bar.width, height - h)
-        }
-    }
-}
-
-/** La barre d'onglets choisie ; [selected] vaut -1 hors des onglets. [fold] ne sert qu'à la pilule. */
-@Composable
-internal fun ExpressiveTabs(style: TabBarStyle, selected: Int, fold: DockFold?, onOpen: (Tab) -> Unit) = when (style) {
+internal fun ExpressiveTabs(style: TabBarStyle, selected: Int, onOpen: (Tab) -> Unit) = when (style) {
     TabBarStyle.STANDARD -> StandardTabs(selected, onOpen)
-    TabBarStyle.PILL -> PillTabs(selected, fold, onOpen)
+    TabBarStyle.PILL -> PillTabs(selected, onOpen)
     TabBarStyle.SPLIT -> SplitTabs(selected, onOpen)
 }
 
@@ -201,10 +97,10 @@ private fun StandardTabs(selected: Int, onOpen: (Tab) -> Unit) {
 
 /** L'onglet ouvert s'étire et montre son nom, les autres se tassent autour de leur icône. */
 @Composable
-private fun PillTabs(selected: Int, fold: DockFold?, onOpen: (Tab) -> Unit) {
+private fun PillTabs(selected: Int, onOpen: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     TabStrip(
-        Tab.entries, Tab.entries.getOrNull(selected), fold, grown = 2.6f, namesStay = false,
+        Tab.entries, Tab.entries.getOrNull(selected), grown = 2.6f, namesStay = false,
         rest = TabColors(scheme.surfaceContainerHigh, scheme.onSurface), open = TabColors(scheme.primary, scheme.onPrimary),
         modifier = Modifier.fillMaxWidth(), onOpen = onOpen,
     )
@@ -215,9 +111,9 @@ private fun PillTabs(selected: Int, fold: DockFold?, onOpen: (Tab) -> Unit) {
 private fun SplitTabs(selected: Int, onOpen: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val open = Tab.entries.getOrNull(selected)
-    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(DOCK_GAP)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
         TabStrip(
-            listOf(Tab.Home, Tab.Library), open, fold = null, grown = 1.1f, namesStay = true,
+            listOf(Tab.Home, Tab.Library), open, grown = 1.1f, namesStay = true,
             rest = TabColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant), open = TabColors(scheme.secondaryContainer, scheme.onSecondaryContainer),
             modifier = Modifier.weight(1f), onOpen = onOpen,
         )
@@ -253,21 +149,15 @@ private class TabColors(val container: Color, val content: Color)
 /**
  * Des onglets qui se partagent une pilule : celui qui est ouvert prend [grown] fois sa place ordinaire, la même pour
  * tous ou, si [namesStay], celle que demande son nom.
- * Repliée, il ne reste que lui ; hors des onglets, celui d'où l'on vient.
  */
 @Composable
 private fun TabStrip(
-    tabs: List<Tab>, selected: Tab?, fold: DockFold?, grown: Float, namesStay: Boolean, rest: TabColors, open: TabColors, modifier: Modifier, onOpen: (Tab) -> Unit,
+    tabs: List<Tab>, selected: Tab?, grown: Float, namesStay: Boolean, rest: TabColors, open: TabColors, modifier: Modifier, onOpen: (Tab) -> Unit,
 ) {
-    val last = remember { arrayOf(tabs.first()) }
-    if (selected != null && selected in tabs) last[0] = selected
-    val kept = last[0]
-    val folded = fold?.folded == true
     val reduce = LocalReduceMotion.current
     val shares = tabs.map { tab ->
         animateFloatAsState(if (tab == selected) 1f else 0f, if (reduce) snap() else spring(dampingRatio = 0.62f, stiffness = 420f), label = "onglet")
     }
-    val unfold = stringResource(R.string.show_tabs)
     // Deux noms côte à côte : au-delà, « Bibliothèque » serait coupé sur un petit écran.
     val maxScale = if (namesStay) 1.1f else 1.3f
     val nameStyle = if (namesStay) Type.Label.copy(fontWeight = FontWeight.Bold) else Type.Button
@@ -277,19 +167,16 @@ private fun TabStrip(
             tabs.forEachIndexed { i, tab ->
                 TabItem(
                     tab, tab == selected, share = { shares[i].value },
-                    name = { (if (namesStay) 1f else shares[i].value.coerceIn(0f, 1f)) * (1f - (fold?.fraction ?: 0f)) },
-                    shown = { if (tab == kept) 1f else 1f - (fold?.fraction ?: 0f) },
-                    description = if (folded) unfold else stringResource(tab.label), enabled = !folded || tab == kept, nameStyle, maxScale, rest, open,
-                ) { if (folded) fold.fold(false) else if (tab != selected) onOpen(tab) }
+                    name = { if (namesStay) 1f else shares[i].value.coerceIn(0f, 1f) }, nameStyle, maxScale, rest, open,
+                ) { if (tab != selected) onOpen(tab) }
             }
         },
         modifier = modifier.height(EXPRESSIVE_TABS).clip(Radius.Pill).background(MaterialTheme.colorScheme.surfaceContainerHighest).selectableGroup(),
     ) { measurables, constraints ->
-        val f = fold?.fraction ?: 0f
         val pad = 6.dp.roundToPx()
-        val gap = lerp(4.dp.toPx(), 0f, f)
+        val gap = 4.dp.toPx()
         val room = (constraints.maxWidth - 2 * pad - gap * (tabs.size - 1)).coerceAtLeast(0f)
-        val weights = tabs.mapIndexed { i, tab -> (needs?.get(i) ?: 1f) * lerp(1f, grown, shares[i].value) * if (tab == kept) 1f else 1f - f }
+        val weights = tabs.indices.map { i -> (needs?.get(i) ?: 1f) * lerp(1f, grown, shares[i].value) }
         val total = weights.sum()
         val height = EXPRESSIVE_TABS.roundToPx()
         var x = pad.toFloat()
@@ -304,27 +191,27 @@ private fun TabStrip(
     }
 }
 
-/** Un onglet : [share] dit à quel point il est ouvert, [name] combien de son nom se voit, [shown] s'il reste après le repli. */
+/** Un onglet : [share] dit à quel point il est ouvert, [name] combien de son nom se voit. */
 @Composable
 private fun TabItem(
-    tab: Tab, on: Boolean, share: () -> Float, name: () -> Float, shown: () -> Float, description: String, enabled: Boolean, nameStyle: TextStyle, maxScale: Float, rest: TabColors, open: TabColors, onClick: () -> Unit,
+    tab: Tab, on: Boolean, share: () -> Float, name: () -> Float, nameStyle: TextStyle, maxScale: Float, rest: TabColors, open: TabColors, onClick: () -> Unit,
 ) {
+    val label = stringResource(tab.label)
     val content by animateColorAsState(if (on) open.content else rest.content, label = "encre")
     Layout(
         content = {
             Glyph(if (on) tab.fill else tab.line, Modifier.graphicsLayer { val s = 1f + 0.08f * share(); scaleX = s; scaleY = s }, tint = content, size = ICON)
             BarText(maxScale) {
                 Text(
-                    stringResource(tab.label), style = nameStyle, color = content, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    label, style = nameStyle, color = content, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = name() },
                 )
             }
         },
         modifier = Modifier
-            .then(if (enabled) Modifier.semantics(mergeDescendants = true) { role = Role.Tab; selected = on; contentDescription = description } else Modifier.clearAndSetSemantics {})
-            .pressable(enabled = enabled, scale = 0.94f, onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; contentDescription = label }
+            .pressable(scale = 0.94f, onClick = onClick)
             .graphicsLayer {
-                alpha = shown()
                 shape = RoundedCornerShape(lerp(18f, 26f, share().coerceIn(0f, 1f)).dp)
                 clip = true
             }
@@ -335,12 +222,12 @@ private fun TabItem(
         val part = name()
         // Coupé par des points de suspension seulement une fois en place : pas pendant que l'onglet s'étire.
         val room = if (part < 1f) Constraints.Infinity else (constraints.maxWidth - icon.width - gap - (ITEM_PAD * 2).roundToPx()).coerceAtLeast(0)
-        val label = measurables[1].measure(Constraints(maxWidth = room))
-        val used = icon.width + ((gap + label.width) * part).roundToInt()
+        val text = measurables[1].measure(Constraints(maxWidth = room))
+        val used = icon.width + ((gap + text.width) * part).roundToInt()
         layout(constraints.maxWidth, constraints.maxHeight) {
             val x = (constraints.maxWidth - used) / 2
             icon.place(x, (constraints.maxHeight - icon.height) / 2)
-            label.place(x + icon.width + gap, (constraints.maxHeight - label.height) / 2)
+            text.place(x + icon.width + gap, (constraints.maxHeight - text.height) / 2)
         }
     }
 }
@@ -357,7 +244,7 @@ internal fun TabBarChoice(style: TabBarStyle, onPick: (TabBarStyle) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.Canvas).padding(6.dp)) {
-                    Box(Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()) { ExpressiveTabs(s, selected = 0, fold = null) {} }
+                    Box(Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()) { ExpressiveTabs(s, selected = 0) {} }
                     // Les onglets de l'aperçu ne répondent pas : le toucher choisit la barre.
                     Box(Modifier.matchParentSize().clearAndSetSemantics {}.focusProperties { canFocus = false }.pressable { onPick(s) })
                 }
