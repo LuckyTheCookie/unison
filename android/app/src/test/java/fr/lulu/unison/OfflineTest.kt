@@ -85,6 +85,14 @@ class OfflineSkipperTest {
         assertEquals(Decision.JumpTo("d"), s.decide(a, listOf(b, d), playing = true, host = true, playable = offline))
     }
 
+    @Test fun aTrackAlreadyInMemoryKeepsPlaying() {
+        val s = OfflineSkipper()
+        assertEquals(Decision.Play, s.decide(a, listOf(c), playing = true, host = true, loaded = true, playable = offline))
+        assertEquals(Decision.Play, s.decide(a, listOf(c), playing = false, host = true, loaded = true, playable = offline))
+        // Ce qui était en mémoire est épuisé : la file passe au titre téléchargé.
+        assertEquals(Decision.JumpTo("c"), s.decide(a, listOf(b, c), playing = true, host = true, playable = offline))
+    }
+
     @Test fun nothingDownloadedAheadPausesAndKeepsTheQueue() {
         val s = OfflineSkipper()
         assertEquals(Decision.Stop, s.decide(a, listOf(b), playing = true, host = true, playable = offline))

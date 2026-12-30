@@ -161,8 +161,11 @@ class PlaybackController(
     private var upgradeJob: Job? = null
     private var lookaheadJob: Job? = null
     private var lookaheadKey: Any? = null
-    /** Titres dont la résolution a échoué : ils ne sont pas préparés à l'avance. */
-    private val unplayable = HashSet<String>()
+    /**
+     * Titres jugés indisponibles, et jusqu'à quand (elapsedRealtime) ils ne sont pas préparés à l'avance. Pas pour
+     * toujours : un compte connecté ou une autre source peut les rendre lisibles.
+     */
+    private val unplayable = HashMap<String, Long>()
     private var startJob: Job? = null
     private var graceUntil = 0L          // elapsedRealtime : pas de correction de dérive avant
     private var nudging = false
@@ -309,7 +312,9 @@ class PlaybackController(
      * Renvoie vrai quand [item] ne doit pas être chargé.
      */
     private fun skipIfOffline(s: SessionSnapshot, item: QueueItem): Boolean {
-        val decision = offlineSkipper.decide(item, s.queue, s.anchor.playing, sessions.isHost, ::playableHere)
+        // Après une erreur, ou la fin de ce qui était en mémoire, le lecteur est à l'arrêt : le titre n'y est plus.
+        val held = loaded?.uid == item.uid && exo.playbackState != Player.STATE_IDLE
+        val decision = offlineSkipper.decide(item, s.queue, s.anchor.playing, sessions.isHost, held, ::playableHere)
         when (decision) {
             OfflineSkipper.Decision.Play -> return false
             OfflineSkipper.Decision.Wait -> return true
@@ -553,7 +558,7 @@ class PlaybackController(
         if (index > 0) exo.removeMediaItems(0, index) // titre précédent, déjà enchaîné
         val repeatOne = next?.uid == current.uid
         val playable = next != null && playableHere(next)
-        val wanted = next?.takeIf { !repeatOne && playable && it.track.id !in unplayable }
+        val wanted = next?.takeIf { !repeatOne && playable && !isUnplayable(it.track.id) }
         val mode = if (repeatOne) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         if (exo.repeatMode != mode) exo.repeatMode = mode
         val count = exo.mediaItemCount
@@ -571,6 +576,13 @@ class PlaybackController(
             }
         }
         if (wanted != null && prefetchedUid != wanted.uid) prefetch(wanted)
+    }
+
+    private fun isUnplayable(id: String): Boolean {
+        val until = unplayable[id] ?: return false
+        if (SystemClock.elapsedRealtime() < until) return true
+        unplayable.remove(id)
+        return false
     }
 
     /**
@@ -602,11 +614,19 @@ class PlaybackController(
             val stream = runCatching { withContext(Dispatchers.IO) { streams.resolve(ref, request) } }
                 .onFailure {
                     if (it is CancellationException) return@onFailure
-                    if (it is StreamUnavailableException) unplayable += id
+                    if (it is StreamUnavailableException) unplayable[id] = SystemClock.elapsedRealtime() + UNPLAYABLE_MS
                     // Hors ligne : on ne réessaie pas à chaque changement de la session.
                     prefetchRetryAt = SystemClock.elapsedRealtime() + PREFETCH_RETRY_MS
                 }
-                .getOrNull() ?: return@launch
+                .getOrNull() ?: run {
+                    // Panne passagère : on réessaie sans attendre que la session bouge, sinon l'enchaînement se perd.
+                    delay(PREFETCH_RETRY_MS)
+                    if (sessions.snapshot.value.anchor.playing) {
+                        prefetchingUid = null
+                        scope.launch { if (loaded != null) prepareNext(Gapless.upcoming(sessions.snapshot.value)) }
+                    }
+                    return@launch
+                }
             loudness[id] = stream.loudnessDb
             declare(id, stream)
             prefetchedUid = next.uid
@@ -1057,6 +1077,7 @@ class PlaybackController(
         /** Durée du titre suivant qu'ExoPlayer garde prête pendant le titre en cours. */
         const val PRELOAD_US = 20_000_000L
         const val PREFETCH_RETRY_MS = 15_000L
+        const val UNPLAYABLE_MS = 120_000L
         /** Titres de la file cherchés à l'avance dans la source choisie. */
         const val LOOKAHEAD = 3
         val OFFLINE_MISSING get() = tr(R.string.offline_track_not_downloaded)
