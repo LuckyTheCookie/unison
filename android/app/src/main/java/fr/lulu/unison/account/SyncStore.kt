@@ -18,6 +18,11 @@ interface SyncStore {
     /** Remplace la playlist [pid], ou la crée s'il est null ; renvoie son identifiant. */
     suspend fun writePlaylist(pid: Long?, name: String, createdAt: Long, tracks: List<Track>): Long
     suspend fun deletePlaylist(pid: Long)
+    /**
+     * Remplace la playlist [seen], ou l'efface si [name] est null, à condition qu'elle soit encore telle qu'on l'a lue.
+     * Faux, sans rien toucher, si elle a été modifiée ici entre-temps.
+     */
+    suspend fun replacePlaylist(seen: LocalPlaylist, name: String?, createdAt: Long = 0, tracks: List<Track> = emptyList()): Boolean
 
     /** Pour chaque appareil, le dernier rang d'écoute qu'on possède. */
     suspend fun playsHave(): Map<String, Long>
@@ -36,6 +41,8 @@ class DeviceSyncStore(private val library: Library, private val log: WrappedLog)
     override suspend fun writePlaylist(pid: Long?, name: String, createdAt: Long, tracks: List<Track>) =
         library.writePlaylist(pid, name, createdAt, tracks)
     override suspend fun deletePlaylist(pid: Long) = library.deletePlaylist(pid)
+    override suspend fun replacePlaylist(seen: LocalPlaylist, name: String?, createdAt: Long, tracks: List<Track>) =
+        library.replacePlaylist(seen, name, createdAt, tracks)
     override suspend fun playsHave() = log.have()
     override suspend fun playsAfter(device: String, after: Long, limit: Int) = log.after(device, after, limit)
 

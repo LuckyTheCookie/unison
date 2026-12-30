@@ -33,7 +33,7 @@ object WireText {
 
 /** Noms donnés par défaut au téléphone, dans chaque langue : le profil a pu être enregistré avant de changer de langue. */
 object DefaultNames {
-    private val phone = setOf("Mon téléphone", "My phone")
+    private val phone = setOf("Mon téléphone", "My phone", "Mein Handy", "Il mio telefono")
 
     fun isPhone(name: String) = name in phone
 }
