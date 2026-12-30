@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Switch from "./Switch.svelte";
@@ -39,7 +40,7 @@
         ondragstart={() => (dragUid = item.uid)} ondragover={(e) => { e.preventDefault(); over = i; }} ondrop={drop} ondragend={() => { dragUid = null; over = null; }}
         oncontextmenu={(e) => menu.show(e, item.track)}>
         <button class="main" onclick={() => player.cmd({ t: "playNow", uid: item.uid })} onkeydown={(e) => key(e, item.uid, i)}>
-          <span class="art"><Art src={item.track.cover} size={120} /></span>
+          <span class="art"><Art src={clipCovers.of(item.track)} size={120} /></span>
           <span class="n"><b class="ellipsis">{item.track.title}</b><small class="ellipsis">{#if item.addedBy === "auto"}<span class="auto" title="Ajouté par la radio"><Icon name="auto_awesome" size={13} /></span>{/if}{item.track.artist}</small></span>
         </button>
         {#if item.track.durationMs > 0}<time>{duration(item.track.durationMs)}</time>{/if}

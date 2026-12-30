@@ -90,6 +90,8 @@ export const importCsv = (text: string, playlist: string | null) => invoke<Impor
 export const setDiscord = (enabled: boolean) => invoke<Settings>("set_discord", { enabled });
 
 export interface Personal { forYou: Track[]; discover: Track[]; similarArtists: YtItem[]; mostPlayed: Track[] }
+/** Pochette de l'album d'un clip vidéo, si sa chanson est trouvée avec certitude. */
+export const clipCover = (track: Track) => invoke<string | null>("clip_cover", { track });
 export const homePersonal = () => invoke<Personal>("home_personal");
 
 export const setTrayAndCookies = (tray: boolean, browser: string) => invoke<Settings>("set_tray_and_cookies", { tray, browser });

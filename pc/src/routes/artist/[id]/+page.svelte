@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { page } from "$app/state";
   import { Play, Shuffle, UserPlus, UserCheck } from "@lucide/svelte";
   import * as api from "$lib/api";
@@ -6,7 +7,7 @@
   import TrackRow from "$lib/components/TrackRow.svelte";
   import Shelf from "$lib/components/Shelf.svelte";
   import Card from "$lib/components/Card.svelte";
-  import { itemHref, songs } from "$lib/nav";
+  import { itemHref, songs, toTrack } from "$lib/nav";
   import type { ArtistPage, PlayContext } from "$lib/types";
 
   const id = $derived(decodeURIComponent(page.params.id ?? ""));
@@ -63,7 +64,7 @@
     {#each rest as s (s.title)}
       <Shelf title={s.title}>
         {#each s.items as it, i (i)}
-          {#if it.type === "song"}{@const tr = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={it.cover} onclick={() => player.play(tr, tr.findIndex((x) => x.id === it.id))} />
+          {#if it.type === "song"}{@const tr = songs(s.items)}<Card title={it.title} subtitle={it.artist} image={clipCovers.of(toTrack(it))} onclick={() => player.play(tr, tr.findIndex((x) => x.id === it.id))} />
           {:else}<Card title={it.title} subtitle={it.subtitle} image={it.thumbnail} href={itemHref(it)} round={it.type === "artist"} />{/if}
         {/each}
       </Shelf>

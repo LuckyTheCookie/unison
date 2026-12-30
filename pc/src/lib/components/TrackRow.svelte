@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { Heart, EllipsisVertical, Play, Check, ListStart } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import { player } from "../player.svelte";
@@ -53,7 +54,7 @@
       <span class="play"><Play size={16} fill="currentColor" /></span>
     {/if}
   </button>
-  {#if showCover}<Cover src={track.cover} size={44} radius={8} />{/if}
+  {#if showCover}<Cover src={clipCovers.of(track)} size={44} radius={8} />{/if}
   <div class="titles">
     <div class="t ellipsis">{track.title}{#if track.explicit}<em>E</em>{/if}</div>
     <div class="a ellipsis muted">{track.artist}</div>

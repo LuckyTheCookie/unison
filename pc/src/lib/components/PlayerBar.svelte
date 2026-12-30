@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import { Heart, Volume2, VolumeX, Volume1, ChevronUp, ListMusic, Mic2 } from "@lucide/svelte";
   import Cover from "./Cover.svelte";
   import Transport from "./Transport.svelte";
@@ -16,7 +17,7 @@
 
 <div class="bar glass" class:windows={isWindows} class:idle={!t}>
   <button class="now" onclick={() => (player.nowPlayingOpen = true)} disabled={!t}>
-    <Cover src={t?.cover} size={60} radius={12} />
+    <Cover src={clipCovers.of(t)} size={60} radius={12} />
     <div class="meta">
       <div class="title ellipsis">{t?.title ?? "Rien en lecture"}</div>
       <div class="artist ellipsis muted">{t?.artist ?? "Choisis un titre pour commencer"}</div>

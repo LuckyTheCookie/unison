@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clipCovers } from "$lib/clipCovers.svelte";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
   import Seek from "./Seek.svelte";
@@ -19,7 +20,7 @@
 
 <section class="bar" aria-label="Lecteur">
   <button class="now" disabled={!t} onclick={() => shell.openPlayer()} aria-label={t ? `Ouvrir le lecteur : ${t.title}, ${t.artist}` : undefined}>
-    <Shape shape={shapeFor(t?.id ?? "")} size="78px" spin={16} steady><Art src={t?.cover} size={226} zoom={1.2} /></Shape>
+    <Shape shape={shapeFor(t?.id ?? "")} size="78px" spin={16} steady><Art src={clipCovers.of(t)} size={226} zoom={1.2} /></Shape>
     <span class="txt">
       <b class="ellipsis">{t?.title ?? "Rien en lecture"}</b>
       <span class="ellipsis">{t?.artist ?? "Choisis un titre pour commencer"}</span>
