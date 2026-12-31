@@ -126,6 +126,15 @@ struct Failure: Decodable, Error { let error: String }
             await refresh()
         }
     }
+    /// Rejoint la session de `link`. Celle qu'on hébergeait se ferme : son QR code ne doit pas rester affiché. Un lien
+    /// invalide ne ferme rien, c'est donc le moteur qui dit s'il reste une invitation.
+    func join(_ link: String) {
+        Task {
+            let _: Bool? = await read("join", ["arg": link])
+            invite = await read("invite", quiet: true) ?? ""
+            await refresh()
+        }
+    }
     struct Scalar: Decodable {
         init(from decoder: Decoder) throws { _ = try decoder.singleValueContainer() }
     }
@@ -282,6 +291,7 @@ struct Failure: Decodable, Error { let error: String }
         #endif
         Task { await loadHome() }
         var failed = false
+        var filesReadAt = Date.distantPast
         while !Task.isCancelled {
             // Après un échec, l'état complet : celui qu'on n'a pas su lire ne serait pas renvoyé.
             guard let tick: Tick = await read(failed ? "state" : "tick", quiet: true) else {
@@ -300,7 +310,11 @@ struct Failure: Decodable, Error { let error: String }
                 playback = next
                 if changed { await refresh() }
             } else { playback.position = tick.position }
-            if library.files.contains(where: { ($0.state ?? 3) < 2 }) { await refresh() }
+            // Un téléchargement avance : seule sa liste est relue, une fois par seconde.
+            if library.files.contains(where: { ($0.state ?? 3) < 2 }), Date.now.timeIntervalSince(filesReadAt) >= 1 {
+                filesReadAt = .now
+                if let files: [Entry] = await read("files", quiet: true) { library.files = files }
+            }
             try? await Task.sleep(for: .milliseconds(playback.playing ? 250 : 700))
         }
     }
