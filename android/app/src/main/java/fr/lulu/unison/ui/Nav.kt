@@ -36,6 +36,13 @@ class Nav(
     /** Recherche dans la bibliothèque (favoris, playlists, téléchargements, historique). */
     val librarySearch: () -> Unit,
     val together: () -> Unit,
+    /** Ajouter un ami en cognant deux téléphones ; [simulated] : menu développeur, sans deuxième téléphone. */
+    val addFriend: (simulated: Boolean) -> Unit,
+    val friend: (id: String) -> Unit,
+    /** Le mix du jour avec un ami. */
+    val friendMix: (id: String) -> Unit,
+    /** Ce qu'un ami aime et qu'on ne connaît pas. */
+    val friendDiscover: (id: String) -> Unit,
     /** Menu développeur : les mesures du toc. */
     val tapLab: () -> Unit,
     /** La liste des Wrapped (un par mois, un par année). */

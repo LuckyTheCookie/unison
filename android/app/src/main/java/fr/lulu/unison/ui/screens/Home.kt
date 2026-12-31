@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.lulu.unison.BuildConfig
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.i18n.trn
@@ -129,6 +130,8 @@ fun HomeScreen(vm: AppViewModel) {
     val artistFeed by vm.artistFeed.collectAsStateWithLifecycle()
     val found by vm.recommendations.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    // Vide dans la version F-Droid, qui n'a pas de compte.
+    val friends by vm.friendsState.collectAsStateWithLifecycle()
     val needsTaste by vm.needsTaste.collectAsStateWithLifecycle()
     // Ce qu'on vient de masquer disparaît tout de suite, sans attendre la prochaine sélection.
     fun wanted(t: Track) = t.id !in hidden && !Recommend.isHiddenArtist(t, hiddenArtists)
@@ -183,7 +186,7 @@ fun HomeScreen(vm: AppViewModel) {
                 Text(hello, style = Type.Section, color = Ink.Primary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Box(contentAlignment = Alignment.TopEnd) {
                     IconBtn(
-                        if (session.shared) R.drawable.ic_group_fill else R.drawable.ic_group_line, stringResource(R.string.listen_together), nav.together,
+                        if (session.shared) R.drawable.ic_group_fill else R.drawable.ic_group_line, stringResource(if (BuildConfig.FOSS) R.string.listen_together else R.string.together_title), nav.together,
                         tint = if (session.shared) Ink.Accent else Ink.Secondary,
                     )
                     if (session.shared) Box(Modifier.padding(top = 9.dp, end = 9.dp).size(8.dp).clip(CircleShape).background(Ink.Accent))
@@ -230,6 +233,11 @@ fun HomeScreen(vm: AppViewModel) {
                     }
                 }
             }
+        }
+
+        if (friends.friends.isNotEmpty()) item(key = "friends", contentType = "friends") {
+            SectionHeader(stringResource(R.string.friends_title))
+            FriendsRow(friends.friends) { nav.friend(it.id) }
         }
 
         if (rewind.isNotEmpty()) {

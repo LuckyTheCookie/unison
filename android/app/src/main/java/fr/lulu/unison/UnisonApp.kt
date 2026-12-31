@@ -60,6 +60,10 @@ import fr.lulu.unison.account.Account
 import fr.lulu.unison.account.DeviceSyncStore
 import fr.lulu.unison.account.LibrarySync
 import fr.lulu.unison.account.Remote
+import fr.lulu.unison.friends.Friends
+import fr.lulu.unison.friends.Genres
+import fr.lulu.unison.friends.Reactions
+import fr.lulu.unison.friends.TasteSource
 import fr.lulu.unison.library.LocalTrackId
 import fr.lulu.unison.model.SessionSnapshot
 import fr.lulu.unison.model.Track
@@ -260,6 +264,8 @@ class AppGraph(private val app: Application) {
     val sessions = SessionManager(app, prefs)
     /** Ajouter un ami en cognant deux téléphones. */
     val tap = TapCenter(app)
+    /** « J'aime » et « Pas pour moi » dans les mixes entre amis. */
+    val reactions = Reactions(File(app.filesDir, "reactions.json"))
     /** Base partagée par le cache de lecture et celui des téléchargements. */
     private val mediaDb = StandaloneDatabaseProvider(app)
     val connectivity = Connectivity(app)
@@ -293,6 +299,13 @@ class AppGraph(private val app: Application) {
         feedback.edit().putStringSet("hidden", next).apply()
         hidden.value = next
     }
+
+    /** Mes goûts, tels que mes amis les verront. */
+    val tasteSource = TasteSource(
+        library, wrapped, { hiddenRecommendations.value }, { hiddenArtists.value }, reactions,
+        Genres(File(app.noBackupFilesDir, "genres.json"), http), { prefs.profile.first().let { it.name to it.color } },
+    )
+    val friends = Friends(File(app.noBackupFilesDir, "friends.json"), account, http, tasteSource, reactions)
 
     /** Playlists composées toutes seules d'après les écoutes. */
     val smartPlaylists = SmartPlaylistStore(library, wrapped, hiddenRecommendations, hiddenArtists)
@@ -446,12 +459,16 @@ class AppGraph(private val app: Application) {
         // Compte : synchro dès la connexion, puis régulièrement tant que l'app tourne.
         scope.launch {
             account.session.map { it?.userId }.distinctUntilChanged().collectLatest { user ->
+                if (user == null) friends.signedOut()
                 while (user != null) {
                     librarySync.run()
+                    friends.sync()
                     delay(SYNC_EVERY_MS)
                 }
             }
         }
+        // Une réaction dans un mix entre amis compte dès le lendemain : la fiche repart sans attendre la prochaine synchro.
+        scope.launch { reactions.state.drop(1).debounce(REACTIONS_AFTER_MS).collect { friends.sync() } }
         // Session ouverte aux invités : les clips laissent leur place dans la file à leur version audio, avant que
         // chacun les charge. Tous jouent alors le même enregistrement, PC et anciennes versions compris.
         scope.launch {
@@ -570,6 +587,8 @@ class AppGraph(private val app: Application) {
         /** Titres à suivre d'une session ouverte dont on cherche déjà la version audio. */
         const val SHARED_CLIPS_AHEAD = 3
         private const val SYNC_AFTER_CHANGE_MS = 2_000L
+        /** Le temps de changer d’avis sur quelques titres. */
+        private const val REACTIONS_AFTER_MS = 15_000L
         private const val SHARE_PLAYBACK_TICK_MS = 1_000L
         private const val SYNC_EVERY_MS = 5 * 60_000L
         /** Relevé du temps joué, pendant la lecture seulement. */

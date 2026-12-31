@@ -1,6 +1,7 @@
 package fr.lulu.unison.ui.screens
 
 import androidx.compose.foundation.layout.heightIn
+import fr.lulu.unison.friends.Friend
 import fr.lulu.unison.ui.components.PanelCut
 import fr.lulu.unison.ui.components.RowIcon
 import fr.lulu.unison.ui.theme.expressive
@@ -120,7 +121,7 @@ fun qrBitmap(text: String, size: Int = 720, margin: Int = 1): Bitmap {
  * [onShare] et [onScan] passent par l'activité, qui demande d'abord les autorisations nécessaires.
  */
 @Composable
-fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
+fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit, onFriend: (Friend) -> Unit, onAddFriend: () -> Unit) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val join by vm.joinInfo.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -134,7 +135,7 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
     var pickingBlind by remember { mutableStateOf(false) }
     var blindTracks by remember { mutableStateOf<List<fr.lulu.unison.model.Track>?>(null) }
 
-    Page(stringResource(R.string.listen_together), onClose, Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().navigationBarsPadding()) {
+    Page(stringResource(if (BuildConfig.FOSS) R.string.listen_together else R.string.together_title), onClose, Modifier.fillMaxSize().background(Ink.Surface).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             val info = join
             when {
@@ -147,6 +148,12 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                 busy is Busy.Asking -> WaitingForHost((busy as Busy.Asking).person, onScan = onScan, onCancel = vm::cancelAsk)
 
                 info == null -> {
+                    if (!BuildConfig.FOSS) {
+                        Spacer(Modifier.height(6.dp))
+                        FriendsPanel(vm, onFriend, onAddFriend)
+                        Spacer(Modifier.height(28.dp))
+                        Text(stringResource(R.string.friends_listen), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(start = 4.dp))
+                    }
                     Text(
                         stringResource(R.string.the_same_music_at_the_same_moment),
                         style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -282,6 +289,11 @@ fun TogetherScreen(vm: AppViewModel, onShare: (TransportKind) -> Unit, onScan: (
                             if (vm.isHost) stringResource(R.string.close) else stringResource(R.string.leave), { vm.leave() }, Modifier.weight(1f),
                             icon = R.drawable.ic_exit_line, tint = Ink.Danger,
                         )
+                    }
+                    // La session en cours passe d'abord ; les amis restent à portée, dessous.
+                    if (!BuildConfig.FOSS) {
+                        Spacer(Modifier.height(28.dp))
+                        FriendsPanel(vm, onFriend, onAddFriend)
                     }
                 }
             }

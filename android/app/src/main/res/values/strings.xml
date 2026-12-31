@@ -1376,7 +1376,7 @@
     <string name="see_whos_nearby">See who’s nearby</string>
     <string name="see_whos_nearby_detail">Unison looks for people who opened their queue, only while this page is showing.</string>
     <string name="nobody_yet">Nobody yet</string>
-    <string name="nobody_yet_detail">Ask them to open Unison, then “Listen together”, and invite “Without Wi-Fi”.</string>
+    <string name="nobody_yet_detail">Ask them to open Unison, then “Together”, and invite “Without Wi-Fi”.</string>
     <string name="nearby_search_failed">Couldn’t look around</string>
     <string name="tap_someone_to_join">Tap someone to ask to join.</string>
     <string name="nearby_you">You</string>
@@ -1427,7 +1427,7 @@
     <string name="remove_person_detail">Their tracks stay in the queue. They can come back with the QR code.</string>
     <string name="car_invite_title">Scan with Unison</string>
     <string name="car_invite_detail">Join %1$s’s car</string>
-    <string name="car_invite_needs_phone">While parked, open “Listen together” on your phone and turn on “See who’s nearby”</string>
+    <string name="car_invite_needs_phone">While parked, open “Together” on your phone and turn on “See who’s nearby”</string>
     <string name="car_invite_not_yours">This queue belongs to someone else</string>
     <plurals name="n_passengers">
         <item quantity="one">%1$s passenger</item>
@@ -1493,4 +1493,103 @@
     <string name="tap_lab_touched">Tap!</string>
     <string name="tap_lab_count">Taps recognized: %1$s</string>
     <string name="tap_lab_defaults">Back to defaults</string>
+
+    <!-- Page Ensemble et amis -->
+    <string name="together_title">Together</string>
+    <string name="friends_title">Friends</string>
+    <string name="friends_listen">Listen as a group</string>
+    <string name="friends_none">Your friends will show up here, with a new mix for the two of you every day.</string>
+    <string name="friends_add">Add a friend</string>
+    <string name="friends_add_detail">Gently tap your two phones together</string>
+    <string name="friends_waiting">Waiting for them to add you too</string>
+    <string name="friends_waiting_account">Sign in to keep this friend</string>
+    <string name="friends_waiting_network">Will be added once you’re online</string>
+    <string name="friends_forget">Forget this request</string>
+    <string name="friends_too_many">You have reached the maximum number of friends.</string>
+    <string name="friends_server_refused">The server refused the request. Try again later.</string>
+
+    <!-- Page d'un ami -->
+    <string name="friend_mix">You and %1$s</string>
+    <string name="friend_mix_detail">Your mix of the day</string>
+    <string name="friend_discover">Help me discover</string>
+    <string name="friend_discover_detail">What %1$s loves and you’ve never played</string>
+    <string name="friend_discover_none">You already know everything %1$s loves.</string>
+    <string name="friend_artists">Favorite artists</string>
+    <string name="friend_tracks">Favorite tracks</string>
+    <string name="friend_common">Favorites in common</string>
+    <string name="friend_common_none">No favorites in common yet.</string>
+    <string name="friend_not_sharing">%1$s isn’t sharing their tastes right now.</string>
+    <string name="friend_me_not_sharing">You aren’t sharing your tastes: turn sharing on to get a mix for the two of you.</string>
+    <string name="friend_no_taste">%1$s hasn’t listened to enough music yet.</string>
+    <string name="friend_remove">Remove this friend</string>
+    <string name="friend_remove_question">Remove %1$s?</string>
+    <string name="friend_remove_detail">You will no longer see each other’s tastes. To become friends again, tap your phones together.</string>
+    <string name="friend_removed">%1$s is no longer in your friends</string>
+    <string name="friend_gone">This friend is no longer in your list.</string>
+
+    <!-- Mix à deux et réactions -->
+    <string name="mix_renewed">New every day, the same for both of you. Your choices count from tomorrow’s mix.</string>
+    <string name="mix_like">I like it</string>
+    <string name="mix_unlike">Remove my like</string>
+    <string name="mix_no">Not for me</string>
+    <string name="mix_no_artist">Not for me: %1$s</string>
+    <string name="mix_undo">Undo</string>
+    <string name="mix_liked_by">%1$s likes it</string>
+    <string name="mix_gone_tomorrow">Gone from tomorrow</string>
+
+    <!-- Ajouter un ami -->
+    <string name="tap_title">Tap to connect</string>
+    <string name="tap_explain">Hold your phones top to top and tap them gently. You’ll see how much your tastes match, then each of you chooses whether to add the other.</string>
+    <string name="tap_explain_sees">Your friends see</string>
+    <string name="tap_explain_sees_detail">Your name, your favorite artists and tracks, what you like in your mixes, and the favorites you have in common.</string>
+    <string name="tap_explain_hidden">They never see</string>
+    <string name="tap_explain_hidden_detail">Your history, your playlists, when you listen or what you’re playing.</string>
+    <string name="tap_explain_off">You can turn sharing off at any time in your Unison account.</string>
+    <string name="tap_continue">Continue</string>
+    <string name="tap_permission">Unison needs Bluetooth to find the phone next to yours.</string>
+    <string name="tap_searching">Bring your phones together</string>
+    <string name="tap_searching_detail">Your friend opens this page too: Together, then Add a friend.</string>
+    <string name="tap_near">Closer…</string>
+    <string name="tap_now">Now tap them gently</string>
+    <string name="tap_lost">The other phone went too far. Try again.</string>
+    <string name="tap_percent">%1$s%% in common</string>
+    <string name="tap_not_enough">One of you hasn’t listened to enough music to compare yet.</string>
+    <string name="tap_fans">You’re both fans of %1$s</string>
+    <string name="tap_genre">%1$s is your thing, both of you</string>
+    <string name="tap_meet">You meet around %1$s</string>
+    <string name="tap_discover">So much to share with each other</string>
+    <string name="tap_discover_detail">%1$s suggests</string>
+    <plurals name="tap_songs">
+        <item quantity="one">%1$s track in common</item>
+        <item quantity="other">%1$s tracks in common</item>
+    </plurals>
+    <string name="tap_add">Add %1$s</string>
+    <string name="tap_not_now">Not now</string>
+    <string name="tap_waiting">Waiting for %1$s</string>
+    <string name="tap_they_declined">%1$s didn’t add you this time</string>
+    <string name="tap_friends">You and %1$s are friends</string>
+    <string name="tap_need_account">Sign in to Unison within 7 days to keep %1$s in your friends.</string>
+    <string name="tap_later">Your friendship will be saved as soon as both phones are online.</string>
+    <string name="tap_open_friend">See %1$s</string>
+    <string name="tap_done">Done</string>
+    <string name="tap_simulate">Tap phones with %1$s</string>
+    <string name="tap_simulate_detail">Plays the whole gesture without a second phone. %1$s isn’t real and isn’t added.</string>
+
+    <!-- Compte -->
+    <string name="share_tastes">Share my tastes with my friends</string>
+    <string name="share_tastes_detail">Favorite artists and tracks, never your history. When off, they are erased from the server.</string>
+
+    <!-- Genres -->
+    <string name="genre_french_pop">French pop</string>
+    <string name="genre_rap">Rap</string>
+    <string name="genre_electronic">Electronic</string>
+    <string name="genre_alternative">Alternative</string>
+    <string name="genre_classical">Classical</string>
+    <string name="genre_soundtrack">Film music</string>
+    <string name="genre_songwriter">Singer-songwriter</string>
+    <string name="genre_children">Children’s music</string>
+    <string name="genre_world">World music</string>
+    <string name="genre_rnb">R&amp;B and soul</string>
+    <string name="genre_hard_rock">Hard rock</string>
+    <string name="genre_dance">Dance</string>
 </resources>

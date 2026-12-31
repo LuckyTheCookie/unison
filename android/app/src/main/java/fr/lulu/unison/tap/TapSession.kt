@@ -87,6 +87,9 @@ class TapSession(
     private var chosen: Peer? = null
     private val toc = CompletableDeferred<Peer>()
     private val readers = HashMap<TapLink, Job>()
+    /** L'heure du choc qui a compté ; elle désigne le même instant sur les deux téléphones. */
+    @Volatile var touchedAt = 0L
+        private set
     private lateinit var outer: CoroutineScope
     private val person = CompletableDeferred<TapPerson>()
     private val answer = CompletableDeferred<Boolean>()
@@ -249,6 +252,7 @@ class TapSession(
     private fun choose(p: Peer) {
         val link = p.link ?: return
         chosen = p
+        touchedAt = lastMine?.at ?: now()
         _state.value = TapState.Touched(p.covers, code = link.code)
         toc.complete(p)
     }

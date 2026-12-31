@@ -652,6 +652,9 @@ private fun DeveloperPage(vm: AppViewModel) {
         Label(stringResource(R.string.tap_lab))
         GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
             GlassButton(stringResource(R.string.tap_lab_open), nav.tapLab, Modifier.fillMaxWidth(), icon = R.drawable.ic_bluetooth_line)
+            Spacer(Modifier.height(10.dp))
+            GlassButton(stringResource(R.string.tap_simulate, "Léa"), { nav.addFriend(true) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_user_add_line)
+            Text(stringResource(R.string.tap_simulate_detail, "Léa"), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
         }
     }
     Label(stringResource(R.string.menu))

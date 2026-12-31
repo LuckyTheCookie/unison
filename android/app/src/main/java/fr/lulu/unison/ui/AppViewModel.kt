@@ -29,6 +29,9 @@ import fr.lulu.unison.importer.ImportEntry
 import fr.lulu.unison.importer.ImportUi
 import fr.lulu.unison.importer.RemoteList
 import fr.lulu.unison.artists.ArtistFeed
+import fr.lulu.unison.friends.AddFriend
+import fr.lulu.unison.friends.DuoMix
+import fr.lulu.unison.friends.Friend
 import fr.lulu.unison.library.DownloadRow
 import fr.lulu.unison.library.ArtistRank
 import fr.lulu.unison.library.HomeMix
@@ -1238,6 +1241,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         override suspend fun covers() = emptyList<String>()
         override suspend fun person(code: String) = profile.value.let { TapPerson(it?.name ?: "?", it?.color ?: 0) }
     })
+
+    // --- Amis ---
+
+    val friends get() = graph.friends
+    val reactions get() = graph.reactions
+    val friendsState = graph.friends.state
+    private var adding: AddFriend? = null
+
+    /** Le toc en cours, gardé si l'écran se recrée (rotation). */
+    fun addingFriend(simulated: Boolean): AddFriend = adding ?: AddFriend(graph.scope, graph.tap, graph.tasteSource, graph.friends, simulated).also {
+        adding = it
+        searchNearby(false)
+        it.start()
+    }
+
+    fun stopAdding() { adding?.stop(); adding = null }
+
+    /** Apprend les genres des artistes préférés, avant le premier toc. */
+    fun prepareTaste() = viewModelScope.launch { runCatching { graph.tasteSource.learnGenres() } }
+
+    fun refreshFriends() = viewModelScope.launch { graph.friends.sync() }
+
+    fun setSharing(on: Boolean) = viewModelScope.launch { graph.friends.setSharing(on) }
+
+    fun removeFriend(friend: Friend, then: () -> Unit) = viewModelScope.launch {
+        if (graph.friends.remove(friend.id)) { toast(tr(R.string.friend_removed, friend.name)); then() }
+        else toast(graph.friends.ui.value.error ?: tr(R.string.cant_reach_the_server_check_your))
+    }
+
+    /** Ce que [friend] aime et qu'on n'a jamais eu ici ; vide s'il ne partage rien. */
+    suspend fun discoveriesFrom(friend: Friend): List<Track> {
+        val theirs = friend.card?.taste ?: return emptyList()
+        return DuoMix.discoveries(theirs, graph.tasteSource.taste(), graph.tasteSource.known())
+    }
 
     // --- Personnes à proximité ---
 

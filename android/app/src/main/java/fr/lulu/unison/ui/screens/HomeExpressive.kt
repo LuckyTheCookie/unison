@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import fr.lulu.unison.BuildConfig
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.library.Pick
@@ -95,7 +96,7 @@ internal fun ExpressiveHomeHead(hello: String, name: String?, color: Int, shared
                 if (name != null) Avatar(name, color, 52.dp, Modifier.pressable(scale = 0.92f, onClick = onSettings))
                 Spacer(Modifier.weight(1f))
                 IconBtn(
-                    if (shared) R.drawable.ic_group_fill else R.drawable.ic_group_line, stringResource(R.string.listen_together), onTogether,
+                    if (shared) R.drawable.ic_group_fill else R.drawable.ic_group_line, stringResource(if (BuildConfig.FOSS) R.string.listen_together else R.string.together_title), onTogether,
                     size = 48.dp, tint = if (shared) scheme.onPrimary else scheme.onSecondaryContainer, background = if (shared) scheme.primary else scheme.secondaryContainer,
                 )
                 IconBtn(R.drawable.ic_settings_line, stringResource(R.string.settings), onSettings, size = 48.dp, tint = scheme.onSecondaryContainer, background = scheme.secondaryContainer)
