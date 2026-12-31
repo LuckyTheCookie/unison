@@ -1,5 +1,6 @@
 package fr.lulu.unison.ui
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,9 @@ val LocalBottomInset = staticCompositionLocalOf<Dp> { 0.dp }
 
 /** « Réduire les animations » (réglages) : les animations du lecteur passent sans transition. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/** Une page prend tout l'écran : la barre d'onglets et le mini-lecteur s'effacent. */
+val LocalImmersive = staticCompositionLocalOf { mutableStateOf(false) }
 
 /** État des téléchargements par identifiant de titre : chaque ligne de titre affiche le sien. */
 val LocalDownloads = staticCompositionLocalOf { DownloadStatuses() }

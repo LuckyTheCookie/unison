@@ -22,7 +22,11 @@ sealed interface TapState {
     /** Personne à portée. */
     data object Searching : TapState
     /** Un téléphone approche. [ready] : relié, il ne manque plus que le toc. */
-    data class Near(val closeness: Float, val covers: List<String>, val ready: Boolean) : TapState
+    data class Near(
+        val closeness: Float, val covers: List<String>, val ready: Boolean,
+        /** Une couleur chacun : vrai sur un seul des deux téléphones. */
+        val rose: Boolean = true,
+    ) : TapState
     /** Toc ! [person] arrive un instant après. */
     data class Touched(
         val covers: List<String>, val person: TapPerson? = null, val code: String,
@@ -157,7 +161,7 @@ class TapSession(
         }
         val near = nearest()
         _state.value = if (near == null) TapState.Searching
-        else TapState.Near(TapTuning.closeness(near.rssi, reach), near.covers, near.link != null)
+        else TapState.Near(TapTuning.closeness(near.rssi, reach), near.covers, near.link != null, rose = radio.id < near.id)
         _trace.update { t ->
             t.copy(peers = peers.mapValues { it.value.rssi }, linked = peers.values.filter { it.link != null }.map { it.id }.toSet(), rttMs = near?.link?.clock?.rttMs ?: -1)
         }

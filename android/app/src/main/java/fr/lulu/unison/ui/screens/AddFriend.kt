@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,15 +56,22 @@ import fr.lulu.unison.net.nearbyPermissions
 import fr.lulu.unison.tap.TapState
 import fr.lulu.unison.ui.AppViewModel
 import fr.lulu.unison.ui.LocalBottomInset
+import fr.lulu.unison.ui.LocalImmersive
 import fr.lulu.unison.ui.LocalNav
+import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.components.Avatar
 import fr.lulu.unison.ui.components.GlassButton
 import fr.lulu.unison.ui.components.GlassPanel
 import fr.lulu.unison.ui.components.Glyph
+import fr.lulu.unison.ui.components.IconBtn
 import fr.lulu.unison.ui.components.Page
 import fr.lulu.unison.ui.components.PrimaryButton
 import fr.lulu.unison.ui.components.ShapedIcon
 import fr.lulu.unison.ui.components.TrackRow
+import fr.lulu.unison.ui.tap.Caption
+import fr.lulu.unison.ui.tap.SerifText
+import fr.lulu.unison.ui.tap.TapHaptics
+import fr.lulu.unison.ui.tap.TapStage
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Type
 import fr.lulu.unison.ui.theme.expressive
@@ -143,13 +153,30 @@ private fun Tapping(vm: AppViewModel, simulated: Boolean) {
     val flow = remember { vm.addingFriend(simulated) }
     DisposableEffect(flow) { onDispose { if (activity?.isChangingConfigurations != true) vm.stopAdding() } }
     val ui by flow.ui.collectAsStateWithLifecycle()
+    val result = ui.result.takeIf { ui.tap is TapState.Touched }
+    if (!LocalReduceMotion.current) {
+        val immersive = LocalImmersive.current
+        DisposableEffect(Unit) { immersive.value = true; onDispose { immersive.value = false } }
+        Box(Modifier.fillMaxSize()) {
+            TapStage(ui, now = vm::tapNow, onDuck = vm::duck, approach = { ApproachText(ui, flow::start) }) { shown ->
+                Caption(shown.person.name, shown.affinity.percent)
+                ResultText(vm, shown.person.name, shown.affinity, shown, grand = true)
+                Spacer(Modifier.height(22.dp))
+                AnswerButtons(vm, flow, ui, shown.person.name)
+            }
+            IconBtn(R.drawable.ic_left_line, stringResource(R.string.back), nav.back, Modifier.statusBarsPadding().padding(start = 12.dp, top = 6.dp), size = 44.dp, tint = Color.White, background = Color.Black.copy(alpha = 0.35f))
+        }
+        return
+    }
+    // « Réduire les animations » : la même chose, en simple fondu.
+    val context = LocalContext.current
+    LaunchedEffect(result != null) { if (result != null) TapHaptics(context).toc() }
     Page("", nav.back, Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = LocalBottomInset.current + 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val result = ui.result
-            if (ui.tap is TapState.Touched && result != null) TapResult(vm, flow, ui, result) else Approach(vm, ui, flow::start)
+        Crossfade(result, label = "toc") { shown ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = LocalBottomInset.current + 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { if (shown != null) TapResult(vm, flow, ui, shown) else Approach(vm, ui, flow::start) }
         }
     }
 }
@@ -175,6 +202,8 @@ internal fun ApproachText(ui: AddFriendUi, onRetry: () -> Unit) = Column(horizon
     )
     Text(
         when {
+            // Relié : l'autre est déjà sur sa page, plus rien à lui dire.
+            near != null -> ""
             failed == null -> stringResource(R.string.tap_searching_detail)
             failed.reason == TapState.Reason.LOST -> stringResource(R.string.tap_lost)
             else -> failed.message ?: stringResource(R.string.tap_bluetooth_failed)
@@ -198,8 +227,9 @@ internal fun TapResult(vm: AppViewModel, flow: AddFriend, ui: AddFriendUi, resul
 }
 
 @Composable
-internal fun ResultText(vm: AppViewModel, name: String, affinity: Affinity, result: AddFriendUi.Result) {
-    Text(sentence(affinity), style = Type.Title, color = Ink.Primary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+internal fun ResultText(vm: AppViewModel, name: String, affinity: Affinity, result: AddFriendUi.Result, grand: Boolean = false) {
+    if (grand && affinity.percent != null) SerifText(sentence(affinity), 34, Modifier.padding(top = 16.dp))
+    else Text(sentence(affinity), style = Type.Title, color = Ink.Primary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
     if (affinity.songs > 0) Text(trn(R.plurals.tap_songs, affinity.songs), style = Type.Body, color = Ink.Secondary, modifier = Modifier.padding(top = 4.dp))
     if (affinity.headline == Affinity.Headline.Discover && result.suggestions.isNotEmpty()) {
         Text(stringResource(R.string.tap_discover_detail, name), style = Type.Label, color = Ink.Secondary, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))

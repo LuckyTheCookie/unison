@@ -43,6 +43,7 @@ Le bruit simplex utilisé par le shader vient de *webgl-noise* (Ian McEwan, Ashi
 - [Inter](https://github.com/rsms/inter) — Copyright 2020 The Inter Project Authors — SIL Open Font License 1.1.
 - [Montserrat](https://github.com/JulietaUla/Montserrat) — Copyright 2024 The Montserrat.Git Project Authors — SIL Open Font License 1.1.
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) — Copyright 2022 The Bricolage Grotesque Project Authors — SIL Open Font License 1.1.
+- [Instrument Serif](https://github.com/Instrument/instrument-serif) — Copyright 2022 The Instrument Serif Project Authors — SIL Open Font License 1.1.
 - [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex) — Copyright 2015 Google LLC — SIL Open Font License 1.1. Réduite à l'alphabet latin, sans les axes d'inclinaison et de taille optique.
 
 ## Icônes

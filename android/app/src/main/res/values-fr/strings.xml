@@ -1591,4 +1591,7 @@
     <string name="genre_rnb">Le R&amp;B et la soul</string>
     <string name="genre_hard_rock">Le hard rock</string>
     <string name="genre_dance">La dance</string>
+
+    <!-- After the tap: under the big percentage -->
+    <string name="tap_in_common">en commun avec %1$s</string>
 </resources>
