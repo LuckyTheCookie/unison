@@ -30,8 +30,10 @@ class TapShowTest {
         drops.update(TapTimeline.approach(0f), 1f, 0f)
         assertEquals("rien au bord tant que personne n'approche", 0f, drops.film, 0f)
         val far = drops.at[3]
+        assertEquals("seule au milieu de l'écran", 1.1f, drops.at[1], 0.12f)
         drops.update(TapTimeline.approach(1f), 1f, 0f)
         assertTrue(drops.at[3] > far && drops.film > 0.5f)
+        assertTrue("collée au bord haut", drops.at[1] < 0.2f)
         drops.update(0.6f, 1f, 0f)
         assertEquals("la grosse goutte a éclaté", 0f, drops.at[3], 1e-4f)
         assertTrue((2..11).all { drops.at[it * 4 + 3] > 0f })

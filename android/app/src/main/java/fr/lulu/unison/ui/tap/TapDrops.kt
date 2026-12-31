@@ -26,7 +26,7 @@ internal object TapTimeline {
     fun approach(near: Float): Float = -1.9f + 1.6f * near.coerceIn(0f, 1f)
 }
 
-/** Où sont les gouttes à l'instant T : la grosse au bord de l'écran et celles qui y montent, puis l'éclatement. */
+/** Où sont les gouttes à l'instant T : la bulle que l'autre téléphone attire vers le haut, puis l'éclatement. */
 internal class TapDrops {
     /** Douze gouttes : x, y, z, rayon. */
     val at = FloatArray(48)
@@ -37,23 +37,33 @@ internal class TapDrops {
     var film = 0f
         private set
 
-    fun update(t: Float, time: Float, side: Float) {
+    /** [height] : la hauteur de l'écran, dans l'unité du shader. */
+    fun update(t: Float, time: Float, side: Float, height: Float = 2.2f) {
         at.fill(0f)
-        if (t <= 0f) before(t, time, side) else after(t)
+        if (t <= 0f) before(t, time, side, height) else after(t)
     }
 
     private fun put(i: Int, x: Float, y: Float, z: Float, r: Float) { at[i * 4] = x; at[i * 4 + 1] = y; at[i * 4 + 2] = z; at[i * 4 + 3] = r }
 
-    private fun before(t: Float, time: Float, side: Float) {
-        val g = smooth(-1.75f, -0.04f, t)
-        val pull = smooth(-0.45f, 0f, t)
-        melt = 0.12f
-        film = g
-        put(0, 0.012f * sin(time * 2.1f), EDGE + mix(-0.19f, 0.03f, g) + 0.008f * sin(time * 5f) * (1 - pull), 0f, 0.2f * (0.55f + 0.45f * g))
-        for (i in 1..5) {
-            val f = fract(time * 0.75f + i * 0.2f)
-            val x = sin(i * 2.4f + side) * 0.2f
-            put(i, x * (1 - f * f), mix(0.56f, 0.10f, f * f), 0.02f, 0.027f * sin(f * PI.toFloat()) * smooth(0f, 0.3f, g) * (0.6f + 0.4f * sin(i * 5f)))
+    private fun before(t: Float, time: Float, side: Float, height: Float) {
+        val near = seg(t, TapTimeline.approach(0f), TapTimeline.approach(1f))
+        // Seule au milieu, elle tire vers le haut de temps en temps puis retombe : elle montre où cogner.
+        val tug = sin(fract(time / 2.8f) * PI.toFloat()).pow(6) * (1 - near)
+        val y = mix(EDGE + height * 0.46f, EDGE + 0.13f, near * (0.6f + 0.4f * near)) - 0.055f * tug
+        val x = 0.018f * sin(time * 0.9f) * (1 - near)
+        val r = mix(0.085f, 0.165f, near) + 0.003f * sin(time * 2.2f) + 0.005f * sin(time * 38) * smooth(0.8f, 1f, near)
+        // Étirée vers l'autre téléphone : une pointe devant, le gros derrière.
+        val pull = (0.5f * tug + 4 * near * (1 - near)).coerceIn(0f, 1f)
+        melt = 0.14f
+        film = smooth(0.45f, 1f, near)
+        put(0, x, y, 0f, r)
+        put(1, x * 0.6f, y - r * (0.35f + 0.85f * pull), 0f, r * (0.7f - 0.3f * pull))
+        put(2, x, y + r * 0.4f * pull, 0f, r * 0.8f)
+        // Le bord se creuse à sa rencontre.
+        put(3, 0f, EDGE - 0.13f + 0.1f * film, 0f, 0.14f * film)
+        for (i in 4..8) {
+            val f = fract(time * 0.45f + i * 0.2f)
+            put(i, sin(i * 2.4f + side) * 0.055f * sin(f * PI.toFloat()), mix(y - r, EDGE, f * f), 0.02f, 0.017f * sin(f * PI.toFloat()) * smooth(0.08f, 0.45f, near))
         }
     }
 

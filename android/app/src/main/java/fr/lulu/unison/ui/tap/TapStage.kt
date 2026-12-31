@@ -5,11 +5,13 @@ import android.graphics.RuntimeShader
 import android.icu.text.NumberFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,8 +90,8 @@ private val Rose = Color(0xFFFF5F9A)
 private val Blue = Color(0xFF6F9BFF)
 
 /**
- * « Le mélange », en plein écran : la goutte gonfle quand l'autre téléphone approche, éclate au toc, l'onde découvre
- * ses pochettes, puis le compteur s'emballe. Les deux téléphones partent du même instant, celui du choc.
+ * « Le mélange », en plein écran : dans le noir, une bulle que l'autre téléphone attire vers le haut. Elle éclate au toc, l'onde
+ * découvre ses pochettes, puis le compteur s'emballe. Les deux téléphones partent du même instant, celui du choc.
  */
 @Composable
 internal fun TapStage(
@@ -157,13 +160,14 @@ internal fun TapStage(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         // Un téléphone debout remplit la largeur ; couché ou sur tablette, tout tient dans la hauteur.
         val unit = if (maxWidth < maxHeight * 0.62f) maxWidth else maxHeight * 0.5f
-        sheet?.let { Mix(it, ui.rose, shrink, unit.value * LocalDensity.current.density, t, time, ui.result != null, percent) }
+        val met = animateFloatAsState(if (ui.tap is TapState.Near || ui.tap is TapState.Touched) 1f else 0f, tween(1100), label = "rencontre")
+        sheet?.let { Mix(it, ui.rose, met, shrink, unit.value * LocalDensity.current.density, t, time, ui.result != null, percent) }
         if (percent != null) Counter(unit.value * LocalDensity.current.density, percent, t, time) { scroll.value.toFloat() }
         AnimatedVisibility(ui.tap !is TapState.Touched, enter = fadeIn(tween(300)), exit = ExitTransition.None) {
-            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(unit * 0.98f))
-                approach()
-            }
+            Column(
+                Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 40.dp).padding(bottom = maxHeight * 0.07f),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+            ) { approach() }
         }
         AnimatedVisibility(told && ui.result != null, enter = fadeIn(tween(450)), exit = fadeOut(tween(150))) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -222,7 +226,7 @@ private class TapShow(private val sound: TapSound, private val haptics: TapHapti
 
 @Composable
 private fun Mix(
-    sheet: BitmapShader, rose: Boolean, shrink: Float, unit: Float,
+    sheet: BitmapShader, rose: Boolean, met: State<Float>, shrink: Float, unit: Float,
     t: FloatState, time: FloatState, known: Boolean, percent: Int?,
 ) {
     val shader = remember { RuntimeShader(TAP_AGSL) }
@@ -237,7 +241,7 @@ private fun Mix(
         },
     ) {
         val at = t.floatValue
-        drops.update(at, time.floatValue, side)
+        drops.update(at, time.floatValue, side, size.height * shrink / unit)
         shader.setInputShader("uArt", sheet)
         shader.setFloatUniform("uWidth", size.width)
         shader.setFloatUniform("uUnit", unit / shrink)
@@ -246,6 +250,7 @@ private fun Mix(
         shader.setFloatUniform("sd", side)
         shader.setFloatUniform("K", drops.melt)
         shader.setFloatUniform("film", drops.film)
+        shader.setFloatUniform("met", met.value)
         shader.setFloatUniform("sp", drops.at)
         shader.setFloatUniform("uN", if (percent == null) 0f else TapTimeline.progress(at))
         shader.setFloatUniform("uL", if (known && percent == null) TapTimeline.COUNT_FROM else TapTimeline.COUNT_TO)
@@ -293,8 +298,8 @@ private fun DrawScope.digits(measurer: TextMeasurer, style: TextStyle, text: Str
 
 /** Le nom ou une phrase, dans la grande écriture de l'animation. */
 @Composable
-internal fun SerifText(text: String, size: Int, modifier: Modifier = Modifier, lines: Int = 3) = Text(
-    text, modifier, color = Color.White, fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = size.sp, lineHeight = (size * 1.08f).sp,
+internal fun SerifText(text: String, size: Int, modifier: Modifier = Modifier, lines: Int = 3, color: Color = Color.White) = Text(
+    text, modifier, color = color, fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = size.sp, lineHeight = (size * 1.08f).sp,
     textAlign = TextAlign.Center, maxLines = lines, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
 )
 

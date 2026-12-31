@@ -18,6 +18,7 @@ uniform float uL;
 uniform float sd;
 uniform float K;
 uniform float film;
+uniform float met;
 uniform float4 sp[12];
 uniform shader uArt;
 
@@ -94,7 +95,7 @@ float map(float3 p) {
     float d = 1e3;
     for (int i = 0; i < 12; i++) if (sp[i].w > .002) d = smn(d, length(p - sp[i].xyz) - sp[i].w, K);
     if (film > 0.) d = smn(d, length(p.yz - float2(B - .012, 0.)) - .03 * film, .16);
-    return d + .004 * sin(p.x * 15. + uTime * 2.3) * sin(p.y * 13. - uTime * 1.9);
+    return d + .0025 * sin(p.x * 15. + uTime * 2.3) * sin(p.y * 13. - uTime * 1.9);
 }
 
 float3 normal(float3 p) {
@@ -107,13 +108,12 @@ float3 normal(float3 p) {
 // z touché, ou -9 ; y : au plus près des gouttes, pour leur halo.
 float2 march(float2 P) {
     float md = 1e3;
-    for (int i = 0; i < 12; i++) if (sp[i].w > .002) md = min(md, length(P - sp[i].xy) - sp[i].w);
-    if (film > 0.) md = min(md, abs(P.y - B));
+    for (int i = 0; i < 12; i++) if (sp[i].w > .002) md = smn(md, length(P - sp[i].xy) - sp[i].w, K);
+    if (film > 0.) md = smn(md, abs(P.y - B), .16);
     if (md > .12) return float2(-9., md);
     float z = 0.;
     for (int i = 0; i < 26; i++) {
         float d = map(float3(P, .4 - z));
-        md = min(md, d);
         if (d < .002) return float2(.4 - z, md);
         z += d * .94;
         if (z > .75) break;
@@ -128,32 +128,19 @@ float3 glass(float3 n, float3 a, float3 b, float3 bg, float m) {
     return c + float3(1.) * pow(sat(dot(r, float3(-.4467, .5956, .6452))), 70.) * 2.5;
 }
 
-float3 idle(float2 q) {
-    float near = smoothstep(-1.1, 0., T); float k = 1. - sg(T, 0., .38);
-    if (k <= 0.) return float3(0.);
-    float2 r = q; r.y += (1. - k) * (1. - k) * .9 * (.4 + q.y);
-    float2 v = r - float2(0., .6); float d = length(v); float br = .5 + .5 * sin(uTime * 2.2 + sd * 1.2);
-    float3 a = own();
-    float3 i = a * (.05 * exp(-d * 2.2) + (.16 + 1.1 * near * near) * exp(-q.y * mix(7., 3.2, near)) * (.75 + .25 * sin(q.x * 5. + uTime)));
-    float R = .27 + .006 * br; float ring = abs(d - R);
-    i += a * (.0042 / (ring + .0035)) * (.8 + .4 * br) * smoothstep(.34, 0., ring);
-    i += float3(.8) * smoothstep(.006, 0., ring);
-    float w = fract(uTime * .45 + sd * .3);
-    i += a * .35 * smoothstep(.02, 0., abs(d - R - w * .35)) * (1. - w) * (1. - w);
-    if (d < R - .035) i = mix(i, art(0., 1., v / (2. * (R - .035)) + .5) * .85, smoothstep(0., .005, R - .035 - d));
-    return i * k;
-}
-
-float3 approach(float3 c, float2 q) {
-    float g = smoothstep(-1.75, -.04, T); float pull = smoothstep(-.45, 0., T);
-    if (g <= 0.) return c;
+// Avant le toc : le noir, une lueur qui vient du bord de l'autre téléphone, et la bulle. Aucune pochette, c'est la surprise.
+float3 approach(float2 q) {
+    float near = sg(T, -1.9, -.3);
+    // Perle tant qu'elle est seule ; elle prend sa couleur en trouvant l'autre.
+    float3 a = mix(float3(.42, .40, .50), own(), met);
+    float3 b = mix(float3(.55, .52, .62), sd < .5 ? PECHE : CIEL, met);
+    float3 c = a * (.02 + .95 * near * near) * exp(-q.y * mix(8., 3.2, near)) * (.8 + .2 * sin(q.x * 5. + uTime));
     float2 hit = march(q);
-    float3 a = own();
-    float3 around = c + a * .45 * g * exp(-max(hit.y, 0.) * 20.);
+    float3 around = c + a * (.16 + .34 * near) * exp(-max(hit.y, 0.) * mix(15., 20., near));
     if (hit.x <= -5.) return around;
     // Le bord se fond dans ce qui l'entoure : dessiné en petit puis agrandi, il ferait des escaliers.
     float3 n = normal(float3(q, hit.x));
-    return mix(around, glass(n, a, sd < .5 ? PECHE : CIEL, c * .55, .12 + .25 * pull), smoothstep(0., .34, n.z));
+    return mix(around, glass(n, a, b, c * .55, .05 + .22 * near), smoothstep(0., .34, n.z));
 }
 
 float3 burst(float3 c, float2 P, float2 q, float t) {
@@ -188,8 +175,8 @@ float3 scene(float2 P, float2 q) {
 half4 main(float2 xy) {
     float2 q = float2((xy.x - uWidth * .5) / uUnit, xy.y / uUnit + B);
     float2 P = sd < .5 ? float2(q.x, -q.y) : float2(-q.x, q.y);
-    float3 c = idle(q);
-    if (T <= 0.) c = approach(c, q);
+    float3 c = float3(0.);
+    if (T <= 0.) c = approach(q);
     else {
         c += scene(P, q) * sg(T, 0., .12);
         c += (own() * 1.5 * exp(-q.y * 3.6) + float3(1., .85, 1.) * 1.6 * exp(-q.y * 13.)) * exp(-T * 6.);
