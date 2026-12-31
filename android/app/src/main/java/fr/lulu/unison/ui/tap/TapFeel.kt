@@ -8,6 +8,7 @@ import android.os.VibrationEffect
 import android.os.VibratorManager
 import fr.lulu.unison.R
 import kotlin.math.abs
+import kotlin.math.pow
 
 /** Le son du toc : un verre qui chante de plus en plus fort à l'approche, la goutte, puis le compteur qui grimpe. Suit le volume des médias, même en silencieux, comme la musique. */
 internal class TapSound(private val context: Context) {
@@ -32,8 +33,8 @@ internal class TapSound(private val context: Context) {
         if (near < 0.02f) return hush()
         if (lowStream == 0 && low in loaded) lowStream = pool.play(low, 0f, 0f, 1, -1, 1f)
         if (highStream == 0 && high in loaded) highStream = pool.play(high, 0f, 0f, 1, -1, 1f)
-        val a = 0.03f + 0.3f * near * near
-        val b = 0.26f * ((near - 0.4f) / 0.6f).coerceIn(0f, 1f)
+        val a = 0.1f + 0.42f * near.pow(1.5f)
+        val b = 0.42f * ((near - 0.4f) / 0.6f).coerceIn(0f, 1f)
         pool.setVolume(lowStream, a, a)
         pool.setVolume(highStream, b, b)
     }
