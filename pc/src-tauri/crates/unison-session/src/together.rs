@@ -4,11 +4,13 @@ use crate::controller::{Controller, Role, UiEvent};
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender, WeakUnboundedSender};
 use tokio_tungstenite::tungstenite::Message;
+use unison_core::clock_sync::ClockSync;
 use unison_core::model::*;
 use unison_core::protocol::{Cmd, JoinInfo, Msg, PROTOCOL};
 use unison_core::session_logic::system_now;
@@ -54,14 +56,52 @@ fn token(n: usize) -> String {
     (0..n).map(|_| char::from(ALPHABET[r.random_range(0..ALPHABET.len())])).collect()
 }
 
-/// Adresse IPv4 locale de la route par défaut (aucun paquet n'est envoyé).
-pub fn local_ipv4() -> Option<String> {
-    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    s.connect("192.0.2.1:9").ok()?;
-    match s.local_addr().ok()?.ip() {
-        std::net::IpAddr::V4(v4) if !v4.is_loopback() => Some(v4.to_string()),
-        _ => None,
+/// Une adresse de cet appareil, avec ce qui aide à reconnaître un VPN.
+struct LocalAddress {
+    ip: Ipv4Addr,
+    name: String,
+    /// Lien direct entre deux machines, ou réseau réduit à cette seule adresse : un tunnel.
+    alone: bool,
+}
+
+impl LocalAddress {
+    fn tunnel(&self) -> bool {
+        let name = self.name.to_lowercase();
+        self.alone || ["tun", "tap", "utun", "wg", "ppp", "ipsec", "tailscale", "zt"].iter().any(|p| name.starts_with(p)) || ["vpn", "wireguard"].iter().any(|p| name.contains(p))
     }
+
+    /// Réseau interne de conteneurs ou de machines virtuelles : personne d'autre n'y est.
+    fn internal(&self) -> bool {
+        let name = self.name.to_lowercase();
+        ["docker", "br-", "veth", "virbr", "vmnet", "vboxnet"].iter().any(|p| name.starts_with(p)) || ["vethernet", "virtualbox", "vmware"].iter().any(|p| name.contains(p))
+    }
+}
+
+/// L'adresse à donner aux invités : celle de la route par défaut, sauf si elle passe par un VPN, où ils ne sont pas.
+fn reachable(default: Option<Ipv4Addr>, all: &[LocalAddress]) -> Option<Ipv4Addr> {
+    let through_vpn = |ip: Ipv4Addr| all.iter().any(|a| a.ip == ip && a.tunnel());
+    if let Some(ip) = default.filter(|ip| !through_vpn(*ip)) {
+        return Some(ip);
+    }
+    all.iter().find(|a| a.ip.is_private() && !a.tunnel() && !a.internal()).map(|a| a.ip).or(default)
+}
+
+/// Adresse IPv4 de cet appareil sur le réseau local (aucun paquet n'est envoyé).
+pub fn local_ipv4() -> Option<String> {
+    let default = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr())).ok();
+    let default = default.and_then(|a| match a.ip() {
+        std::net::IpAddr::V4(v4) if !v4.is_loopback() => Some(v4),
+        _ => None,
+    });
+    let all: Vec<LocalAddress> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match &i.addr {
+            if_addrs::IfAddr::V4(a) if !a.is_loopback() => Some(LocalAddress { ip: a.ip, alone: i.is_p2p() || a.prefixlen == 32, name: i.name.clone() }),
+            _ => None,
+        })
+        .collect();
+    reachable(default, &all).map(|ip| ip.to_string())
 }
 
 fn set_status(c: &Controller, st: Status) {
@@ -351,6 +391,10 @@ async fn guest_connect(c: &Controller, info: &JoinInfo, stop: &tokio::sync::watc
         Some(Msg::Rejected { reason }) => return Err(reason),
         _ => return Err("Réponse inattendue de l'hôte".into()),
     };
+    if first {
+        // Un autre hôte a une autre horloge : une mesure du précédent, si elle était plus rapide, l'emporterait.
+        c.st.lock().unwrap().clock = ClockSync::new();
+    }
     // Horloge : quelques échantillons avant de se caler sur l'ancre.
     for _ in 0..8 {
         let t0 = system_now();
@@ -699,5 +743,22 @@ mod tests {
             join(&guest, &uri).await.unwrap();
             assert!(server.await.unwrap(), "l'invité retiré est revenu");
         });
+    }
+
+    fn at(name: &str, ip: [u8; 4], alone: bool) -> LocalAddress {
+        LocalAddress { ip: ip.into(), name: name.into(), alone }
+    }
+
+    /// Les invités sont sur le réseau local, pas au bout du VPN.
+    #[test]
+    fn the_invitation_avoids_a_vpn() {
+        let wifi = Ipv4Addr::new(192, 168, 1, 20);
+        let all = [at("tun0", [10, 8, 0, 2], false), at("docker0", [172, 17, 0, 1], false), at("Mon tunnel", [10, 2, 0, 2], true), at("wlan0", wifi.octets(), false)];
+        assert_eq!(reachable(Some(Ipv4Addr::new(10, 8, 0, 2)), &all), Some(wifi));
+        assert_eq!(reachable(Some(Ipv4Addr::new(10, 2, 0, 2)), &all), Some(wifi));
+        assert_eq!(reachable(Some(wifi), &all), Some(wifi));
+        assert_eq!(reachable(None, &all), Some(wifi));
+        // Rien d'autre que le VPN : mieux vaut son adresse que pas de session.
+        assert_eq!(reachable(Some(Ipv4Addr::new(10, 8, 0, 2)), &all[..1]), Some(Ipv4Addr::new(10, 8, 0, 2)));
     }
 }

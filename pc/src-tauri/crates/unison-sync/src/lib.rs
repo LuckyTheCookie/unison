@@ -208,6 +208,12 @@ impl Syncer {
             let _guard = self.lock.lock().await;
             let Some(user) = self.account.user_id().await else { return Ok(Report::default()) };
             if !keep_here {
+                // D'abord oublier ce qui reliait cet appareil à l'autre compte : si l'effacement s'arrête au milieu, y
+                // revenir ne prend pas ces absences pour des suppressions à lui envoyer.
+                let old = self.read_state().user_id;
+                if !old.is_empty() && old != user {
+                    self.save(&State { user_id: old, ..Default::default() })?;
+                }
                 for (t, _) in self.library.favorite_rows().map_err(text)? {
                     self.library.remove_favorite(&t.id).map_err(text)?;
                 }
@@ -242,8 +248,14 @@ impl Syncer {
     }
 
     fn save(&self, state: &State) -> Result<(), String> {
+        use std::io::Write;
         let body = serde_json::to_string(state).map_err(text)?;
-        std::fs::write(&self.state_path, body).map_err(text)
+        // D'abord à côté : un fichier à moitié écrit ferait oublier les liens, et revenir ce qui a été supprimé.
+        let tmp = self.state_path.with_extension("tmp");
+        let mut file = std::fs::File::create(&tmp).map_err(text)?;
+        file.write_all(body.as_bytes()).and_then(|_| file.sync_all()).map_err(text)?;
+        drop(file);
+        std::fs::rename(&tmp, &self.state_path).map_err(text)
     }
 
     // ---- reprise de lecture ----
@@ -460,7 +472,10 @@ impl Syncer {
                     let known: BTreeMap<&str, &Track> = remote_tracks.iter().chain(tracks.iter()).map(|t| (t.id.as_str(), t)).collect();
                     let merged: Vec<Track> = merged_ids.iter().filter_map(|id| known.get(id.as_str()).map(|t| (*t).clone())).collect();
                     let at = merge::changed_at(now, Some(number(r, "changed_at")));
-                    self.library.write_playlist(Some(pid), &merged_name, *created_at, &merged).map_err(text)?;
+                    // Modifiée ici pendant la synchro : rien n'est écrit ni noté, et la prochaine fusionne les deux.
+                    if !self.library.replace_playlist(pid, (name, tracks), Some((&merged_name, &merged))).map_err(text)? {
+                        continue;
+                    }
                     changed += 1;
                     if !self.push_playlist(token, &id, &merged_name, *created_at, &merged, at).await? {
                         report.refused.push(merged_name);
@@ -480,15 +495,27 @@ impl Syncer {
                     state.playlists.remove(&id);
                 }
                 PlaylistAction::Replace { id, pid } => {
-                    self.write_remote(by_id[&id], Some(pid), state)?;
+                    let r = by_id[&id];
+                    let (name, remote_tracks) = (string(r, "name"), tracks_of(r));
+                    let (seen_name, _, seen_tracks) = &local[&pid];
+                    if !self.library.replace_playlist(pid, (seen_name, seen_tracks), Some((&name, &remote_tracks))).map_err(text)? {
+                        continue;
+                    }
+                    state.playlists.insert(id, Linked { pid, signature: signature(&name, &remote_tracks), changed_at: number(r, "changed_at") });
                     changed += 1;
                 }
                 PlaylistAction::Create { id } => {
-                    self.write_remote(by_id[&id], None, state)?;
+                    let r = by_id[&id];
+                    let (name, tracks) = (string(r, "name"), tracks_of(r));
+                    let pid = self.library.write_playlist(None, &name, number(r, "created_at"), &tracks).map_err(text)?;
+                    state.playlists.insert(id, Linked { pid, signature: signature(&name, &tracks), changed_at: number(r, "changed_at") });
                     changed += 1;
                 }
                 PlaylistAction::DeleteLocal { pid } => {
-                    self.library.delete_playlist(pid).map_err(text)?;
+                    let (name, _, tracks) = &local[&pid];
+                    if !self.library.replace_playlist(pid, (name, tracks), None).map_err(text)? {
+                        continue;
+                    }
                     state.playlists.retain(|_, l| l.pid != pid);
                     changed += 1;
                 }
@@ -498,6 +525,8 @@ impl Syncer {
                     state.playlists.insert(id, linked);
                 }
             }
+            // Noté après chaque playlist : une coupure au milieu ne fait pas recréer celles déjà reçues.
+            self.save(state)?;
         }
         // Les liens vers des playlists supprimées des deux côtés ne servent plus.
         state.playlists.retain(|id, l| local.contains_key(&l.pid) || !by_id.get(id).is_some_and(|r| flag(r, "deleted")));
@@ -516,14 +545,6 @@ impl Syncer {
             400 | 413 | 422 => Ok(false),
             code => accepted("playlists", code).map(|_| true),
         }
-    }
-
-    fn write_remote(&self, r: &Value, pid: Option<i64>, state: &mut State) -> Result<(), String> {
-        let name = string(r, "name");
-        let tracks = tracks_of(r);
-        let pid = self.library.write_playlist(pid, &name, number(r, "created_at"), &tracks).map_err(text)?;
-        state.playlists.insert(string(r, "id"), Linked { pid, signature: signature(&name, &tracks), changed_at: number(r, "changed_at") });
-        Ok(())
     }
 
     // ---- requêtes ----

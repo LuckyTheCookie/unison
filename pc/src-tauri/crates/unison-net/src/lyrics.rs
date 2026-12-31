@@ -2,6 +2,7 @@
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::Mutex;
 use unison_core::lyrics::{karaoke, lrc, norm_title, query, LyricLine, LyricWord, Lyrics};
@@ -18,13 +19,8 @@ pub struct Found {
     pub fallback: Option<Lyrics>,
 }
 
-async fn get_text(http: &reqwest::Client, url: &str, params: &[(&str, String)], ua: &str) -> Option<String> {
-    let r = http.get(url).query(params).header("User-Agent", ua).timeout(Duration::from_secs(8)).send().await.ok()?;
-    if !r.status().is_success() {
-        return None;
-    }
-    r.text().await.ok()
-}
+/// Réponses qui veulent dire « pas de paroles pour ce titre », et non « service en panne ».
+const NOT_FOUND: [u16; 4] = [400, 404, 410, 422];
 
 fn fits_duration(lines: &[LyricLine], track: &Track) -> bool {
     track.duration_ms <= 0 || lines.last().map(|l| l.time_ms).unwrap_or(0) <= track.duration_ms + 10_000
@@ -126,13 +122,35 @@ pub mod ttml {
 pub struct Providers {
     http: reqwest::Client,
     lyricsplus_good: Arc<Mutex<Option<String>>>,
+    /// Un service n'a pas répondu (coupure, panne) pendant cette recherche.
+    failed: Arc<AtomicBool>,
 }
 
 const PLUS_MIRRORS: [&str; 2] = ["https://lyricsplus.prjktla.my.id", "https://lyricsplus.binimum.org"];
 
 impl Providers {
     pub fn new(http: reqwest::Client) -> Self {
-        Self { http, lyricsplus_good: Default::default() }
+        Self { http, lyricsplus_good: Default::default(), failed: Default::default() }
+    }
+
+    /// Les mêmes services, pour une recherche qui note ses propres pannes.
+    fn for_search(&self) -> Self {
+        Self { failed: Default::default(), ..self.clone() }
+    }
+
+    /// Le texte à `url`, ou `None` si le service n'a rien. Une coupure ou une panne donne aussi `None`, mais se note
+    /// dans `failed`.
+    async fn get_text(&self, url: &str, params: &[(&str, String)], ua: &str) -> Option<String> {
+        let sent = self.http.get(url).query(params).header("User-Agent", ua).timeout(Duration::from_secs(8)).send().await;
+        let text = match sent {
+            Ok(r) if NOT_FOUND.contains(&r.status().as_u16()) => return None,
+            Ok(r) if r.status().is_success() => r.text().await.ok(),
+            _ => None,
+        };
+        if text.is_none() {
+            self.failed.store(true, Ordering::Relaxed);
+        }
+        text
     }
 
     pub async fn better_lyrics(&self, t: &Track) -> Option<Found> {
@@ -143,7 +161,7 @@ impl Providers {
         if !t.album.trim().is_empty() {
             p.push(("al", t.album.clone()));
         }
-        let body = get_text(&self.http, "https://lyrics-api.boidu.dev/getLyrics", &p, BROWSER_UA).await?;
+        let body = self.get_text("https://lyrics-api.boidu.dev/getLyrics", &p, BROWSER_UA).await?;
         #[derive(Deserialize)]
         struct R {
             ttml: Option<String>,
@@ -161,7 +179,7 @@ impl Providers {
         if !t.album.trim().is_empty() {
             p.push(("album", t.album.clone()));
         }
-        let body = get_text(&self.http, &format!("{host}/v2/lyrics/get"), &p, BROWSER_UA).await?;
+        let body = self.get_text(&format!("{host}/v2/lyrics/get"), &p, BROWSER_UA).await?;
         #[derive(Deserialize)]
         struct Syl {
             time: Option<i64>,
@@ -228,8 +246,7 @@ impl Providers {
 
     pub async fn netease(&self, t: &Track) -> Option<Found> {
         let q = format!("{} {}", t.title, t.artist);
-        let body = get_text(
-            &self.http,
+        let body = self.get_text(
             "https://music.163.com/api/search/get",
             &[("s", q), ("type", "1".into()), ("limit", "15".into())],
             BROWSER_UA,
@@ -291,8 +308,7 @@ impl Providers {
             if t.duration_ms > 0 && (song.duration - t.duration_ms).abs() > 10_000 {
                 continue;
             }
-            let Some(txt) = get_text(
-                &self.http,
+            let Some(txt) = self.get_text(
                 "https://music.163.com/api/song/lyric/v1",
                 &[("id", song.id.to_string()), ("lv", "1".into()), ("yv", "1".into())],
                 BROWSER_UA,
@@ -343,7 +359,7 @@ impl Providers {
         if seconds > 0 {
             p.push(("duration", seconds.to_string()));
         }
-        let exact = get_text(&self.http, "https://lrclib.net/api/get", &p, UA).await.and_then(|b| serde_json::from_str::<Item>(&b).ok());
+        let exact = self.get_text("https://lrclib.net/api/get", &p, UA).await.and_then(|b| serde_json::from_str::<Item>(&b).ok());
         let mut candidates: Vec<Item> = vec![];
         let need_search = exact.as_ref().is_none_or(|e| e.synced_lyrics.as_deref().is_none_or(|s| s.trim().is_empty()));
         if let Some(e) = exact {
@@ -351,7 +367,7 @@ impl Providers {
         }
         if need_search {
             if let Some(b) =
-                get_text(&self.http, "https://lrclib.net/api/search", &[("track_name", t.title.clone()), ("artist_name", t.artist.clone())], UA).await
+                self.get_text("https://lrclib.net/api/search", &[("track_name", t.title.clone()), ("artist_name", t.artist.clone())], UA).await
             {
                 if let Ok(items) = serde_json::from_str::<Vec<Item>>(&b) {
                     candidates.extend(items);
@@ -413,9 +429,10 @@ impl LyricsRepository {
             return None;
         }
         let q = query::clean(track);
+        let providers = self.providers.for_search();
         let mut handles = vec![];
         for which in 0..4u8 {
-            let p = self.providers.clone();
+            let p = providers.clone();
             let q = q.clone();
             handles.push(tokio::spawn(async move {
                 let fut = async {
@@ -426,7 +443,11 @@ impl LyricsRepository {
                         _ => p.lrclib(&q).await,
                     }
                 };
-                tokio::time::timeout(PROVIDER_TIMEOUT, fut).await.ok().flatten()
+                let answer = tokio::time::timeout(PROVIDER_TIMEOUT, fut).await;
+                if answer.is_err() {
+                    p.failed.store(true, Ordering::Relaxed);
+                }
+                answer.ok().flatten()
             }));
         }
         let mut answers: Vec<Lyrics> = vec![];
@@ -465,11 +486,50 @@ impl LyricsRepository {
                 Some(l)
             }
             None => {
-                if !failed {
+                // Sans réseau ou service en panne, « introuvable » n'est pas définitif : on réessaiera.
+                if !failed && !providers.failed.load(Ordering::Relaxed) {
                     self.missing.lock().await.insert(track.id.clone());
                 }
                 None
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Répond `status` à toutes les demandes.
+    async fn server(status: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let _ = socket.read(&mut [0u8; 4096]).await;
+                let _ = socket.write_all(format!("HTTP/1.1 {status}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").as_bytes()).await;
+            }
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_missing_answer_is_told_apart_from_an_outage() {
+        for (status, failed) in [("404 Not Found", false), ("200 OK", false), ("503 Service Unavailable", true), ("429 Too Many Requests", true)] {
+            let p = Providers::new(reqwest::Client::new());
+            p.get_text(&server(status).await, &[], UA).await;
+            assert_eq!(p.failed.load(Ordering::Relaxed), failed, "{status}");
+        }
+    }
+
+    /// Sans réseau, le titre n'est pas retenu comme « sans paroles ».
+    #[tokio::test]
+    async fn an_outage_is_not_remembered() {
+        let http = reqwest::Client::builder().proxy(reqwest::Proxy::all("http://127.0.0.1:1").unwrap()).build().unwrap();
+        let repo = LyricsRepository::new(http);
+        let track = Track { id: "a".into(), title: "A".into(), artist: "B".into(), ..Default::default() };
+        assert!(repo.lyrics_for(&track).await.is_none());
+        assert!(repo.missing.lock().await.is_empty());
     }
 }

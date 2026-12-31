@@ -217,3 +217,33 @@ fn with_guests_the_current_clip_is_left_alone() {
     assert_eq!(n.queue[0].track.id, SONG);
     assert!(n.queue_order.contains(&n.queue[0].uid) && !n.queue_order.contains(&next));
 }
+
+/// Un titre illisible (fichier absent) laisse la place au suivant sans attendre sa durée, même en boucle sur un titre.
+#[test]
+fn an_unreadable_track_is_passed() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "unreadable");
+    std::fs::write(d.0.join("go"), "").unwrap();
+    wav(&d.0.join("b.wav"), 60);
+    c.dispatch(Cmd::Repeat { mode: RepeatMode::One });
+    // Durée inconnue : le secours par la durée ne jouerait jamais.
+    c.dispatch(Cmd::PlayAll { tracks: vec![t("local:absent", 0), t("local:b", 60)], index: 0, shuffle: false });
+    assert!(wait(|| current(&c).id == "local:b" && position(&c) > 200, 8), "file bloquée");
+}
+
+/// Trois titres illisibles de suite mettent en pause, sans vider la file ; « lecture » recharge le titre.
+#[test]
+fn unreadable_tracks_end_in_a_pause_that_can_be_resumed() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (c, d) = start(&rt, "unreadable-all");
+    std::fs::write(d.0.join("go"), "").unwrap();
+    let tracks = ["a", "b", "c", "d"].map(|id| t(&format!("local:{id}"), 60)).to_vec();
+    c.dispatch(Cmd::PlayAll { tracks, index: 0, shuffle: false });
+    assert!(wait(|| !c.snapshot().anchor.playing, 12), "jamais en pause");
+    let s = c.snapshot();
+    assert_eq!((s.anchor.item.unwrap().track.id.as_str(), s.queue.len(), s.anchor.position_ms), ("local:c", 1, 0));
+    wav(&d.0.join("c.wav"), 60);
+    c.dispatch(Cmd::Resume);
+    assert!(wait(|| position(&c) > 200, 5), "le titre n'est pas rechargé");
+    assert_eq!(current(&c).id, "local:c");
+}
