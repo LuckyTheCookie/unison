@@ -906,6 +906,10 @@
     <string name="no_lyrics_for_this_track">Nessun testo per questo brano</string>
     <string name="searched_on_apple_music_betterlyrics">Cercato su Apple Music (BetterLyrics, LyricsPlus), NetEase e LRCLIB.</string>
     <string name="lyrics_not_synced">Testo non sincronizzato</string>
+    <string name="translate_lyrics">Traduci</string>
+    <string name="translating_lyrics">Traduzione…</string>
+    <string name="hide_translation">Nascondi traduzione</string>
+    <string name="translation_unavailable">Traduzione non disponibile · Riprova</string>
     <string name="group_of">Gruppo di %1$s</string>
     <string name="on_device">Su %1$s</string>
 

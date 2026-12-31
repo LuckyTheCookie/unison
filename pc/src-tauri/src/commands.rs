@@ -3,6 +3,7 @@ use crate::AppState;
 use serde::Serialize;
 use tauri::{Manager, State};
 use unison_core::frecency::{self, PlayContext};
+use unison_core::lyric_language;
 use unison_core::lyrics::Lyrics;
 use unison_core::model::*;
 use unison_core::protocol::Cmd;
@@ -69,11 +70,29 @@ pub async fn track_info(s: State<'_, AppState>, video_id: String) -> R<Option<Tr
     s.ctl.yt.track(&video_id).await.map_err(e)
 }
 
+#[derive(Serialize)]
+pub struct ShownLyrics {
+    #[serde(flatten)]
+    lyrics: Lyrics,
+    /// Langue reconnue, parmi celles de l'app.
+    language: Option<&'static str>,
+}
+
 #[tauri::command]
-pub async fn lyrics(s: State<'_, AppState>, track: Track) -> R<Option<Lyrics>> {
+pub async fn lyrics(s: State<'_, AppState>, track: Track) -> R<Option<ShownLyrics>> {
     // Un clip joué en version audio : les paroles de la chanson.
     let track = s.ctl.heard_as(&track).await.unwrap_or(track);
-    Ok(s.lyrics.lyrics_for(&track).await)
+    Ok(s.lyrics.lyrics_for(&track).await.map(|lyrics| ShownLyrics { language: lyric_language::of(&lyrics.lines), lyrics }))
+}
+
+/// Traduit les paroles de `lyrics`, ligne par ligne. Seulement quand on le demande : elles partent chez Google.
+#[tauri::command]
+pub async fn translate_lyrics(s: State<'_, AppState>, track: Track, language: String) -> R<Vec<Option<String>>> {
+    if !crate::language::valid(&language) {
+        return Err("Langue inconnue".into());
+    }
+    let track = s.ctl.heard_as(&track).await.unwrap_or(track);
+    s.lyrics.translate(&track, &language).await
 }
 
 // ---- lecture ----

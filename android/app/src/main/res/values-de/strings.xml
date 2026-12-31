@@ -906,6 +906,10 @@
     <string name="no_lyrics_for_this_track">Keine Songtexte zu diesem Titel</string>
     <string name="searched_on_apple_music_betterlyrics">Gesucht bei Apple Music (BetterLyrics, LyricsPlus), NetEase und LRCLIB.</string>
     <string name="lyrics_not_synced">Songtext nicht synchronisiert</string>
+    <string name="translate_lyrics">Übersetzen</string>
+    <string name="translating_lyrics">Übersetzung läuft…</string>
+    <string name="hide_translation">Übersetzung ausblenden</string>
+    <string name="translation_unavailable">Übersetzung nicht verfügbar · Erneut versuchen</string>
     <string name="group_of">Gruppe von %1$s</string>
     <string name="on_device">Auf %1$s</string>
 

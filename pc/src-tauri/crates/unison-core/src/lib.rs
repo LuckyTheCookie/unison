@@ -4,6 +4,7 @@ pub mod clock_sync;
 pub mod csv_import;
 pub mod frecency;
 pub mod gapless;
+pub mod lyric_language;
 pub mod lyrics;
 pub mod model;
 pub mod protocol;

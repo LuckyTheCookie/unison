@@ -107,6 +107,8 @@ export interface LyricLine {
   words: LyricWord[] | null;
 }
 export interface Lyrics {
+  /** Langue reconnue, parmi celles de l'app. */
+  language: string | null;
   lines: LyricLine[];
   synced: boolean;
   source: string;

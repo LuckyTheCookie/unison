@@ -74,6 +74,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
 import fr.lulu.unison.library.LocalTrackId
+import fr.lulu.unison.i18n.Texts
+import fr.lulu.unison.lyrics.LyricLanguage
 import fr.lulu.unison.lyrics.Lyrics
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.session.Cmd
@@ -84,6 +86,8 @@ import fr.lulu.unison.ui.LocalDownloads
 import fr.lulu.unison.ui.LocalNav
 import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.LyricsUi
+import fr.lulu.unison.ui.TranslationUi
+import fr.lulu.unison.ui.components.Chip
 import fr.lulu.unison.ui.components.DownloadBadge
 import fr.lulu.unison.ui.components.ExplicitBadge
 import fr.lulu.unison.ui.components.Glyph
@@ -364,9 +368,30 @@ private fun LyricsPage(vm: AppViewModel) {
         is LyricsUi.Missing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Notice(stringResource(R.string.no_lyrics_for_this_track), detail = stringResource(R.string.searched_on_apple_music_betterlyrics), icon = R.drawable.ic_lyrics_line)
         }
-        is LyricsUi.Ready -> if (l.lyrics.synced) SyncedLyrics(l.lyrics, vm) else PlainLyrics(l.lyrics)
+        is LyricsUi.Ready -> Box(Modifier.fillMaxSize()) {
+            val asked by vm.translation.collectAsStateWithLifecycle()
+            val translation = asked.takeIf { it.lyrics === l.lyrics } ?: TranslationUi.Off
+            val lines = (translation as? TranslationUi.Ready)?.lines?.takeIf { all -> all.any { it != null } }
+            if (l.lyrics.synced) SyncedLyrics(l.lyrics, lines, vm) else PlainLyrics(l.lyrics, lines)
+            val language = remember(l.lyrics) { LyricLanguage.of(l.lyrics.lines) }
+            val same = language == Texts.locale.value.language || translation is TranslationUi.Ready && lines == null
+            if (!same && l.lyrics.lines.any { it.text.isNotBlank() }) {
+                val label = when (translation) {
+                    TranslationUi.Off -> R.string.translate_lyrics
+                    is TranslationUi.Loading -> R.string.translating_lyrics
+                    is TranslationUi.Ready -> R.string.hide_translation
+                    is TranslationUi.Failed -> R.string.translation_unavailable
+                }
+                Chip(stringResource(label), selected = lines != null, onClick = vm::toggleTranslation, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 8.dp))
+            }
+        }
     }
 }
+
+/** La traduction d'une ligne, en plus petit dessous. */
+@Composable
+internal fun TranslatedLine(text: String, modifier: Modifier = Modifier) =
+    Text(text, style = Type.Lyric.copy(fontSize = Type.Lyric.fontSize * 0.56f, lineHeight = Type.Lyric.lineHeight * 0.62f), color = Ink.Primary.copy(alpha = 0.75f), modifier = modifier.padding(top = 4.dp))
 
 /** Fondu en haut (sur [top] de la hauteur) et en bas de la liste, pour que les lignes entrent et sortent en douceur. */
 internal fun Modifier.fadeEdges(top: Float = 0.12f): Modifier = this
@@ -380,11 +405,12 @@ internal fun Modifier.fadeEdges(top: Float = 0.12f): Modifier = this
     }
 
 @Composable
-private fun PlainLyrics(lyrics: Lyrics) {
+private fun PlainLyrics(lyrics: Lyrics, translation: List<String?>?) {
     Column(Modifier.fillMaxSize().fadeEdges().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp)) {
         Text(stringResource(R.string.lyrics_not_synced), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(bottom = 14.dp))
-        lyrics.lines.forEach { line ->
+        lyrics.lines.forEachIndexed { i, line ->
             Text(line.text, style = Type.Lyric.copy(fontSize = Type.Lyric.fontSize * 0.78f, lineHeight = Type.Lyric.lineHeight * 0.8f), color = Ink.Primary.copy(alpha = 0.86f), modifier = Modifier.padding(vertical = 5.dp))
+            translation?.getOrNull(i)?.let { TranslatedLine(it, Modifier.padding(bottom = 6.dp)) }
         }
         Spacer(Modifier.height(40.dp))
     }

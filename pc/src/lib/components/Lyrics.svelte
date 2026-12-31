@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { tr } from "../i18n";
-  import { untrack } from "svelte";
+  import { language, tr } from "../i18n";
+  import { tick, untrack } from "svelte";
   import { player } from "../player.svelte";
   import type { LyricLine } from "../types";
   import { joinSyllables } from "../lyricWords";
-  import { Mic2 } from "@lucide/svelte";
+  import { Languages, Mic2 } from "@lucide/svelte";
 
   /** Vrai quand les paroles sont à l'écran. */
   let { visible = player.nowPlayingOpen }: { visible?: boolean } = $props();
@@ -13,6 +13,14 @@
   let active = $state(-1);
   let userUntil = 0;
   const lyr = $derived(player.lyrics);
+
+  const translatable = $derived(!!lyr && player.lyricsState === "idle" && player.translationState !== "same" && lyr.language !== language() && lyr.lines.some((l) => l.text.trim()));
+
+  // Les lignes changent de hauteur avec la traduction : celle qu'on chante reste à sa place.
+  $effect(() => {
+    player.translation;
+    untrack(() => active >= 0 && tick().then(() => scrollTo(active, false)));
+  });
 
   function indexAt(lines: LyricLine[], pos: number) {
     let lo = 0, hi = lines.length - 1, ans = -1;
@@ -82,6 +90,7 @@
   function userScroll() { userUntil = performance.now() + 3500; }
 </script>
 
+<div class="wrap">
 <div class="lyrics" bind:this={box} onwheel={userScroll} ontouchmove={userScroll} role="region" aria-label={tr("Paroles")}>
   {#if player.lyricsState === "loading"}
     <div class="state"><div class="dots"><i></i><i></i><i></i></div>{tr("Recherche des paroles…")}</div>
@@ -96,6 +105,7 @@
         <button class="line" class:active={i === active} class:past={lyr.synced && i < active} class:plain={!lyr.synced} data-i={i}
           onclick={() => lyr.synced && player.seek(line.timeMs)}>
           {#if line.words}{#each joinSyllables(line.words) as word}<span class="word">{#each word as w}<span class="w"><span>{w.text}</span><span class="hi" aria-hidden="true">{w.text}</span></span>{/each}</span>{/each}{:else}<span class="lw"><span>{line.text}</span><span class="hi" aria-hidden="true">{line.text}</span></span>{/if}
+          {#if player.translation?.[i]}<span class="tr" lang={language()}>{player.translation[i]}</span>{/if}
         </button>
       {/if}
     {/each}
@@ -103,8 +113,20 @@
     <div class="pad"></div>
   {/if}
 </div>
+{#if translatable}
+  <button class="translate" class:on={player.translationState === "on"} aria-pressed={player.translationState === "on"} disabled={player.translationState === "loading"}
+    title={tr("La traduction vient des paroles quand elles en ont une, sinon elles sont envoyées à Google Traduction.")} onclick={() => player.toggleTranslation()}>
+    <Languages size={16} />{player.translationState === "loading" ? tr("Traduction…") : player.translationState === "on" ? tr("Masquer la traduction") : player.translationState === "failed" ? tr("Traduction indisponible · Réessayer") : tr("Traduire")}
+  </button>
+{/if}
+</div>
 
 <style>
+  .wrap { position: relative; height: 100%; }
+  .translate { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.14); transition: background-color 0.25s; }
+  .translate:hover, .translate.on { background: rgba(255,255,255,0.26); }
+  .translate:disabled { opacity: 0.6; }
+  .tr { display: block; margin-top: 5px; font-size: 0.56em; font-weight: 600; letter-spacing: 0; line-height: 1.3; color: rgba(255,255,255,0.75); }
   .lyrics { height: 100%; overflow-y: auto; padding: 0 8px; mask-image: linear-gradient(transparent, #000 12%, #000 80%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 80%, transparent); scrollbar-width: none; }
   .lyrics::-webkit-scrollbar { display: none; }
   .pad { height: 40%; }

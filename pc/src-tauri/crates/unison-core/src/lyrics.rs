@@ -2,6 +2,7 @@
 use crate::model::Track;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -13,18 +14,21 @@ pub struct LyricWord {
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricLine {
     pub time_ms: i64,
     pub text: String,
     #[serde(default)]
     pub words: Option<Vec<LyricWord>>,
+    /// Traductions données avec les paroles, par langue (« en »).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<String, String>,
 }
 
 impl LyricLine {
     pub fn plain(time_ms: i64, text: impl Into<String>) -> Self {
-        Self { time_ms, text: text.into(), words: None }
+        Self { time_ms, text: text.into(), ..Default::default() }
     }
 }
 
@@ -112,7 +116,7 @@ pub mod lrc {
                 let start = (at - offset).max(0);
                 let words = enhanced_words(body, start, offset - (at - first));
                 let t = words.as_ref().map(|w| w.iter().map(|x| x.text.as_str()).collect::<String>()).unwrap_or_else(|| content.clone());
-                out.push(LyricLine { time_ms: start, text: t, words });
+                out.push(LyricLine { time_ms: start, text: t, words, ..Default::default() });
             }
         }
         out.sort_by_key(|l| l.time_ms);
@@ -172,7 +176,7 @@ pub mod lrc {
             }
             let Some(trimmed) = karaoke::trimmed(words) else { continue };
             let t: String = trimmed.iter().map(|w| w.text.as_str()).collect();
-            out.push(LyricLine { time_ms: line_start, text: t, words: Some(trimmed) });
+            out.push(LyricLine { time_ms: line_start, text: t, words: Some(trimmed), ..Default::default() });
         }
         out.sort_by_key(|l| l.time_ms);
         out

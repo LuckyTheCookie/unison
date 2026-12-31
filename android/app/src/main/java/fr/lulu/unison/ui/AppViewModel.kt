@@ -144,6 +144,17 @@ sealed interface LyricsUi {
     data class Missing(val trackId: String) : LyricsUi
 }
 
+/** Traduction demandée pour [lyrics] ; ne vaut rien pour d'autres paroles. */
+sealed interface TranslationUi {
+    val lyrics: Lyrics?
+
+    data object Off : TranslationUi { override val lyrics = null }
+    data class Loading(override val lyrics: Lyrics) : TranslationUi
+    /** Une traduction par ligne ; toutes nulles si les paroles étaient déjà dans la langue de l'app. */
+    data class Ready(override val lyrics: Lyrics, val lines: List<String?>) : TranslationUi
+    data class Failed(override val lyrics: Lyrics) : TranslationUi
+}
+
 /** Étapes de l'ajout d'une source importée. */
 sealed interface AddSourceUi {
     data object Idle : AddSourceUi
@@ -412,6 +423,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LyricsUi.Idle)
+
+    private val _translation = MutableStateFlow<TranslationUi>(TranslationUi.Off)
+    val translation: StateFlow<TranslationUi> = _translation
+    private var translating: kotlinx.coroutines.Job? = null
+
+    /** Affiche ou masque la traduction des paroles en cours. Rien n'est envoyé sans cet appui. */
+    fun toggleTranslation() {
+        val ready = lyrics.value as? LyricsUi.Ready ?: return
+        val now = _translation.value.takeIf { it.lyrics === ready.lyrics }
+        if (now is TranslationUi.Loading) return
+        translating?.cancel()
+        if (now is TranslationUi.Ready) { _translation.value = TranslationUi.Off; return }
+        _translation.value = TranslationUi.Loading(ready.lyrics)
+        translating = viewModelScope.launch {
+            val lines = catching { graph.lyrics.translate(ready.trackId, ready.lyrics, fr.lulu.unison.i18n.Texts.locale.value.language) }.getOrNull()
+            _translation.value = if (lines != null) TranslationUi.Ready(ready.lyrics, lines) else TranslationUi.Failed(ready.lyrics)
+        }
+    }
 
     private val _message = MutableStateFlow<String?>(null)
     /** Message bref affiché en bas de l'écran. */
