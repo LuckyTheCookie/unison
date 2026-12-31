@@ -59,7 +59,11 @@ internal class TapSound(private val context: Context) {
     fun release() = pool.release()
 }
 
-/** Les vibrations du toc, ou de simples petits coups si le moteur ne sait pas les nuancer. Suit le réglage tactile d'Android. */
+/**
+ * Les vibrations du toc : une pulsation qui s'accélère, le coup, les tics du compteur, puis un long coup à l'arrivée.
+ * Beaucoup de moteurs ne savent ni jouer les effets d'Android ni changer de force (Nothing Phone) : la durée la remplace
+ * alors, jamais sous [FELT_MS], en dessous de quoi le moteur n'a pas le temps de se lancer. Suit le réglage tactile.
+ */
 internal class TapHaptics(context: Context) {
     private val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
     private val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
@@ -70,23 +74,27 @@ internal class TapHaptics(context: Context) {
     fun approach(near: Float, now: Long) {
         if (near < 0.05f || now - last < 1000 / (2.2f + 6.5f * near * near)) return
         last = now
-        play(LOW, 0.12f + 0.28f * near, 6)
+        play(LOW, 0.12f + 0.28f * near, FELT_MS + (9 * near).toLong())
     }
 
     fun toc() {
         if (!vibrator.hasVibrator()) return
         if (rich) vibrator.vibrate(VibrationEffect.startComposition().addPrimitive(THUD, 1f).addPrimitive(TICK, 0.5f, 60).addPrimitive(LOW, 0.3f, 60).compose(), attributes)
-        else vibrator.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE), attributes)
+        else vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 50, 70, 14), -1), attributes)
     }
 
     /** Un tic par nombre qui passe, tant qu'ils restent distincts sous le doigt. */
     fun count(progress: Float, now: Long) {
         if (now - last < 62) return
         last = now
-        play(TICK, 0.2f + 0.6f * progress, 5 + (9 * progress).toLong())
+        play(TICK, 0.2f + 0.6f * progress, FELT_MS + (7 * progress * progress).toLong())
     }
 
-    fun landed() = play(CLICK, 1f, 70)
+    fun landed() {
+        if (!vibrator.hasVibrator()) return
+        if (rich) vibrator.vibrate(VibrationEffect.startComposition().addPrimitive(CLICK, 1f).addPrimitive(THUD, 0.8f, 20).addPrimitive(LOW, 0.4f, 60).compose(), attributes)
+        else vibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE), attributes)
+    }
 
     private fun play(primitive: Int, scale: Float, ms: Long) {
         if (!vibrator.hasVibrator()) return
@@ -100,6 +108,7 @@ internal class TapHaptics(context: Context) {
     fun stop() = vibrator.cancel()
 
     private companion object {
+        const val FELT_MS = 9L
         const val TICK = VibrationEffect.Composition.PRIMITIVE_TICK
         const val LOW = VibrationEffect.Composition.PRIMITIVE_LOW_TICK
         const val CLICK = VibrationEffect.Composition.PRIMITIVE_CLICK
