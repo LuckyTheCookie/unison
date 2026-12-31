@@ -167,6 +167,7 @@ import fr.lulu.unison.ui.screens.BlindTestScreen
 import fr.lulu.unison.ui.screens.CarCorner
 import fr.lulu.unison.ui.screens.CarModeScreen
 import fr.lulu.unison.ui.screens.JoinRequestDialog
+import fr.lulu.unison.ui.screens.TapLabScreen
 import fr.lulu.unison.ui.screens.TogetherScreen
 import fr.lulu.unison.net.nearbyPermissions
 import fr.lulu.unison.ui.screens.TrackMenu
@@ -412,6 +413,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
             import = { navController.navigate("import") },
             librarySearch = { navController.navigate("library-search") },
             together = { togetherOpen = true },
+            tapLab = { navController.navigate("tap-lab") },
             wrapped = { navController.navigate("wrapped") },
             wrappedStory = { key -> navController.navigate("wrapped/${Uri.encode(key)}") },
             quiz = { data -> navController.navigate("quiz/${Uri.encode(data)}") },
@@ -475,6 +477,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                         page("downloads") { DownloadsScreen(vm) }
                         page("local-files") { LocalFilesScreen(vm) }
                         page("import") { ImportScreen(vm) }
+                        if (!BuildConfig.FOSS) page("tap-lab") { TapLabScreen(vm) }
                         page("library-search") { LibrarySearchScreen(vm) }
                         page("wrapped") { WrappedListScreen(vm) }
                         page("wrapped/{key}") { entry -> WrappedStoryScreen(entry.arguments?.getString("key").orEmpty(), vm) }

@@ -648,6 +648,12 @@ private fun DeveloperPage(vm: AppViewModel) {
         GlassButton(stringResource(R.string.simulate_a_ride, SimulatedCar.DRIVER.name), { vm.simulateRide(); nav.together() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_car_fill)
         Text(stringResource(R.string.simulate_a_ride_detail, SimulatedCar.DRIVER.name, SimulatedCar.PASSENGER.name), style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp))
     }
+    if (!BuildConfig.FOSS) {
+        Label(stringResource(R.string.tap_lab))
+        GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+            GlassButton(stringResource(R.string.tap_lab_open), nav.tapLab, Modifier.fillMaxWidth(), icon = R.drawable.ic_bluetooth_line)
+        }
+    }
     Label(stringResource(R.string.menu))
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         GlassButton(stringResource(R.string.hide_the_developer_menu), { vm.setDevMode(false); nav.back() }, Modifier.fillMaxWidth(), tint = Ink.Danger)

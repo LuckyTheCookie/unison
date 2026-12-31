@@ -1475,4 +1475,21 @@
     <!-- Menu développeur : voiture simulée -->
     <string name="simulate_a_ride">Monter dans la voiture de %1$s</string>
     <string name="simulate_a_ride_detail">Simule la connexion et l’écran du passager, sans deuxième téléphone. %1$s et %2$s n’existent pas.</string>
+
+    <!-- Toc : deux téléphones qui se touchent -->
+    <string name="tap_bluetooth_off">Le Bluetooth est éteint. Allume-le pour ajouter un ami.</string>
+    <string name="tap_bluetooth_failed">Le Bluetooth n’a pas démarré. Éteins-le, rallume-le, puis réessaie.</string>
+    <string name="tap_not_supported">Le Bluetooth de ce téléphone ne permet pas aux autres de le trouver.</string>
+
+    <!-- Menu développeur : mesures du toc -->
+    <string name="tap_lab">Toc entre téléphones</string>
+    <string name="tap_lab_open">Mesurer le toc</string>
+    <string name="tap_lab_detail">Ouvre cette page sur les deux téléphones, approche-les et cogne-les haut contre haut.</string>
+    <string name="tap_lab_shock">Force du choc : %1$s m/s²</string>
+    <string name="tap_lab_window">Écart accepté : %1$s ms</string>
+    <string name="tap_lab_reach">Se connecter dès : %1$s dBm</string>
+    <string name="tap_lab_waiting">En attente d’un autre téléphone</string>
+    <string name="tap_lab_touched">Toc !</string>
+    <string name="tap_lab_count">Tocs reconnus : %1$s</string>
+    <string name="tap_lab_defaults">Valeurs d’origine</string>
 </resources>

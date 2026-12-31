@@ -79,7 +79,7 @@ import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Type
 
-private fun Context.nearbyAllowed() =
+internal fun Context.nearbyAllowed() =
     nearbyPermissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 /** Violet très sombre, celui du fond des bulles. */
