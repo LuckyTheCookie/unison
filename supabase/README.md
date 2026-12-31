@@ -17,6 +17,28 @@ before the first `db push`: `supabase migration repair --status applied 20261211
 Every table in `public` has RLS with an owner-only policy. Helper tables and `security definer` functions that the
 API must not reach live in the `private` schema.
 
+`supabase/tests/run.sh` replays every migration on a throwaway Postgres in Docker and checks who can read what. Run it
+after any change to the friends tables.
+
+## Friends
+
+Two phones that touch agree on a random code over Bluetooth. Each account sends it to `friend_join(code)` when its owner
+taps "Add"; the friendship is created once two different accounts have sent the same code, within 7 days. The function
+returns null while the other account is awaited, then the friend's id.
+
+| What | Who reads it | Who writes it |
+| --- | --- | --- |
+| `friend_cards`: name, colour, summary of tastes (40 kB at most) | the owner and their friends | the owner |
+| `friendships` | the two friends | `friend_join` only; either friend can delete it |
+| `common_favorites(friend)` | the two friends, while both share their tastes | |
+| `private.friend_pairs`: digests of codes | nobody | `friend_join` |
+
+`friend_cards.previous` is the taste as it stood before the last day it changed. The day a card is created, it is that
+day's first version, so a reaction does not reshuffle the mix being played. On day D (UTC), a phone uses `previous`
+when `day = D` and it is not null, `taste` otherwise: both friends then compose the same mix without storing it.
+`common_favorites` returns an intersection, so someone who adds a track to their favorites can learn whether a friend has
+it too. Setting `taste` to null (sharing off) erases both versions.
+
 ## Auth settings (dashboard / Management API, not in a `config.toml`)
 
 There is deliberately no `config.toml`: `supabase config push` would reset every setting it does not list.
