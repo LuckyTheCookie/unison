@@ -2,7 +2,6 @@ package fr.lulu.unison.ui.tap
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.SoundPool
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -10,7 +9,7 @@ import android.os.VibratorManager
 import fr.lulu.unison.R
 import kotlin.math.abs
 
-/** Le son du toc : un verre qui chante de plus en plus fort à l'approche, la goutte, puis le compteur qui grimpe. */
+/** Le son du toc : un verre qui chante de plus en plus fort à l'approche, la goutte, puis le compteur qui grimpe. Suit le volume des médias, même en silencieux, comme la musique. */
 internal class TapSound(private val context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
@@ -28,12 +27,9 @@ internal class TapSound(private val context: Context) {
 
     private fun load(res: Int) = pool.load(context, res, 1)
 
-    /** En silencieux ou en vibreur, rien : le toc se fait souvent au milieu d'autres gens. */
-    private val audible get() = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL
-
     /** [near] de 0 (personne) à 1 (presque collés). */
     fun approach(near: Float) {
-        if (near < 0.02f || !audible) return hush()
+        if (near < 0.02f) return hush()
         if (lowStream == 0 && low in loaded) lowStream = pool.play(low, 0f, 0f, 1, -1, 1f)
         if (highStream == 0 && high in loaded) highStream = pool.play(high, 0f, 0f, 1, -1, 1f)
         val a = 0.03f + 0.3f * near * near
@@ -53,7 +49,7 @@ internal class TapSound(private val context: Context) {
     /** Les notes montent un peu selon le score : on prend le rendu le plus proche. */
     fun count(score: Int) = once(counts.minBy { abs(it.first - score) }.second)
 
-    private fun once(id: Int) { if (audible && id in loaded) one = pool.play(id, 1f, 1f, 2, 0, 1f) }
+    private fun once(id: Int) { if (id in loaded) one = pool.play(id, 1f, 1f, 2, 0, 1f) }
 
     fun quiet() { hush(); if (one != 0) pool.stop(one); one = 0 }
     fun release() = pool.release()
