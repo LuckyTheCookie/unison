@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n';
 
 /** Privacy policy (GDPR), kept as data so both languages stay in step. Update `updated` on every change. */
-export const updated = '2026-12-11';
+export const updated = '2026-12-31';
 
 export interface PrivacySection {
   title: string;
@@ -35,6 +35,16 @@ export const privacy: Record<Locale, { title: string; lead: string; updatedLabel
           'Données enregistrées : ton adresse e-mail, ton mot de passe (stocké sous forme chiffrée, jamais lisible), et ce que tu synchronises entre tes appareils : historique d’écoute, favoris, playlists et le titre en cours de lecture.',
           'Pourquoi : uniquement pour retrouver ces données sur ton téléphone et ton ordinateur. Pas de publicité, pas de revente, pas de profilage.',
           'Base légale : l’exécution du service que tu demandes en créant le compte (article 6.1.b du RGPD).',
+        ],
+      },
+      {
+        title: 'Amis',
+        body: [
+          'Sur Android, tu peux ajouter un ami en approchant vos deux téléphones. Ils se parlent directement en Bluetooth, de façon chiffrée, et seulement quand vous avez tous les deux ouvert la page d’ajout. Quelques pochettes de ce que tu écoutes sont échangées dès l’approche ; ton nom et un résumé de tes goûts, seulement une fois que les téléphones se sont touchés.',
+          'L’amitié n’est enregistrée que si vous l’acceptez tous les deux et que vous avez chacun un compte. Le serveur garde alors qui est ami avec qui, et une fiche que tes amis peuvent voir : ton nom, ta couleur, tes artistes, titres et genres les plus écoutés, et ce que tu as aimé dans vos mix. Elle contient aussi les titres et artistes que tu as écartés de ces mix ; l’application ne les montre pas à tes amis, mais en a besoin pour composer le même mix chez vous deux.',
+          'Tes amis voient aussi les favoris que vous avez en commun. Ils ne voient jamais ton historique d’écoute, tes autres favoris ni tes playlists.',
+          'Tu peux arrêter de partager tes goûts depuis la page de ton compte : ils sont effacés de ta fiche. Tu peux aussi retirer un ami à tout moment, ce qui coupe l’accès des deux côtés.',
+          'Pour connaître les genres que tu écoutes, l’application envoie le nom de tes artistes les plus écoutés au catalogue public d’Apple, qui voit aussi ton adresse IP. Ces demandes ne partent que si tu utilises les amis, et ne sont pas liées à ton compte.',
         ],
       },
       {
@@ -90,6 +100,16 @@ export const privacy: Record<Locale, { title: string; lead: string; updatedLabel
           'Stored data: your email address, your password (stored hashed, never readable), and what you sync between your devices: listening history, favourites, playlists and the track currently playing.',
           'Why: only so you find this data on your phone and your computer. No ads, no resale, no profiling.',
           'Legal basis: performing the service you ask for by creating the account (GDPR article 6(1)(b)).',
+        ],
+      },
+      {
+        title: 'Friends',
+        body: [
+          'On Android, you can add a friend by bringing your two phones together. They talk directly over Bluetooth, encrypted, and only while you both have the add page open. A few covers of what you listen to are exchanged as the phones get close; your name and a summary of your tastes, only once the phones have touched.',
+          'The friendship is stored only if you both accept it and each have an account. The server then keeps who is friends with whom, and a card your friends can see: your name, your colour, your most played artists, tracks and genres, and what you liked in your shared mixes. It also holds the tracks and artists you ruled out of those mixes; the app does not show them to your friends, but needs them to compose the same mix for both of you.',
+          'Friends also see the favourites you have in common. They never see your listening history, your other favourites or your playlists.',
+          'You can stop sharing your tastes from your account page: they are erased from your card. You can also remove a friend at any time, which ends access on both sides.',
+          'To know which genres you listen to, the app sends the names of your most played artists to Apple’s public catalogue, which also sees your IP address. These requests are only made if you use friends, and are not tied to your account.',
         ],
       },
       {
