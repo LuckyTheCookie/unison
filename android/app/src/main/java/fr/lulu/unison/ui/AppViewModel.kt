@@ -59,6 +59,9 @@ import fr.lulu.unison.lyrics.Lyrics
 import fr.lulu.unison.model.BlindConfig
 import fr.lulu.unison.auto.VoiceRequest
 import fr.lulu.unison.net.NearbyPerson
+import fr.lulu.unison.tap.TapMe
+import fr.lulu.unison.tap.TapPerson
+import fr.lulu.unison.tap.TapSession
 import fr.lulu.unison.net.nearbyPeople
 import fr.lulu.unison.session.JoinRequest
 import fr.lulu.unison.session.passengerCmd
@@ -1225,6 +1228,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .fold({ toast(tr(R.string.youre_listening_with, info.hostName)); Busy.Idle }, { Busy.Failed(it.message ?: tr(R.string.couldnt_join_the_session)) })
         }
     }
+
+    // --- Toc ---
+
+    val tap get() = graph.tap
+
+    /** Menu développeur : un toc qui ne mène à rien, pour mesurer. */
+    fun labTap(): TapSession = tap.session(object : TapMe {
+        override suspend fun covers() = emptyList<String>()
+        override suspend fun person(code: String) = profile.value.let { TapPerson(it?.name ?: "?", it?.color ?: 0) }
+    })
 
     // --- Personnes à proximité ---
 

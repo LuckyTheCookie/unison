@@ -36,6 +36,8 @@ class Nav(
     /** Recherche dans la bibliothèque (favoris, playlists, téléchargements, historique). */
     val librarySearch: () -> Unit,
     val together: () -> Unit,
+    /** Menu développeur : les mesures du toc. */
+    val tapLab: () -> Unit,
     /** La liste des Wrapped (un par mois, un par année). */
     val wrapped: () -> Unit,
     /** Un Wrapped, d'après la clé de sa période (voir WrappedPeriod.key). */

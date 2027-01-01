@@ -66,6 +66,7 @@ import fr.lulu.unison.model.Track
 import fr.lulu.unison.session.RemoteSession
 import fr.lulu.unison.account.Resume
 import fr.lulu.unison.session.Cmd
+import fr.lulu.unison.tap.TapCenter
 import fr.lulu.unison.update.ApkInstaller
 import fr.lulu.unison.update.UpdateManager
 import fr.lulu.unison.youtube.MicroGInstaller
@@ -257,6 +258,8 @@ class AppGraph(private val app: Application) {
         if (sessions.snapshot.value.shared) null else audioTwin.of(clip)
     }
     val sessions = SessionManager(app, prefs)
+    /** Ajouter un ami en cognant deux téléphones. */
+    val tap = TapCenter(app)
     /** Base partagée par le cache de lecture et celui des téléchargements. */
     private val mediaDb = StandaloneDatabaseProvider(app)
     val connectivity = Connectivity(app)
