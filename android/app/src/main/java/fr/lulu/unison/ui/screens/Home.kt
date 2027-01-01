@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,6 +73,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,7 +93,6 @@ import fr.lulu.unison.library.Recommend
 import fr.lulu.unison.library.speedDialPages
 import fr.lulu.unison.library.speedDialDicePips
 import fr.lulu.unison.library.speedDialRollRotation
-import fr.lulu.unison.library.speedDialRollScale
 import fr.lulu.unison.library.RewindItem
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.onboarding.OnboardingFlow
@@ -103,6 +105,7 @@ import fr.lulu.unison.ui.components.Avatar
 import fr.lulu.unison.ui.components.Cover
 import fr.lulu.unison.ui.components.Glyph
 import fr.lulu.unison.ui.components.IconBtn
+import fr.lulu.unison.ui.components.MorphShape
 import fr.lulu.unison.ui.components.Notice
 import fr.lulu.unison.ui.components.PrimaryButton
 import fr.lulu.unison.ui.components.RollingText
@@ -110,6 +113,7 @@ import fr.lulu.unison.ui.components.SectionHeader
 import fr.lulu.unison.ui.components.SkeletonSection
 import fr.lulu.unison.ui.components.SheetGroup
 import fr.lulu.unison.ui.components.pressable
+import fr.lulu.unison.ui.components.randomDiceShape
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
 import fr.lulu.unison.ui.theme.Space
@@ -464,45 +468,54 @@ private fun DiceTile(enabled: Boolean, reduceMotion: Boolean, label: String, onR
     val scope = rememberCoroutineScope()
     val rollProgress = remember { Animatable(0f) }
     val currentOnRoll by rememberUpdatedState(onRoll)
+    var tileShape by remember { mutableStateOf(randomDiceShape()) }
+    var shapeMorph by remember { mutableStateOf<Morph?>(null) }
+    var morphTarget by remember { mutableStateOf<RoundedPolygon?>(null) }
     var rolling by remember { mutableStateOf(false) }
     var face by rememberSaveable { mutableIntStateOf(5) }
     val rotation = speedDialRollRotation(rollProgress.value, enabled = !reduceMotion)
+    val tileClipShape = shapeMorph?.let { MorphShape(it, rollProgress.value) } ?: tileShape.toShape()
 
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(Radius.Item).background(Ink.Accent)
+        Modifier.fillMaxWidth().aspectRatio(1f)
             .semantics { role = Role.Button; contentDescription = label }
             .pressable(enabled = enabled && !rolling) {
                 rolling = true
                 scope.launch {
                     try {
                         rollProgress.snapTo(0f)
+                        val nextShape = randomDiceShape(excluding = tileShape)
                         val nextFace = (1..6).filter { it != face }.random()
                         if (reduceMotion) {
+                            tileShape = nextShape
                             face = nextFace
                         } else {
-                            rollProgress.animateTo(0.5f, tween(450, easing = LinearEasing))
+                            morphTarget = nextShape
+                            shapeMorph = Morph(tileShape, nextShape)
+                            rollProgress.animateTo(0.5f, tween(500, easing = LinearEasing))
                             face = nextFace
-                            rollProgress.animateTo(1f, tween(450, easing = LinearEasing))
+                            rollProgress.animateTo(1f, tween(500, easing = LinearEasing))
+                            tileShape = nextShape
+                            shapeMorph = null
+                            morphTarget = null
                         }
                         currentOnRoll()
                     } finally {
+                        morphTarget?.let { tileShape = it }
+                        morphTarget = null
+                        shapeMorph = null
                         rollProgress.snapTo(0f)
                         rolling = false
                     }
                 }
-            },
+        },
         contentAlignment = Alignment.Center,
     ) {
-        val scale = speedDialRollScale(rollProgress.value, enabled = !reduceMotion)
-        DiceFace(
-            face,
-            Modifier.fillMaxSize().graphicsLayer {
-                rotationZ = rotation
-                scaleX = scale
-                scaleY = scale
-            },
-            Ink.OnAccent,
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation }
+                .clip(tileClipShape).background(Ink.Accent),
         )
+        DiceFace(face, Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation }, Ink.OnAccent)
     }
 }
 

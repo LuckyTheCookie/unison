@@ -3,7 +3,6 @@ package fr.lulu.unison
 import fr.lulu.unison.library.speedDialPages
 import fr.lulu.unison.library.speedDialDicePips
 import fr.lulu.unison.library.speedDialRollRotation
-import fr.lulu.unison.library.speedDialRollScale
 import fr.lulu.unison.data.Settings
 import fr.lulu.unison.model.Track
 import org.junit.Assert.assertEquals
@@ -47,19 +46,11 @@ class SpeedDialTest {
     }
 
     @Test
-    fun `dice pip rotation follows roll progress`() {
+    fun `whole tile turns once clockwise across roll progress`() {
         assertEquals(90f, speedDialRollRotation(0.25f), 0.001f)
+        assertEquals(180f, speedDialRollRotation(0.5f), 0.001f)
+        assertEquals(360f, speedDialRollRotation(1f), 0.001f)
         assertEquals(0f, speedDialRollRotation(0.25f, enabled = false), 0f)
-    }
-
-    @Test
-    fun `dice pips zoom out of view then return`() {
-        assertEquals(1f, speedDialRollScale(0f), 0f)
-        assertEquals(5.5f, speedDialRollScale(0.25f), 0.001f)
-        assertEquals(10f, speedDialRollScale(0.5f), 0f)
-        assertEquals(5.5f, speedDialRollScale(0.75f), 0.001f)
-        assertEquals(1f, speedDialRollScale(1f), 0f)
-        assertEquals(1f, speedDialRollScale(0.5f, enabled = false), 0f)
     }
 
     @Test

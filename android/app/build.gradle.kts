@@ -79,6 +79,12 @@ android {
             versionNameSuffix = "-dev"
             signingConfig = signingConfigs.findByName("release")?.takeIf { hasKeystore }
         }
+        create("minified") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev-minified"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {

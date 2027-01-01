@@ -164,6 +164,20 @@ private val ImageShapes by lazy {
     )
 }
 
+private val DiceShapes by lazy {
+    listOf(
+        MaterialShapes.Cookie9Sided, MaterialShapes.Cookie12Sided, MaterialShapes.Cookie6Sided,
+        MaterialShapes.Cookie7Sided, MaterialShapes.Cookie4Sided,
+        MaterialShapes.Cookie9Sided, MaterialShapes.Cookie12Sided, MaterialShapes.Cookie6Sided,
+        MaterialShapes.Cookie7Sided, MaterialShapes.Cookie4Sided,
+        MaterialShapes.Clover4Leaf, MaterialShapes.Clover4Leaf, MaterialShapes.Pentagon,
+    )
+}
+
+/** Weighted toward the dice's cookie and clover forms, with pentagons mixed in. */
+internal fun randomDiceShape(excluding: RoundedPolygon? = null): RoundedPolygon =
+    DiceShapes.filterNot { it === excluding }.random()
+
 /** Toujours la même forme pour la même chose : un titre, un artiste, une personne. */
 fun shapeFor(key: String): RoundedPolygon = ImageShapes[key.hashCode().mod(ImageShapes.size)]
 

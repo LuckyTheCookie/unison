@@ -14,15 +14,9 @@ fun speedDialPages(pinned: List<Track>, suggested: List<Track>): List<List<Track
     }
 }
 
-/** Rotation portion of Metrolist's GPL-3.0 SpeedDialRollMotion. */
+/** One clockwise turn per roll while the whole tile morphs. */
 fun speedDialRollRotation(progress: Float, enabled: Boolean = true): Float =
     if (enabled) progress * 360f else 0f
-
-fun speedDialRollScale(progress: Float, enabled: Boolean = true): Float {
-    if (!enabled) return 1f
-    val progress = progress.coerceIn(0f, 1f)
-    return if (progress <= 0.5f) 1f + progress * 18f else 19f - progress * 18f
-}
 
 /** Pip positions use the same 3×3 layout as a standard die. */
 fun speedDialDicePips(face: Int): List<Int> = when (face) {
