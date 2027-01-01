@@ -1592,4 +1592,7 @@
     <string name="genre_rnb">R&amp;B and soul</string>
     <string name="genre_hard_rock">Hard rock</string>
     <string name="genre_dance">Dance</string>
+
+    <!-- After the tap: under the big percentage -->
+    <string name="tap_in_common">in common with %1$s</string>
 </resources>

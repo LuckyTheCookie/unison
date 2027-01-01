@@ -190,6 +190,7 @@ class TapSessionTest {
         val alice = Phone(air, a, "Alice"); val bob = Phone(air, b, "Bob")
         meet(air, alice, bob)
         alice.ready(); bob.ready(); delay(400)
+        assertNotEquals("une couleur chacun", (alice.session.state.value as TapState.Near).rose, (bob.session.state.value as TapState.Near).rose)
         alice.shake(); delay(600); bob.shake(); delay(400)
         assertTrue(alice.session.state.value is TapState.Near)
         assertTrue(bob.session.state.value is TapState.Near)

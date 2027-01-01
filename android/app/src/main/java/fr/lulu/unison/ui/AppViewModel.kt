@@ -1258,6 +1258,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopAdding() { adding?.stop(); adding = null }
 
+    /** L'horloge des chocs, celle de [fr.lulu.unison.friends.AddFriendUi.touchedAt]. */
+    fun tapNow(): Long = graph.tap.now()
+
+    /** Baisse la musique en cours pendant le toc. */
+    fun duck(on: Boolean) = graph.playback.duck(on)
+
     /** Apprend les genres des artistes préférés, avant le premier toc. */
     fun prepareTaste() = viewModelScope.launch { runCatching { graph.tasteSource.learnGenres() } }
 

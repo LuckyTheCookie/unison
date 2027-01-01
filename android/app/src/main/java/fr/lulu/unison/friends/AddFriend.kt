@@ -22,6 +22,10 @@ data class AddFriendUi(
     val tap: TapState = TapState.Searching,
     /** L'instant du toc sur l'horloge de ce téléphone (voir [TapCenter.now]) : tout ce qui suit en part. */
     val touchedAt: Long = 0,
+    /** Ma couleur dans l'animation ; l'autre téléphone a la sienne. */
+    val rose: Boolean = true,
+    /** Mes pochettes, et celles de l'autre. */
+    val mine: List<String> = emptyList(),
     val covers: List<String> = emptyList(),
     val result: Result? = null,
     val answer: Answer = Answer.None,
@@ -58,6 +62,7 @@ class AddFriend(
             val s = if (simulated) simulatedFriend(me).let { lea -> lea.start(this); center.session(me, lea) } else center.session(me)
             session = s
             launch { watch(s, me) }
+            launch { val mine = me.covers(); _ui.update { it.copy(mine = mine) } }
             s.run()
         }
     }
@@ -75,6 +80,7 @@ class AddFriend(
                 val touched = state as? TapState.Touched
                 ui.copy(
                     tap = state,
+                    rose = near?.rose ?: ui.rose,
                     touchedAt = if (touched != null && ui.touchedAt == 0L) s.touchedAt else ui.touchedAt,
                     covers = (touched?.covers ?: near?.covers)?.ifEmpty { null } ?: ui.covers,
                 )

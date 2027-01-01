@@ -120,6 +120,7 @@ import fr.lulu.unison.ui.AppViewModel
 import fr.lulu.unison.ui.DownloadStatuses
 import fr.lulu.unison.ui.LocalBottomInset
 import fr.lulu.unison.ui.LocalDownloads
+import fr.lulu.unison.ui.LocalImmersive
 import fr.lulu.unison.ui.LocalNav
 import fr.lulu.unison.ui.LocalReduceMotion
 import fr.lulu.unison.ui.OnboardingGate
@@ -450,9 +451,10 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomInset = navBar + (if (expressive) EXPRESSIVE_TABS + 16.dp else 76.dp) + if (current != null) 72.dp else 0.dp
     val backdrop = rememberLayerBackdrop()
+    val immersive = remember { mutableStateOf(false) }
     val covers by vm.playerCovers.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalDownloads provides downloads, LocalReduceMotion provides settings.reduceMotion, LocalPageBack provides pageBack) {
+    CompositionLocalProvider(LocalDownloads provides downloads, LocalReduceMotion provides settings.reduceMotion, LocalPageBack provides pageBack, LocalImmersive provides immersive) {
         Box(Modifier.fillMaxSize().background(Ink.Canvas)) {
             // Sous la présentation, l'app ne doit pas être lue par un lecteur d'écran.
             val hidden = if (gate == OnboardingGate.Closed) Modifier else Modifier.clearAndSetSemantics {}
@@ -520,8 +522,8 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                 }
             }
 
-            if (expressive && settings.tabBar != TabBarStyle.STANDARD) DockVeil(bottomInset, Modifier.align(Alignment.BottomCenter))
-            Column(Modifier.align(Alignment.BottomCenter).then(hidden).fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
+            if (expressive && settings.tabBar != TabBarStyle.STANDARD && !immersive.value) DockVeil(bottomInset, Modifier.align(Alignment.BottomCenter))
+            if (!immersive.value) Column(Modifier.align(Alignment.BottomCenter).then(hidden).fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
                 if (gate == OnboardingGate.Closed) Toast(message, settings.reduceMotion, onDismiss = vm::dismissMessage)
                 if (current != null) {
                     // Place du mini-lecteur : c'est le lecteur lui-même, réduit, qui s'y dessine (plus bas).
@@ -534,7 +536,7 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
 
             CompositionLocalProvider(LocalNav provides nav) {
                 // Le geste de retour ferme le lecteur depuis la pochette ; depuis les paroles ou la file, il y ramène.
-                current?.let { item ->
+                current?.takeUnless { immersive.value }?.let { item ->
                     PlayerSheet(
                         sheet,
                         open = playerOpen,

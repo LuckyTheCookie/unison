@@ -188,6 +188,10 @@ class PlaybackController(
     val sleep = SleepTimer()
     /** Part du volume laissée par le fondu du minuteur : 1 hors minuteur. */
     private var sleepGain = 1f
+    /** Part du volume laissée par un autre son d'Unison (le toc) : 1 sinon. */
+    private var duckGain = 1f
+    private var duckTarget = 1f
+    private var ducking: Job? = null
 
     private enum class LeadKind { NONE, SEEK, START }
 
@@ -938,7 +942,19 @@ class PlaybackController(
         val id = loaded?.track?.id ?: return
         val db = loudness[id]
         val base = if (settings.normalizeVolume && db != null && db > 0) 10.0.pow(-db / 20.0).toFloat().coerceIn(0.2f, 1f) else 1f
-        exo.volume = base * sleepGain
+        exo.volume = base * sleepGain * duckGain
+    }
+
+    /** Baisse la musique le temps d'un autre son d'Unison, puis la remonte, en douceur. */
+    fun duck(on: Boolean) {
+        val target = if (on) DUCKED else 1f
+        if (duckTarget == target) return
+        duckTarget = target
+        ducking?.cancel()
+        ducking = scope.launch {
+            val from = duckGain
+            for (i in 1..DUCK_STEPS) { duckGain = from + (target - from) * i / DUCK_STEPS; applyVolume(); delay(DUCK_STEP_MS) }
+        }
     }
 
     /** Fait baisser le son à l'approche de l'arrêt, puis arrête la musique ; annule le minuteur si on se met à écouter à plusieurs. */
@@ -1065,6 +1081,9 @@ class PlaybackController(
     private companion object {
         const val TAG = "UnisonPlayer"
         const val TICK_MS = 250L
+        const val DUCKED = 0.18f
+        const val DUCK_STEPS = 12
+        const val DUCK_STEP_MS = 35L
         const val PAUSED_TOLERANCE_MS = 400L
         const val SOLO_TOLERANCE_MS = 400L
         const val REANCHOR_MS = 150L
