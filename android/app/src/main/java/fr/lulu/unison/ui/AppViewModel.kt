@@ -315,6 +315,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val playlists: StateFlow<List<PlaylistSummary>> = library.playlists.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val saved: StateFlow<List<SavedRow>> = library.saved.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val speedDialTracks: StateFlow<List<Track>> = graph.prefs.speedDialTracks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** Playlists intelligentes qui ont assez de titres ; null au chargement. */
     val smartPlaylists: StateFlow<Map<SmartPlaylist, List<Track>>?> =
         graph.smartPlaylists.lists.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -915,6 +916,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPreferMyArtists(on: Boolean) = viewModelScope.launch { graph.prefs.setPreferMyArtists(on) }
+    fun setSpeedDial(on: Boolean) = viewModelScope.launch { graph.prefs.setSpeedDial(on) }
+    fun setSpeedDialTrack(track: Track, on: Boolean) = viewModelScope.launch {
+        if (!graph.prefs.setSpeedDialTrack(track, on)) toast(tr(R.string.speed_dial_is_full))
+    }
 
     // --- Import ---
 

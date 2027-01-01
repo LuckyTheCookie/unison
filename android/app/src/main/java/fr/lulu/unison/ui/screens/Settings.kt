@@ -217,6 +217,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     stringResource(if (settings.fullCover) R.string.full_screen_cover else if (settings.material3) R.string.shaped_cover else R.string.centered_cover),
                     if (settings.animatedBackground) stringResource(R.string.animated_background) else stringResource(R.string.static_background),
                     if (settings.reduceMotion) stringResource(R.string.reduced_animations) else stringResource(R.string.full_animations),
+                    stringResource(if (settings.speedDial) R.string.speed_dial else R.string.speed_dial_off),
                 ).joinToString(" · "))
                 RowDivider()
                 PageRow(SettingsPage.Car, R.drawable.ic_car_fill, stringResource(R.string.in_the_car_summary))
@@ -489,6 +490,12 @@ private fun FolderRow(folder: AudioFolder, checked: Boolean, partial: Boolean, o
 @Composable
 private fun AppearancePage(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    Label(stringResource(R.string.home_screen), top = 4.dp)
+    GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+        SwitchRow(stringResource(R.string.speed_dial), stringResource(R.string.speed_dial_detail), settings.speedDial) {
+            vm.setSpeedDial(!settings.speedDial)
+        }
+    }
     Label(stringResource(R.string.theme), top = 4.dp)
     GlassPanel(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
         ThemeChoice(settings.material3, onPick = { vm.setMaterial3(it) }, Modifier.align(Alignment.CenterHorizontally))

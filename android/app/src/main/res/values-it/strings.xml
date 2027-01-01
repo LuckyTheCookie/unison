@@ -1476,4 +1476,14 @@
     <!-- Menu développeur : voiture simulée -->
     <string name="simulate_a_ride">Sali nell’auto di %1$s</string>
     <string name="simulate_a_ride_detail">Simula la connessione e la schermata del passeggero, senza un secondo telefono. %1$s e %2$s non sono reali.</string>
+    <string name="home_screen">Schermata Home</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="speed_dial_detail">Mostra i suggerimenti su tre pagine 3×3 scorrevoli. Puoi fissare i brani dal loro menu.</string>
+    <string name="speed_dial_off">Speed dial disattivato</string>
+    <string name="manage_speed_dial">Gestisci i brani fissati</string>
+    <string name="pin_to_speed_dial">Fissa nello speed dial</string>
+    <string name="remove_from_speed_dial">Rimuovi dallo speed dial</string>
+    <string name="no_pinned_speed_dial_tracks">Nessun brano fissato. Fissane uno dal suo menu.</string>
+    <string name="speed_dial_is_full">Lo speed dial è pieno. Rimuovi prima un brano fissato.</string>
+    <string name="shuffle_speed_dial">Riproduci un suggerimento casuale</string>
 </resources>

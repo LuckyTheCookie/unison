@@ -1476,4 +1476,14 @@
     <!-- Menu développeur : voiture simulée -->
     <string name="simulate_a_ride">Ins Auto von %1$s einsteigen</string>
     <string name="simulate_a_ride_detail">Simuliert die Verbindung und den Beifahrerbildschirm ohne zweites Handy. %1$s und %2$s sind nicht echt.</string>
+    <string name="home_screen">Startbildschirm</string>
+    <string name="speed_dial">Speed Dial</string>
+    <string name="speed_dial_detail">Zeigt deine Vorschläge auf drei wischbaren 3×3-Seiten. Titel kannst du über ihr Menü anheften.</string>
+    <string name="speed_dial_off">Speed Dial aus</string>
+    <string name="manage_speed_dial">Angeheftete Titel verwalten</string>
+    <string name="pin_to_speed_dial">Im Speed Dial anheften</string>
+    <string name="remove_from_speed_dial">Aus dem Speed Dial entfernen</string>
+    <string name="no_pinned_speed_dial_tracks">Keine Titel angeheftet. Heft einen Titel über sein Menü an.</string>
+    <string name="speed_dial_is_full">Der Speed Dial ist voll. Entferne zuerst einen angehefteten Titel.</string>
+    <string name="shuffle_speed_dial">Zufälligen Vorschlag abspielen</string>
 </resources>

@@ -2,8 +2,15 @@ package fr.lulu.unison.ui.screens
 
 import fr.lulu.unison.ui.components.imageShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
@@ -12,7 +19,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -40,14 +51,22 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +87,10 @@ import fr.lulu.unison.artists.RadioMix
 import fr.lulu.unison.library.PlayContext
 import fr.lulu.unison.library.SmartPlaylist
 import fr.lulu.unison.library.Recommend
+import fr.lulu.unison.library.speedDialPages
+import fr.lulu.unison.library.speedDialDicePips
+import fr.lulu.unison.library.speedDialRollRotation
+import fr.lulu.unison.library.speedDialRollScale
 import fr.lulu.unison.library.RewindItem
 import fr.lulu.unison.model.Track
 import fr.lulu.unison.onboarding.OnboardingFlow
@@ -85,6 +108,7 @@ import fr.lulu.unison.ui.components.PrimaryButton
 import fr.lulu.unison.ui.components.RollingText
 import fr.lulu.unison.ui.components.SectionHeader
 import fr.lulu.unison.ui.components.SkeletonSection
+import fr.lulu.unison.ui.components.SheetGroup
 import fr.lulu.unison.ui.components.pressable
 import fr.lulu.unison.ui.theme.Ink
 import fr.lulu.unison.ui.theme.Radius
@@ -128,6 +152,8 @@ fun HomeScreen(vm: AppViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val artistFeed by vm.artistFeed.collectAsStateWithLifecycle()
     val found by vm.recommendations.collectAsStateWithLifecycle()
+    val pinnedSpeedDial by vm.speedDialTracks.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val needsTaste by vm.needsTaste.collectAsStateWithLifecycle()
     // Ce qu'on vient de masquer disparaît tout de suite, sans attendre la prochaine sélection.
@@ -141,6 +167,14 @@ fun HomeScreen(vm: AppViewModel) {
     val scope = rememberCoroutineScope()
     val hello = remember(profile?.name, seed) { Greeting.pick(profile?.name.orEmpty(), Calendar.getInstance().get(Calendar.HOUR_OF_DAY), Random(seed)) }
     val forYou = remember { mixesTitle() }
+    val speedDialSuggested = remember(found, replay, favorites, history, hidden, hiddenArtists) {
+        (found.discover.map { it.track } + found.mixes.flatMap { it.tracks } + replay.hot + replay.missed + replay.loved + favorites + history)
+            .filter { it.id !in hidden && !Recommend.isHiddenArtist(it, hiddenArtists) }
+            .distinctBy { it.id }
+    }
+    val speedDial = remember(pinnedSpeedDial, speedDialSuggested) { speedDialPages(pinnedSpeedDial, speedDialSuggested) }
+    val speedDialSongs = remember(speedDial) { speedDial.flatten().filterNotNull() }
+    var managingSpeedDial by remember { mutableStateOf(false) }
 
     val ranked by vm.shortcuts.collectAsStateWithLifecycle()
     val rewind by vm.rewind.collectAsStateWithLifecycle()
@@ -213,7 +247,17 @@ fun HomeScreen(vm: AppViewModel) {
 
         if (needsTaste == true) item(key = "taste", contentType = "taste") { TasteCard { nav.onboarding(OnboardingFlow.SHORT) } }
 
-        if (library || found.mixes.isNotEmpty()) {
+        if (settings.speedDial) {
+            item(key = "speed-dial", contentType = "speed-dial") {
+                SpeedDialGrid(
+                    speedDial, speedDialSongs, settings.reduceMotion,
+                    onManage = { managingSpeedDial = true },
+                    onPlay = { vm.play(listOf(it)) },
+                    onLong = { nav.trackMenu(it) },
+                    onShuffle = { speedDialSongs.randomOrNull()?.let { vm.play(listOf(it)) } },
+                )
+            }
+        } else if (library || found.mixes.isNotEmpty()) {
             item(key = "mixes", contentType = "mixes") {
                 SectionHeader(forYou)
                 if (expressive) MixCarousel(
@@ -317,6 +361,180 @@ fun HomeScreen(vm: AppViewModel) {
         }
     }
     if (expressive) StatusBarScrim(statusBar, list)
+    if (managingSpeedDial) SpeedDialManager(pinnedSpeedDial, { vm.setSpeedDialTrack(it, false) }) { managingSpeedDial = false }
+    }
+}
+
+@Composable
+private fun SpeedDialGrid(
+    pages: List<List<Track?>>,
+    shuffleTracks: List<Track>,
+    reduceMotion: Boolean,
+    onManage: () -> Unit,
+    onPlay: (Track) -> Unit,
+    onLong: (Track) -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = Space.Gutter, end = 6.dp, top = 26.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.speed_dial), style = Type.Section, color = Ink.Primary, modifier = Modifier.weight(1f))
+        IconBtn(R.drawable.ic_right_line, stringResource(R.string.manage_speed_dial), onManage, tint = Ink.Secondary)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tileSize = (maxWidth - Space.Gutter * 2 - 20.dp) / 3
+        val pager = rememberPagerState(pageCount = { pages.size })
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth(), key = { it }) { pageIndex ->
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.Gutter),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    pages[pageIndex].chunked(3).forEachIndexed { rowIndex, row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEachIndexed { colIndex, track ->
+                                Box(Modifier.weight(1f)) {
+                                    when {
+                                        track != null -> SpeedDialTrackTile(
+                                            track, tileSize, reduceMotion,
+                                            onClick = { onPlay(track) }, onLong = { onLong(track) },
+                                        )
+                                        pageIndex == 0 && rowIndex == 2 && colIndex == 2 ->
+                                            DiceTile(shuffleTracks.isNotEmpty(), reduceMotion, stringResource(R.string.shuffle_speed_dial), onShuffle)
+                                        else -> Spacer(Modifier.size(tileSize))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                pages.indices.forEach { page ->
+                    Box(
+                        Modifier.padding(horizontal = 4.dp).size(if (pager.currentPage == page) 8.dp else 6.dp)
+                            .clip(CircleShape).background(if (pager.currentPage == page) Ink.Accent else Ink.Tertiary),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialTrackTile(track: Track, size: Dp, reduceMotion: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(Radius.Item)
+            .semantics { role = Role.Button; contentDescription = "${track.title}, ${track.artist}" }
+            .pressable(onLongClick = onLong, onClick = onClick),
+    ) {
+        Cover(track.cover, size, modifier = Modifier.matchParentSize())
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.35f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.82f),
+                ),
+            ),
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                track.title, style = Type.Label, color = Color.White, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().then(
+                    if (reduceMotion) Modifier else Modifier.basicMarquee(
+                        iterations = Int.MAX_VALUE, repeatDelayMillis = 3_000, initialDelayMillis = 2_000,
+                    ),
+                ),
+            )
+            Text(track.artist, style = Type.Caption, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun DiceTile(enabled: Boolean, reduceMotion: Boolean, label: String, onRoll: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val rollProgress = remember { Animatable(0f) }
+    val currentOnRoll by rememberUpdatedState(onRoll)
+    var rolling by remember { mutableStateOf(false) }
+    var face by rememberSaveable { mutableIntStateOf(5) }
+    val rotation = speedDialRollRotation(rollProgress.value, enabled = !reduceMotion)
+
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(Radius.Item).background(Ink.Accent)
+            .semantics { role = Role.Button; contentDescription = label }
+            .pressable(enabled = enabled && !rolling) {
+                rolling = true
+                scope.launch {
+                    try {
+                        rollProgress.snapTo(0f)
+                        val nextFace = (1..6).filter { it != face }.random()
+                        if (reduceMotion) {
+                            face = nextFace
+                        } else {
+                            rollProgress.animateTo(0.5f, tween(450, easing = LinearEasing))
+                            face = nextFace
+                            rollProgress.animateTo(1f, tween(450, easing = LinearEasing))
+                        }
+                        currentOnRoll()
+                    } finally {
+                        rollProgress.snapTo(0f)
+                        rolling = false
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val scale = speedDialRollScale(rollProgress.value, enabled = !reduceMotion)
+        DiceFace(
+            face,
+            Modifier.fillMaxSize().graphicsLayer {
+                rotationZ = rotation
+                scaleX = scale
+                scaleY = scale
+            },
+            Ink.OnAccent,
+        )
+    }
+}
+
+@Composable
+private fun DiceFace(face: Int, modifier: Modifier = Modifier, dotColor: Color) {
+    val positions = remember(face) { speedDialDicePips(face) }
+    Canvas(modifier) {
+        val dotRadius = size.minDimension * (15f / 246f)
+        val spacing = size.minDimension * (25f / 123f)
+        positions.forEach { index ->
+            drawCircle(
+                color = dotColor,
+                radius = dotRadius,
+                center = center + Offset((index % 3 - 1) * spacing, (index / 3 - 1) * spacing),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialManager(pinned: List<Track>, onRemove: (Track) -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss) {
+        Text(stringResource(R.string.manage_speed_dial), style = Type.Heading, color = Ink.Primary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
+        if (pinned.isEmpty()) Text(
+            stringResource(R.string.no_pinned_speed_dial_tracks), style = Type.Body, color = Ink.Tertiary,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+        )
+        SheetGroup(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            pinned.forEach { track ->
+                SheetAction(R.drawable.ic_close_line, track.title, detail = track.artist) { onRemove(track) }
+            }
+        }
     }
 }
 

@@ -126,6 +126,7 @@ fun TrackMenu(
 ) {
     val context = LocalContext.current
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
+    val speedDialTracks by vm.speedDialTracks.collectAsStateWithLifecycle()
     val downloads by vm.downloadStatus.collectAsStateWithLifecycle()
     val download = downloads[track.id]
     var picking by remember { mutableStateOf(false) }
@@ -145,6 +146,7 @@ fun TrackMenu(
         }
         Spacer(Modifier.height(6.dp))
         val fav = track.id in favorites
+        val pinned = speedDialTracks.any { it.id == track.id }
         // En Material 3, les quatre plus utiles passent en gros boutons, et ne sont pas redites en dessous.
         if (expressive) QuickActions(
             listOf(
@@ -161,6 +163,10 @@ fun TrackMenu(
             }
             if (inPlayer && !expressive) SheetAction(R.drawable.ic_add_line, stringResource(R.string.add_to_a_playlist)) { picking = true }
             if (onSleepTimer != null) SheetAction(R.drawable.ic_time_line, stringResource(R.string.sleep_timer), detail = sleepLabel) { onDismiss(); onSleepTimer() }
+            SheetAction(
+                if (pinned) R.drawable.ic_close_line else R.drawable.ic_add_line,
+                stringResource(if (pinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
+            ) { vm.setSpeedDialTrack(track, !pinned); onDismiss() }
             if (!expressive) {
                 SheetAction(R.drawable.ic_next_fill, stringResource(R.string.play_next)) { vm.playNext(track); onDismiss() }
                 SheetAction(R.drawable.ic_queue_line, stringResource(R.string.add_to_queue)) { vm.addToQueue(track); onDismiss() }

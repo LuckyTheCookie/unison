@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.lulu.unison.R
 import fr.lulu.unison.i18n.tr
+import fr.lulu.unison.library.SPEED_DIAL_MAX_TRACKS
+import fr.lulu.unison.model.Track
 import fr.lulu.unison.session.GuestKey
 import fr.lulu.unison.session.JoinRequests
 import fr.lulu.unison.session.TrustedGuests
@@ -33,6 +35,10 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import java.util.UUID
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+private val speedDialJson = Json { ignoreUnknownKeys = true }
 
 data class Profile(val deviceId: String, val name: String, val color: Int)
 
@@ -49,6 +55,8 @@ data class Settings(
     val downloadWifiOnly: Boolean = true,
     /** La radio automatique glisse des titres des artistes suivis. */
     val preferMyArtists: Boolean = true,
+    /** Speed dial YouTube Music sur l'accueil. */
+    val speedDial: Boolean = true,
     /** Renfort des graves, propre à ce téléphone (jamais partagé en session). */
     val bassBoostOn: Boolean = false,
     /** Niveau du renfort, 1 à 5, gardé quand on le coupe. */
@@ -156,6 +164,8 @@ class Prefs(private val context: Context) : TrustedGuests {
     private val kMaterialFullCover = booleanPreferencesKey("material_full_cover")
     private val kWifiOnly = booleanPreferencesKey("download_wifi_only")
     private val kMyArtists = booleanPreferencesKey("prefer_my_artists")
+    private val kSpeedDial = booleanPreferencesKey("speed_dial")
+    private val kSpeedDialTracks = stringPreferencesKey("speed_dial_tracks")
     private val kBassOn = booleanPreferencesKey("bass_boost_on")
     private val kBassLevel = intPreferencesKey("bass_boost_level")
     private val kSource = stringPreferencesKey("active_source")
@@ -189,6 +199,7 @@ class Prefs(private val context: Context) : TrustedGuests {
             materialFullCover = p[kMaterialFullCover] ?: false,
             downloadWifiOnly = p[kWifiOnly] ?: true,
             preferMyArtists = p[kMyArtists] ?: true,
+            speedDial = p[kSpeedDial] ?: true,
             bassBoostOn = p[kBassOn] ?: false,
             bassLevel = (p[kBassLevel] ?: 3).coerceIn(1, 5),
             activeSource = p[kSource]?.ifBlank { null },
@@ -263,6 +274,23 @@ class Prefs(private val context: Context) : TrustedGuests {
     suspend fun setFullCover(on: Boolean) { context.store.edit { it[if (it[kMaterial3] == true) kMaterialFullCover else kFullCover] = on } }
     suspend fun setDownloadWifiOnly(on: Boolean) { context.store.edit { it[kWifiOnly] = on } }
     suspend fun setPreferMyArtists(on: Boolean) { context.store.edit { it[kMyArtists] = on } }
+    val speedDialTracks: Flow<List<Track>> = context.store.data.map { p ->
+        runCatching { speedDialJson.decodeFromString(ListSerializer(Track.serializer()), p[kSpeedDialTracks].orEmpty()) }.getOrDefault(emptyList())
+    }.distinctUntilChanged()
+    suspend fun setSpeedDial(on: Boolean) { context.store.edit { it[kSpeedDial] = on } }
+    suspend fun setSpeedDialTrack(track: Track, on: Boolean): Boolean {
+        var accepted = true
+        context.store.edit { p ->
+            val tracks = runCatching { speedDialJson.decodeFromString(ListSerializer(Track.serializer()), p[kSpeedDialTracks].orEmpty()) }.getOrDefault(emptyList())
+            val next = if (on) {
+                if (tracks.any { it.id == track.id }) tracks
+                else if (tracks.size >= SPEED_DIAL_MAX_TRACKS) { accepted = false; tracks }
+                else listOf(track) + tracks
+            } else tracks.filterNot { it.id == track.id }
+            p[kSpeedDialTracks] = speedDialJson.encodeToString(ListSerializer(Track.serializer()), next)
+        }
+        return accepted
+    }
     suspend fun setBassBoost(on: Boolean) { context.store.edit { it[kBassOn] = on } }
     suspend fun setBassLevel(level: Int) { context.store.edit { it[kBassLevel] = level.coerceIn(1, 5); it[kBassOn] = true } }
     suspend fun clearActiveSource() { context.store.edit { it.remove(kSource) } }
