@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -143,13 +144,13 @@ internal fun rememberLyricClock(vm: AppViewModel): State<Long> {
 
 /** Paroles synchronisées plein écran : la ligne chantée au tiers haut, les autres estompées et floutées. */
 @Composable
-internal fun SyncedLyrics(lyrics: Lyrics, vm: AppViewModel) {
+internal fun SyncedLyrics(lyrics: Lyrics, translation: List<String?>?, vm: AppViewModel) {
     // Un autre titre repart du haut, sans le défilement du précédent.
-    key(lyrics) { SyncedLyricsList(lyrics, vm) }
+    key(lyrics) { SyncedLyricsList(lyrics, translation, vm) }
 }
 
 @Composable
-private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
+private fun SyncedLyricsList(lyrics: Lyrics, translation: List<String?>?, vm: AppViewModel) {
     val clock = rememberLyricClock(vm)
     val active by remember(lyrics) { derivedStateOf { lyrics.indexAt(clock.value + LEAD_MS) } }
     val state = rememberLazyListState()
@@ -165,7 +166,8 @@ private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
 
     BoxWithConstraints(Modifier.fillMaxSize().fadeEdges()) {
         val top = maxHeight * 0.26f
-        LaunchedEffect(active, browsing) {
+        // La traduction change la hauteur des lignes : on se recale aussi.
+        LaunchedEffect(active, browsing, translation) {
             if (browsing) return@LaunchedEffect
             // Avant la première ligne (titre relancé, retour au début), on remonte en haut.
             val target = active.coerceAtLeast(0)
@@ -199,23 +201,28 @@ private fun SyncedLyricsList(lyrics: Lyrics, vm: AppViewModel) {
                     if (reduce || browsing || isActive) 0.dp else (min(distance, 4) * 1.1f).dp,
                     if (reduce) snap() else tween(500), label = "flou",
                 )
-                KaraokeLine(
-                    line = line,
-                    clock = clock,
-                    active = isActive,
-                    past = past,
-                    nextTimeMs = lyrics.lines.getOrNull(i + 1)?.timeMs,
-                    style = Type.Lyric,
-                    glow = !reduce,
-                    rise = !reduce,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    Modifier.fillMaxWidth()
                         .graphicsLayer {
                             this.alpha = alpha.value; scaleX = scale.value; scaleY = scale.value; transformOrigin = TransformOrigin(0f, 0.5f)
                             renderEffect = blur.value.takeIf { it > 0.05.dp }?.toPx()?.let { BlurEffect(it, it, TileMode.Decal) }
                         }
                         .pressable(scale = 0.99f) { vm.send(Cmd.Seek(line.timeMs)) }
                         .padding(horizontal = 28.dp, vertical = 12.dp),
-                )
+                ) {
+                    KaraokeLine(
+                        line = line,
+                        clock = clock,
+                        active = isActive,
+                        past = past,
+                        nextTimeMs = lyrics.lines.getOrNull(i + 1)?.timeMs,
+                        style = Type.Lyric,
+                        glow = !reduce,
+                        rise = !reduce,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    translation?.getOrNull(i)?.let { TranslatedLine(it) }
+                }
             }
         }
     }

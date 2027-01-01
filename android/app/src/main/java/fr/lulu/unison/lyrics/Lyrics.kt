@@ -13,7 +13,13 @@ data class LyricWord(val startMs: Long, val endMs: Long, val text: String)
  * où chaque mot est chanté ; null tant que la ligne n'est synchronisée qu'à la ligne.
  */
 @Serializable
-data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord>? = null)
+data class LyricLine(
+    val timeMs: Long,
+    val text: String,
+    val words: List<LyricWord>? = null,
+    /** Traductions données avec les paroles, par langue (« en »). */
+    val translations: Map<String, String> = emptyMap(),
+)
 
 @Serializable
 data class Lyrics(

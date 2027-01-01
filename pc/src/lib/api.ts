@@ -13,6 +13,8 @@ export const browse = (browseId: string, params: string | null = null) => invoke
 export const related = (videoId: string) => invoke<Section[]>("related", { videoId });
 export const radio = (videoId: string) => invoke<Track[]>("radio", { videoId });
 export const lyrics = (track: Track) => invoke<Lyrics | null>("lyrics", { track });
+/** Une traduction par ligne des paroles de `track` ; null pour celles qui n'en ont pas besoin. */
+export const translateLyrics = (track: Track, language: string) => invoke<(string | null)[]>("translate_lyrics", { track, language });
 export const palette = (url: string) => invoke<Palette>("palette", { url });
 /** Une pochette réduite à 96 × 96, en RVB : l'interface Material en tire ses couleurs. */
 export const coverPixels = (url: string) => invoke<ArrayBuffer>("cover_pixels", { url });

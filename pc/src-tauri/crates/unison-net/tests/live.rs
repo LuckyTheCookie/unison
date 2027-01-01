@@ -83,3 +83,13 @@ async fn the_radio_of_a_clip_starts_from_its_song() {
     }
     clips.clear();
 }
+
+#[tokio::test]
+#[ignore = "réseau"]
+async fn live_translation() {
+    let t = unison_net::translate::Translator::new(reqwest::Client::new());
+    let lines = ["Hello my old friend", "Bonjour tout le monde", "사랑해"].map(|l| unison_core::lyrics::LyricLine::plain(0, l));
+    let found = t.translate(&lines, "fr").await.unwrap();
+    println!("{found:?}");
+    assert!(found[0].is_some() && found[1].is_none() && found[2].is_some());
+}

@@ -74,7 +74,7 @@ fn csv_detects_columns_and_scores() {
 fn premier_mot_etire_sur_l_instrumental_recale() {
     use unison_core::lyrics::{karaoke, LyricLine, LyricWord};
     let word = |start_ms, end_ms, text: &str| LyricWord { start_ms, end_ms, text: text.into() };
-    let line = |words: Vec<LyricWord>| LyricLine { time_ms: words[0].start_ms, text: words.iter().map(|w| w.text.clone()).collect(), words: Some(words) };
+    let line = |words: Vec<LyricWord>| LyricLine { time_ms: words[0].start_ms, text: words.iter().map(|w| w.text.clone()).collect(), words: Some(words), ..Default::default() };
 
     // « World Eater » : « As » dure 61,8 s ; LRCLIB fait commencer la ligne à 123,42 s.
     let mut stretched = line(vec![word(62_037, 123_887, "As "), word(123_912, 124_200, "silence")]);

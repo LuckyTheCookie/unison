@@ -16,6 +16,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.Callback
@@ -25,6 +27,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
@@ -52,8 +55,11 @@ private val NOT_FOUND = setOf(400, 404, 410, 422)
  * Le texte à [url], ou null si le serveur n'a rien ; une panne du serveur lève une [IOException], comme une
  * coupure réseau. Annuler la coroutine coupe la requête tout de suite.
  */
-internal suspend fun OkHttpClient.getText(url: String, ua: String = UA): String? = suspendCancellableCoroutine { cont ->
-    val call = newCall(Request.Builder().url(url).header("User-Agent", ua).build())
+internal suspend fun OkHttpClient.getText(url: String, ua: String = UA): String? = text(Request.Builder().url(url).header("User-Agent", ua).build())
+
+/** Comme [getText], pour n'importe quelle demande. */
+internal suspend fun OkHttpClient.text(request: Request): String? = suspendCancellableCoroutine { cont ->
+    val call = newCall(request)
     cont.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) =
@@ -218,6 +224,7 @@ class LyricsRepository(
     private val providers: List<LyricsProvider> = listOf(better, plus, netease, lrclib)
     private val cache = ConcurrentHashMap<String, Lyrics>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
+    private val translator = LyricsTranslator(http)
 
     /** Un verrou par titre : le même n'est cherché qu'une fois, et un album qui se télécharge ne fait pas attendre celui qui joue. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -302,12 +309,35 @@ class LyricsRepository(
     }
 
     private companion object {
+        val TEXTS = MapSerializer(String.serializer(), String.serializer())
         const val PROVIDER_TIMEOUT_MS = 9_000L
         /** Paroles mot à mot trouvées : ce qu'on laisse encore à une source préférée. */
         const val PREFERRED_GRACE_MS = 1_000L
         /** Paroles à la ligne trouvées : ce qu'on laisse encore aux sources mot à mot. */
         const val PRECISE_GRACE_MS = 4_000L
     }
+
+    /**
+     * La traduction en [to] de chaque ligne de [lyrics], celles du titre [id] ; null pour les lignes qui n'en ont pas
+     * besoin. Gardée avec un titre téléchargé, pour la revoir hors ligne.
+     */
+    suspend fun translate(id: String, lyrics: Lyrics, to: String): List<String?> = withContext(Dispatchers.IO) {
+        val file = offlineTranslation(id, to)
+        val saved = file?.takeIf { it.exists() }?.let { runCatching { json.decodeFromString(TEXTS, it.readText()) }.getOrNull() }.orEmpty()
+        translator.learn(to, saved)
+        val translated = translator.translate(lyrics.lines, to)
+        val all = translator.learnt(lyrics.lines, to)
+        if (file != null && offlineFile(id)?.exists() == true && all.isNotEmpty() && all != saved) {
+            runCatching {
+                val tmp = File(file.path + ".tmp")
+                tmp.writeText(json.encodeToString(TEXTS, all))
+                tmp.renameTo(file)
+            }
+        }
+        translated
+    }
+
+    private fun offlineTranslation(id: String, to: String) = offlineDir?.let { File(it, "${SourceTrackId.fileName(id)}.$to.translation") }
 
     private fun offlineFile(id: String) = offlineDir?.let { File(it, "${SourceTrackId.fileName(id)}.json") }
 
@@ -341,6 +371,7 @@ class LyricsRepository(
     fun forgetOffline(id: String) {
         offlineFile(id)?.delete()
         noneFile(id)?.delete()
+        for (language in Locale.getISOLanguages()) offlineTranslation(id, language)?.delete()
         cache.remove("offline:$id")
     }
 }

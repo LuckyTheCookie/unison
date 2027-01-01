@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.StringReader
@@ -168,6 +169,7 @@ object Ttml {
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
         val doc = runCatching { factory.newDocumentBuilder().parse(InputSource(StringReader(text))) }.getOrNull() ?: return emptyList()
         val paragraphs = doc.getElementsByTagNameNS("*", "p")
+        val given = translations(doc)
         val out = mutableListOf<LyricLine>()
         for (i in 0 until paragraphs.length) {
             val p = paragraphs.item(i) as? Element ?: continue
@@ -175,10 +177,39 @@ object Ttml {
             val runs = mutableListOf<LyricWord>()
             collect(p, runs)
             val words = Karaoke.trimmed(runs)
-            out += if (words != null) LyricLine(minOf(begin, words.first().startMs), words.joinToString("") { it.text }, words)
+            val line = if (words != null) LyricLine(minOf(begin, words.first().startMs), words.joinToString("") { it.text }, words)
             else LyricLine(begin, p.textContent.orEmpty().replace(Regex("\\s+"), " ").trim())
+            out += line.copy(translations = given[p.getAttributeNS(ITUNES, "key")].orEmpty())
         }
         return out.filter { it.text.isNotBlank() }.sortedBy { it.timeMs }
+    }
+
+    private const val ITUNES = "http://music.apple.com/lyric-ttml-internal"
+
+    /** Les traductions de l'en-tête : pour chaque ligne (`itunes:key`), son texte par langue. */
+    private fun translations(doc: Document): Map<String, Map<String, String>> {
+        val out = mutableMapOf<String, MutableMap<String, String>>()
+        val all = doc.getElementsByTagNameNS("*", "translation")
+        for (i in 0 until all.length) {
+            val translation = all.item(i) as Element
+            val language = translation.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang").substringBefore('-').lowercase()
+            val lines = translation.getElementsByTagNameNS("*", "text")
+            for (j in 0 until lines.length) {
+                val line = lines.item(j) as Element
+                val text = sung(line).replace(Regex("\\s+"), " ").trim()
+                if (language.isNotEmpty() && text.isNotEmpty()) out.getOrPut(line.getAttribute("for")) { mutableMapOf() }[language] = text
+            }
+        }
+        return out
+    }
+
+    private fun isBackground(e: Element) = e.getAttributeNS("http://www.w3.org/ns/ttml#metadata", "role") == "x-bg" || e.getAttribute("ttm:role") == "x-bg"
+
+    /** Le texte de [node], sans les chœurs. */
+    private fun sung(node: Node): String = when {
+        node.nodeType == Node.TEXT_NODE -> node.nodeValue.orEmpty()
+        node is Element && isBackground(node) -> ""
+        else -> (0 until node.childNodes.length).joinToString("") { sung(node.childNodes.item(it)) }
     }
 
     private fun collect(node: Node, runs: MutableList<LyricWord>) {
@@ -195,7 +226,7 @@ object Ttml {
                 }
                 Node.ELEMENT_NODE -> {
                     val e = child as Element
-                    if (e.getAttributeNS("http://www.w3.org/ns/ttml#metadata", "role") == "x-bg" || e.getAttribute("ttm:role") == "x-bg") continue
+                    if (isBackground(e)) continue
                     val begin = time(e.getAttribute("begin"))
                     val end = time(e.getAttribute("end"))
                     val hasSpans = e.getElementsByTagNameNS("*", "span").length > 0

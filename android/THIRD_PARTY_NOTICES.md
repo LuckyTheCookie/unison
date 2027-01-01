@@ -60,6 +60,8 @@ Le bruit simplex utilisé par le shader vient de *webgl-noise* (Ian McEwan, Ashi
 
 Fournies par [LRCLIB](https://lrclib.net) et NetEase Cloud Music.
 
+Traduites, seulement quand on le demande, par Google Traduction si les paroles n'ont pas déjà une traduction.
+
 ## BitChord
 
 - Source : https://github.com/kushagrasinghx/BitChord

@@ -1,6 +1,6 @@
 //! Fournisseurs de paroles (BetterLyrics, LyricsPlus, NetEase, LRCLIB) et dépôt qui les interroge ensemble.
 use serde::Deserialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -92,21 +92,45 @@ pub mod ttml {
         }
     }
 
+    /// L'attribut `name`, quel que soit son espace de noms (`itunes:key`, `xml:lang`).
+    fn attribute<'a>(e: roxmltree::Node<'a, '_>, name: &str) -> Option<&'a str> {
+        e.attributes().find(|a| a.name() == name).map(|a| a.value())
+    }
+
+    /// Les traductions de l'en-tête : pour chaque ligne (`itunes:key`), son texte par langue.
+    fn translations(doc: &roxmltree::Document) -> HashMap<String, BTreeMap<String, String>> {
+        let mut out: HashMap<String, BTreeMap<String, String>> = HashMap::new();
+        for t in doc.descendants().filter(|n| n.tag_name().name() == "translation") {
+            let Some(language) = attribute(t, "lang").and_then(|l| l.split('-').next()) else { continue };
+            for line in t.children().filter(|n| n.tag_name().name() == "text") {
+                let Some(key) = line.attribute("for") else { continue };
+                let sung = line.descendants().filter(|d| d.is_text() && !d.ancestors().any(is_bg));
+                let text = sung.filter_map(|d| d.text()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+                if !text.is_empty() {
+                    out.entry(key.into()).or_default().insert(language.to_lowercase(), text);
+                }
+            }
+        }
+        out
+    }
+
     pub fn parse(text: &str) -> Vec<LyricLine> {
         let Ok(doc) = roxmltree::Document::parse(text) else { return vec![] };
+        let given = translations(&doc);
         let mut out = vec![];
         for p in doc.descendants().filter(|n| n.is_element() && n.tag_name().name() == "p") {
             let Some(begin) = p.attribute("begin").and_then(time) else { continue };
             let mut runs = vec![];
             collect(p, &mut runs);
+            let translations = attribute(p, "key").and_then(|k| given.get(k)).cloned().unwrap_or_default();
             match karaoke::trimmed(runs) {
                 Some(words) => {
                     let t: String = words.iter().map(|w| w.text.as_str()).collect();
-                    out.push(LyricLine { time_ms: begin.min(words[0].start_ms), text: t, words: Some(words) });
+                    out.push(LyricLine { time_ms: begin.min(words[0].start_ms), text: t, words: Some(words), translations });
                 }
                 None => {
                     let t: String = p.descendants().filter(|d| d.is_text()).filter_map(|d| d.text()).collect();
-                    out.push(LyricLine::plain(begin, t.split_whitespace().collect::<Vec<_>>().join(" ")));
+                    out.push(LyricLine { translations, ..LyricLine::plain(begin, t.split_whitespace().collect::<Vec<_>>().join(" ")) });
                 }
             }
         }
@@ -211,7 +235,7 @@ impl Providers {
                 .collect();
             if let Some(words) = karaoke::trimmed(runs) {
                 let text: String = words.iter().map(|w| w.text.as_str()).collect();
-                lines.push(LyricLine { time_ms: start.min(words[0].start_ms), text, words: Some(words) });
+                lines.push(LyricLine { time_ms: start.min(words[0].start_ms), text, words: Some(words), ..Default::default() });
             } else if let Some(t) = line.text.filter(|t| !t.trim().is_empty()) {
                 lines.push(LyricLine::plain(start, t.trim()));
             }
@@ -414,11 +438,20 @@ pub struct LyricsRepository {
     providers: Providers,
     cache: Arc<Mutex<HashMap<String, Lyrics>>>,
     missing: Arc<Mutex<HashSet<String>>>,
+    translator: crate::translate::Translator,
 }
 
 impl LyricsRepository {
     pub fn new(http: reqwest::Client) -> Self {
-        Self { providers: Providers::new(http), cache: Default::default(), missing: Default::default() }
+        Self { translator: crate::translate::Translator::new(http.clone()), providers: Providers::new(http), cache: Default::default(), missing: Default::default() }
+    }
+
+    /// La traduction en `to` de chaque ligne de [`Self::lyrics_for`], ou `None` pour celles qui n'en ont pas besoin.
+    pub async fn translate(&self, track: &Track, to: &str) -> Result<Vec<Option<String>>, String> {
+        match self.lyrics_for(track).await {
+            Some(l) => self.translator.translate(&l.lines, to).await,
+            None => Ok(vec![]),
+        }
     }
 
     pub async fn lyrics_for(&self, track: &Track) -> Option<Lyrics> {

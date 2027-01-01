@@ -191,6 +191,7 @@ pub fn run() {
             commands::radio,
             commands::track_info,
             commands::lyrics,
+            commands::translate_lyrics,
             commands::snapshot,
             commands::dispatch,
             commands::remove_pending,

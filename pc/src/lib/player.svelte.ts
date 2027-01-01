@@ -4,6 +4,7 @@ import * as api from "./api";
 import { clipCovers } from "./clipCovers.svelte";
 import { downloadable } from "./format";
 import { joinsQueue } from "./queue";
+import { language } from "./i18n";
 import type { Cmd, Lyrics, PlayContext, SleepStatus, Snapshot, TogetherStatus, Track, UiEvent } from "./types";
 
 const empty: Snapshot = {
@@ -26,6 +27,10 @@ class PlayerStore {
   libraryVersion = $state(0);
   lyrics = $state<Lyrics | null>(null);
   lyricsState = $state<"idle" | "loading" | "none">("idle");
+  /** Traduction affichée sous chaque ligne : seulement pour le titre où on l'a demandée. */
+  translation = $state<(string | null)[] | null>(null);
+  /** « same » : les paroles étaient déjà dans la langue de l'app. */
+  translationState = $state<"off" | "loading" | "on" | "failed" | "same">("off");
   nowPlayingOpen = $state(false);
   panel = $state<"lyrics" | "queue">("lyrics");
   errors = $state<{ id: number; message: string }[]>([]);
@@ -131,6 +136,7 @@ class PlayerStore {
     const t = this.current;
     if (!t) {
       this.lyrics = null;
+      this.hideTranslation();
       this.lyricsState = "idle";
       // Oubliés aussi, sinon relancer le même titre ne les rechercherait pas.
       this.lyricsFor = "";
@@ -146,12 +152,14 @@ class PlayerStore {
     if (t.id.startsWith("blind:")) {
       this.lyricsFor = t.id;
       this.lyrics = null;
+      this.hideTranslation();
       this.lyricsState = "none";
       return;
     }
     if (t.id !== this.lyricsFor) {
       this.lyricsFor = t.id;
       this.lyrics = null;
+      this.hideTranslation();
       this.lyricsState = "loading";
       api.lyrics(t)
         .then((l) => {
@@ -161,6 +169,28 @@ class PlayerStore {
         })
         .catch(() => this.lyricsFor === t.id && (this.lyricsState = "none"));
     }
+  }
+
+  private hideTranslation() {
+    this.translation = null;
+    this.translationState = "off";
+  }
+
+  toggleTranslation() {
+    const t = this.current;
+    if (!t || !this.lyrics || this.translationState === "loading") return;
+    if (this.translation) return this.hideTranslation();
+    this.translationState = "loading";
+    // Un autre titre entre-temps : la réponse ne sert plus.
+    const mine = () => this.lyricsFor === t.id && this.translationState === "loading";
+    api.translateLyrics(t, language())
+      .then((lines) => {
+        if (!mine()) return;
+        const useful = lines.some((l) => l);
+        this.translation = useful ? lines : null;
+        this.translationState = useful ? "on" : "same";
+      })
+      .catch(() => mine() && (this.translationState = "failed"));
   }
 
   private setPalette(c: string[]) {

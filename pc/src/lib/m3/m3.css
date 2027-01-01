@@ -110,6 +110,9 @@
 .m3 .lyrics :is(.w, .lw) { color: color-mix(in srgb, var(--md-primary) 45%, transparent); }
 .m3 .lyrics .line .hi, .m3 .lyrics .line:not(.active) .w { color: var(--md-primary); }
 .m3 .lyrics .line.active .w .hi { text-shadow: none; }
+.m3 .lyrics .tr { color: var(--md-on-surface-variant); }
+.m3 .translate { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.m3 .translate:is(:hover, .on) { background: var(--md-primary); color: var(--md-on-primary); }
 .m3 .lyrics .interlude i { background: var(--md-primary); }
 .m3 .in-panel .lyrics .line { font-size: 26px; padding: 8px 2px; }
 .m3 .in-panel .lyrics .line.plain { font-size: 18px; }
