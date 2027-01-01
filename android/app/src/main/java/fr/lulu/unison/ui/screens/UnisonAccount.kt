@@ -117,6 +117,9 @@ fun UnisonAccountPanel(vm: AppViewModel) {
                 stringResource(R.string.your_history_favorites_and_playlists),
                 style = Type.Caption, color = Ink.Tertiary, modifier = Modifier.padding(top = 8.dp),
             )
+            val friends by vm.friendsState.collectAsStateWithLifecycle()
+            Spacer(Modifier.height(16.dp))
+            SwitchRow(stringResource(R.string.share_tastes), stringResource(R.string.share_tastes_detail), friends.sharing) { vm.setSharing(!friends.sharing) }
             Spacer(Modifier.height(14.dp))
             PrimaryButton(stringResource(R.string.sync_now), { vm.syncLibrary() }, Modifier.fillMaxWidth(), enabled = !sync.busy && !sync.otherAccount)
             Spacer(Modifier.height(10.dp))

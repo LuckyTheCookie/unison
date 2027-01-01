@@ -167,6 +167,10 @@ import fr.lulu.unison.ui.screens.BlindTestScreen
 import fr.lulu.unison.ui.screens.CarCorner
 import fr.lulu.unison.ui.screens.CarModeScreen
 import fr.lulu.unison.ui.screens.JoinRequestDialog
+import fr.lulu.unison.ui.screens.AddFriendScreen
+import fr.lulu.unison.ui.screens.FriendDiscoverScreen
+import fr.lulu.unison.ui.screens.FriendMixScreen
+import fr.lulu.unison.ui.screens.FriendScreen
 import fr.lulu.unison.ui.screens.TapLabScreen
 import fr.lulu.unison.ui.screens.TogetherScreen
 import fr.lulu.unison.net.nearbyPermissions
@@ -413,6 +417,10 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
             import = { navController.navigate("import") },
             librarySearch = { navController.navigate("library-search") },
             together = { togetherOpen = true },
+            addFriend = { simulated -> navController.navigate("add-friend?simulated=$simulated") { launchSingleTop = true } },
+            friend = { id -> navController.navigate("friend/${Uri.encode(id)}") },
+            friendMix = { id -> navController.navigate("friend-mix/${Uri.encode(id)}") },
+            friendDiscover = { id -> navController.navigate("friend-discover/${Uri.encode(id)}") },
             tapLab = { navController.navigate("tap-lab") },
             wrapped = { navController.navigate("wrapped") },
             wrappedStory = { key -> navController.navigate("wrapped/${Uri.encode(key)}") },
@@ -420,6 +428,23 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
             onboarding = onboarding::open,
             trackMenu = { menuTrack = it },
         )
+    }
+
+    // Une page ouverte depuis « Ensemble » y ramène : la feuille se rouvre quand on revient à la page d'en dessous.
+    var belowTogether by rememberSaveable { mutableStateOf<String?>(null) }
+    fun overTogether(open: () -> Unit) {
+        belowTogether = navController.currentBackStackEntry?.id
+        togetherOpen = false
+        playerOpen = false
+        open()
+    }
+    LaunchedEffect(navController) {
+        navController.currentBackStackEntryFlow.collect { entry ->
+            val below = belowTogether ?: return@collect
+            val route = entry.destination.route.orEmpty()
+            if (entry.id == below && !togetherOpen) { belowTogether = null; togetherOpen = true }
+            else if (entry.id != below && !route.startsWith("friend") && !route.startsWith("add-friend")) belowTogether = null
+        }
     }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -477,7 +502,15 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                         page("downloads") { DownloadsScreen(vm) }
                         page("local-files") { LocalFilesScreen(vm) }
                         page("import") { ImportScreen(vm) }
-                        if (!BuildConfig.FOSS) page("tap-lab") { TapLabScreen(vm) }
+                        if (!BuildConfig.FOSS) {
+                            page("add-friend?simulated={simulated}", arguments = listOf(navArgument("simulated") { defaultValue = "false" })) { entry ->
+                                AddFriendScreen(vm, simulated = entry.arguments?.getString("simulated") == "true")
+                            }
+                            page("friend/{id}") { entry -> FriendScreen(entry.arguments?.getString("id").orEmpty(), vm) }
+                            page("friend-mix/{id}") { entry -> FriendMixScreen(entry.arguments?.getString("id").orEmpty(), vm) }
+                            page("friend-discover/{id}") { entry -> FriendDiscoverScreen(entry.arguments?.getString("id").orEmpty(), vm) }
+                            page("tap-lab") { TapLabScreen(vm) }
+                        }
                         page("library-search") { LibrarySearchScreen(vm) }
                         page("wrapped") { WrappedListScreen(vm) }
                         page("wrapped/{key}") { entry -> WrappedStoryScreen(entry.arguments?.getString("key").orEmpty(), vm) }
@@ -522,6 +555,8 @@ private fun App(vm: AppViewModel, onboarding: OnboardingViewModel, incoming: Str
                         onScan = { scanning = true },
                         onClose = { togetherOpen = false },
                         onAdd = { togetherOpen = false; playerOpen = false; navController.openTab(Tab.Search) },
+                        onFriend = { friend -> overTogether { nav.friend(friend.id) } },
+                        onAddFriend = { overTogether { nav.addFriend(false) } },
                     )
                 }
             }

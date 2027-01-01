@@ -46,7 +46,7 @@ class SimulatedAir {
  * Menu développeur : quelqu'un qui approche son téléphone, sans deuxième téléphone. Une vraie [TapSession] tourne en
  * face ; seuls le Bluetooth et le choc sont remplacés. [pace] : la lenteur de ses gestes, réduite dans les tests.
  */
-class SimulatedFriend(private val person: TapPerson, private val covers: List<String>, private val now: () -> Long, private val pace: Float = 1f) {
+class SimulatedFriend(private val person: suspend (code: String) -> TapPerson, private val covers: List<String>, private val now: () -> Long, private val pace: Float = 1f) {
     private val air = SimulatedAir()
     val radio: TapRadio = air.radio()
     private val _shocks = MutableSharedFlow<Shock>(extraBufferCapacity = 4)
@@ -60,7 +60,7 @@ class SimulatedFriend(private val person: TapPerson, private val covers: List<St
     fun start(scope: CoroutineScope) = scope.launch {
         val friend = TapSession(air.radio(), theirs, object : TapMe {
             override suspend fun covers() = this@SimulatedFriend.covers
-            override suspend fun person(code: String) = person
+            override suspend fun person(code: String) = this@SimulatedFriend.person(code)
         }, now = now)
         launch { friend.run() }
         launch {

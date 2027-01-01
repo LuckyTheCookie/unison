@@ -1376,7 +1376,7 @@
     <string name="see_whos_nearby">Guarda chi c’è vicino</string>
     <string name="see_whos_nearby_detail">Unison cerca le persone che hanno aperto la loro coda, solo finché questa pagina è visibile.</string>
     <string name="nobody_yet">Ancora nessuno</string>
-    <string name="nobody_yet_detail">Chiedi loro di aprire Unison, poi “Ascoltate insieme”, e di invitare “Senza Wi-Fi”.</string>
+    <string name="nobody_yet_detail">Chiedi loro di aprire Unison, poi “Insieme”, e di invitare “Senza Wi-Fi”.</string>
     <string name="nearby_search_failed">Impossibile cercare nei dintorni</string>
     <string name="tap_someone_to_join">Tocca qualcuno per chiedere di unirti.</string>
     <string name="nearby_you">Tu</string>
@@ -1427,7 +1427,7 @@
     <string name="remove_person_detail">I suoi brani restano in coda. Può rientrare con il codice QR.</string>
     <string name="car_invite_title">Scansiona con Unison</string>
     <string name="car_invite_detail">Sali nell’auto di %1$s</string>
-    <string name="car_invite_needs_phone">Ad auto ferma, apri “Ascoltate insieme” sul telefono e attiva “Guarda chi c’è vicino”</string>
+    <string name="car_invite_needs_phone">Ad auto ferma, apri “Insieme” sul telefono e attiva “Guarda chi c’è vicino”</string>
     <string name="car_invite_not_yours">Questa coda è di qualcun altro</string>
     <plurals name="n_passengers">
         <item quantity="one">%1$s passeggero</item>
@@ -1493,4 +1493,103 @@
     <string name="tap_lab_touched">Toc!</string>
     <string name="tap_lab_count">Tocchi riconosciuti: %1$s</string>
     <string name="tap_lab_defaults">Valori predefiniti</string>
+
+    <!-- Page Ensemble et amis -->
+    <string name="together_title">Insieme</string>
+    <string name="friends_title">Amici</string>
+    <string name="friends_listen">Ascoltare in gruppo</string>
+    <string name="friends_none">I tuoi amici appariranno qui, ogni giorno con un nuovo mix per voi due.</string>
+    <string name="friends_add">Aggiungi un amico</string>
+    <string name="friends_add_detail">Fate toccare piano i vostri due telefoni</string>
+    <string name="friends_waiting">In attesa della conferma</string>
+    <string name="friends_waiting_account">Accedi per conservare questo amico</string>
+    <string name="friends_waiting_network">Verrà aggiunto quando sarai online</string>
+    <string name="friends_forget">Dimentica questa richiesta</string>
+    <string name="friends_too_many">Hai raggiunto il numero massimo di amici.</string>
+    <string name="friends_server_refused">Il server ha rifiutato la richiesta. Riprova più tardi.</string>
+
+    <!-- Page d'un ami -->
+    <string name="friend_mix">Tu e %1$s</string>
+    <string name="friend_mix_detail">Il vostro mix del giorno</string>
+    <string name="friend_discover">Fammi scoprire</string>
+    <string name="friend_discover_detail">Ciò che %1$s ama e tu non hai mai ascoltato</string>
+    <string name="friend_discover_none">Conosci già tutto ciò che %1$s ama.</string>
+    <string name="friend_artists">Artisti preferiti</string>
+    <string name="friend_tracks">Brani preferiti</string>
+    <string name="friend_common">Preferiti in comune</string>
+    <string name="friend_common_none">Ancora nessun preferito in comune.</string>
+    <string name="friend_not_sharing">%1$s al momento non condivide i suoi gusti.</string>
+    <string name="friend_me_not_sharing">Non condividi i tuoi gusti: attiva la condivisione per avere un mix a due.</string>
+    <string name="friend_no_taste">%1$s non ha ancora ascoltato abbastanza musica.</string>
+    <string name="friend_remove">Rimuovi questo amico</string>
+    <string name="friend_remove_question">Rimuovere %1$s?</string>
+    <string name="friend_remove_detail">Non vedrete più i vostri gusti. Per tornare amici, fate toccare i telefoni.</string>
+    <string name="friend_removed">%1$s non è più tra i tuoi amici</string>
+    <string name="friend_gone">Questo amico non è più nella tua lista.</string>
+
+    <!-- Mix à deux et réactions -->
+    <string name="mix_renewed">Nuovo ogni giorno, uguale per entrambi. Le tue scelte contano dal mix di domani.</string>
+    <string name="mix_like">Mi piace</string>
+    <string name="mix_unlike">Rimuovi il mio « Mi piace »</string>
+    <string name="mix_no">Non fa per me</string>
+    <string name="mix_no_artist">Non fa per me: %1$s</string>
+    <string name="mix_undo">Annulla</string>
+    <string name="mix_liked_by">Piace a %1$s</string>
+    <string name="mix_gone_tomorrow">Escluso da domani</string>
+
+    <!-- Ajouter un ami -->
+    <string name="tap_title">Fate toc</string>
+    <string name="tap_explain">Avvicinate i telefoni dal lato superiore e toccateli piano. Vedrete quanto si somigliano i vostri gusti, poi ognuno sceglie se aggiungere l’altro.</string>
+    <string name="tap_explain_sees">I tuoi amici vedono</string>
+    <string name="tap_explain_sees_detail">Il tuo nome, i tuoi artisti e brani preferiti, ciò che ti piace nei vostri mix e i preferiti in comune.</string>
+    <string name="tap_explain_hidden">Non vedono mai</string>
+    <string name="tap_explain_hidden_detail">La tua cronologia, le tue playlist, quando ascolti o cosa stai ascoltando.</string>
+    <string name="tap_explain_off">Puoi disattivare la condivisione quando vuoi nel tuo account Unison.</string>
+    <string name="tap_continue">Continua</string>
+    <string name="tap_permission">Unison ha bisogno del Bluetooth per trovare il telefono accanto al tuo.</string>
+    <string name="tap_searching">Avvicinate i telefoni</string>
+    <string name="tap_searching_detail">Anche il tuo amico apre questa pagina: Insieme, poi Aggiungi un amico.</string>
+    <string name="tap_near">Ancora un po’…</string>
+    <string name="tap_now">Ora toccateli piano</string>
+    <string name="tap_lost">L’altro telefono si è allontanato. Riprovate.</string>
+    <string name="tap_percent">%1$s%% in comune</string>
+    <string name="tap_not_enough">Uno di voi non ha ancora ascoltato abbastanza musica per il confronto.</string>
+    <string name="tap_fans">Siete entrambi fan di %1$s</string>
+    <string name="tap_genre">%1$s: è proprio il vostro genere</string>
+    <string name="tap_meet">Vi ritrovate su %1$s</string>
+    <string name="tap_discover">Tutto da farvi scoprire</string>
+    <string name="tap_discover_detail">%1$s ti propone</string>
+    <plurals name="tap_songs">
+        <item quantity="one">%1$s brano in comune</item>
+        <item quantity="other">%1$s brani in comune</item>
+    </plurals>
+    <string name="tap_add">Aggiungi %1$s</string>
+    <string name="tap_not_now">Non ora</string>
+    <string name="tap_waiting">In attesa di %1$s</string>
+    <string name="tap_they_declined">%1$s non ti ha aggiunto questa volta</string>
+    <string name="tap_friends">Tu e %1$s siete amici</string>
+    <string name="tap_need_account">Accedi a Unison entro 7 giorni per conservare %1$s tra i tuoi amici.</string>
+    <string name="tap_later">La vostra amicizia sarà salvata appena entrambi i telefoni saranno online.</string>
+    <string name="tap_open_friend">Vedi %1$s</string>
+    <string name="tap_done">Fine</string>
+    <string name="tap_simulate">Fare toc con %1$s</string>
+    <string name="tap_simulate_detail">Riproduce tutto il gesto senza un secondo telefono. %1$s non è reale e non viene aggiunta.</string>
+
+    <!-- Compte -->
+    <string name="share_tastes">Condividi i miei gusti con gli amici</string>
+    <string name="share_tastes_detail">Artisti e brani preferiti, mai la cronologia. Se disattivato, vengono cancellati dal server.</string>
+
+    <!-- Genres -->
+    <string name="genre_french_pop">Pop francese</string>
+    <string name="genre_rap">Rap</string>
+    <string name="genre_electronic">Elettronica</string>
+    <string name="genre_alternative">Alternative</string>
+    <string name="genre_classical">Classica</string>
+    <string name="genre_soundtrack">Musica da film</string>
+    <string name="genre_songwriter">Cantautori</string>
+    <string name="genre_children">Musica per bambini</string>
+    <string name="genre_world">World music</string>
+    <string name="genre_rnb">R&amp;B e soul</string>
+    <string name="genre_hard_rock">Hard rock</string>
+    <string name="genre_dance">Dance</string>
 </resources>

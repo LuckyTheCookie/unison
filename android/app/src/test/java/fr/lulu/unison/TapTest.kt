@@ -216,7 +216,7 @@ class TapSessionTest {
 
     @Test fun theSimulatedFriendTapsAndAccepts() = play { _ ->
         val now = { System.nanoTime() / 1_000_000 }
-        val friend = SimulatedFriend(TapPerson("Léa", 4), listOf("https://i.ytimg.com/x.jpg"), now, pace = 0.1f)
+        val friend = SimulatedFriend({ TapPerson("Léa", 4) }, listOf("https://i.ytimg.com/x.jpg"), now, pace = 0.1f)
         val session = TapSession(friend.radio, friend.shocks, object : TapMe {
             override suspend fun covers() = emptyList<String>()
             override suspend fun person(code: String) = TapPerson("Moi", 1)
