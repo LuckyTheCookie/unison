@@ -124,6 +124,10 @@ const SEEK_TOLERANCE_MS: i64 = 50;
 const CLIP_PATIENCE: std::time::Duration = std::time::Duration::from_millis(2_500);
 /// À plusieurs, nombre de titres à suivre dont l'hôte remplace les clips.
 const SHARED_CLIPS_AHEAD: usize = 3;
+/// Temps laissé pour lire l'erreur avant de passer un titre illisible.
+const FAILED_DELAY: std::time::Duration = std::time::Duration::from_millis(1_200);
+/// Après autant de titres illisibles de suite, c'est sans doute le réseau : la lecture se met en pause.
+const MAX_FAILURES: u32 = 3;
 /// Attente avant de redemander la radio après un échec (connexion coupée).
 const RADIO_RETRY: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -155,6 +159,10 @@ pub struct State {
     preloaded: Option<(u64, String)>,
     failed_preload: HashSet<String>,
     retried: HashSet<u64>,
+    /// Titres illisibles de suite.
+    failures: u32,
+    /// Titre illisible laissé en pause : « lecture » le recharge.
+    broken: Option<String>,
     nudging: bool,
     last_anchor: (i64, i64, bool),
     /// Dernière position envoyée à l'interface : à l'arrêt, elle n'est redite que si elle change.
@@ -359,6 +367,8 @@ impl Controller {
             preloaded: None,
             failed_preload: HashSet::new(),
             retried: HashSet::new(),
+            failures: 0,
+            broken: None,
             nudging: false,
             last_anchor: (0, 0, false),
             last_position: None,
@@ -857,6 +867,12 @@ impl Controller {
         let uid = item.uid.clone();
         let shared = snap.shared();
         self.clip_audio.as_is.store(shared || matches!(st.role, Role::Guest) || st.blind.is_some() || snap.blind.is_some(), Ordering::Relaxed);
+        if st.broken.as_ref().is_some_and(|b| *b != uid || snap.anchor.playing) {
+            // Le moteur n'a rien gardé d'un titre illisible : la reprise doit le recharger.
+            if st.broken.take().as_ref() == Some(&uid) {
+                st.cur = None;
+            }
+        }
         if st.cur.as_ref().map(|c| &c.1) != Some(&uid) {
             let start = if shared { snap.anchor.position_at(host_now).max(0) } else { snap.anchor.position_ms.max(0) };
             if let Some((tok, u)) = st.preloaded.clone().filter(|(_, u)| *u == uid) {
@@ -1247,6 +1263,7 @@ impl Controller {
                 {
                     let mut st = self.st.lock().unwrap();
                     st.loading = false;
+                    st.failures = 0;
                     let uid = st.tokens.get(&token).cloned();
                     if st.cur.as_ref().map(|c| c.0) != Some(token) {
                         if let (Some((ptok, _)), Some(uid)) = (st.preloaded.clone(), uid.clone()) {
@@ -1338,9 +1355,49 @@ impl Controller {
                 if report {
                     self.shared_blind_tick(Some(token));
                     (self.ui)(UiEvent::Error { message: format!("Lecture impossible : {message}") });
+                    let this = self.clone();
+                    self.rt.spawn(async move {
+                        tokio::time::sleep(FAILED_DELAY).await;
+                        this.pass_failed(token);
+                    });
                 }
             }
         }
+    }
+
+    /// Le titre du jeton `token` est illisible : la file passe au suivant. Après plusieurs de suite, ou si on l'a mis en
+    /// pause entre-temps, il reste en pause et « lecture » le recharge.
+    fn pass_failed(&self, token: u64) {
+        let snap = {
+            let mut st = self.st.lock().unwrap();
+            // Un blind test passe lui-même la manche, et un invité suit l'hôte.
+            if matches!(st.role, Role::Guest) || st.blind.is_some() || st.snap.blind.is_some() {
+                return;
+            }
+            let Some(uid) = st.cur.as_ref().filter(|c| c.0 == token).map(|c| c.1.clone()) else { return };
+            if st.snap.anchor.item.as_ref().map(|i| &i.uid) != Some(&uid) {
+                return;
+            }
+            st.failures += 1;
+            let mut next = if st.snap.anchor.playing && st.failures < MAX_FAILURES {
+                // Comme « suivant » : en boucle sur un titre, il reviendrait sans fin.
+                self.logic.advance(&st.snap, true)
+            } else {
+                st.failures = 0;
+                st.broken = Some(uid);
+                self.logic.apply(&st.snap, &Cmd::Pause, &st.me.id)
+            };
+            if next.version == st.snap.version {
+                return;
+            }
+            if st.broken.is_some() {
+                // L'heure a tourné sans musique : on garde l'endroit où le titre s'est arrêté.
+                next.anchor.position_ms = self.engine.position().filter(|p| p.0 == token).map_or(st.start_ms, |p| p.1);
+            }
+            st.snap = next.clone();
+            next
+        };
+        self.publish(snap);
     }
 }
 

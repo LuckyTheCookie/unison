@@ -415,6 +415,8 @@ pub fn most_played(s: State<'_, AppState>, limit: i64) -> R<Vec<Track>> {
 #[tauri::command(async)]
 pub fn clear_history(s: State<'_, AppState>) -> R<()> {
     s.lib.clear_history().map_err(e)?;
+    // L'accueil gardé en mémoire vient de cet historique.
+    *s.personal.lock().unwrap() = None;
     s.clips.clear();
     // Effacé ici, effacé du compte : tout de suite, ou à la prochaine synchro si l'on est hors ligne.
     let sync = s.sync.clone();
@@ -650,6 +652,8 @@ pub async fn import_csv(s: State<'_, AppState>, text: String, playlist: Option<S
         return Err("YouTube Music ne répond pas. Vérifie ta connexion, puis réessaie.".into());
     }
     match playlist.filter(|n| !n.trim().is_empty()) {
+        // Rien trouvé : une playlist vide n'apporterait rien, le rapport suffit.
+        Some(_) if found.is_empty() => {}
         Some(name) => {
             let pid = s.lib.create_playlist(&name).map_err(e)?;
             s.lib.append_to_playlist(pid, &found).map_err(e)?;
@@ -679,7 +683,8 @@ pub struct Personal {
 }
 
 /// « Pour toi » et « À découvrir » : titres proches de ce qu'on écoute en ce moment (chaleur de l'historique),
-/// sans ce qu'on connaît déjà. Mis en cache dix minutes.
+/// sans ce qu'on connaît déjà. Mis en cache dix minutes, sauf si YouTube Music n'a pas tout donné : la prochaine visite
+/// réessaie.
 #[tauri::command]
 pub async fn home_personal(s: State<'_, AppState>) -> R<Personal> {
     if let Some((at, p)) = s.personal.lock().unwrap().as_ref() {
@@ -704,12 +709,14 @@ pub async fn home_personal(s: State<'_, AppState>) -> R<Personal> {
     // La radio d'un clip ne donne que des clips : elle part de sa chanson.
     let ((a, rel), b) = tokio::join!(
         async {
-            let (id, tracks) = s.clips.radio(yt, &hot[0]).await.unwrap_or_else(|_| (hot[0].id.clone(), vec![]));
-            (tracks, yt.related(&id).await)
+            let radio = s.clips.radio(yt, &hot[0]).await;
+            let related = yt.related(radio.as_ref().map_or(&hot[0].id, |(id, _)| id)).await;
+            (radio, related)
         },
-        async { match hot.get(1) { Some(t) => s.clips.radio(yt, t).await.map(|(_, tracks)| tracks).unwrap_or_default(), None => vec![] } }
+        async { match hot.get(1) { Some(t) => s.clips.radio(yt, t).await.map(|(_, tracks)| tracks), None => Ok(vec![]) } }
     );
-    for t in a.into_iter().chain(b) {
+    let complete = a.is_ok() && rel.is_ok() && b.is_ok();
+    for t in a.map(|(_, tracks)| tracks).unwrap_or_default().into_iter().chain(b.unwrap_or_default()) {
         if p.for_you.len() < 24 && new(&t) {
             p.for_you.push(t);
         }
@@ -727,7 +734,9 @@ pub async fn home_personal(s: State<'_, AppState>) -> R<Personal> {
             }
         }
     }
-    *s.personal.lock().unwrap() = Some((std::time::Instant::now(), p.clone()));
+    if complete {
+        *s.personal.lock().unwrap() = Some((std::time::Instant::now(), p.clone()));
+    }
     Ok(p)
 }
 

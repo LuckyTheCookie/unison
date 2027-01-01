@@ -336,6 +336,7 @@ async fn request(v: Value) -> ResultValue {
         "library" => {
             json!({"local":local.view().tracks,"saved":db.saved()?,"favorites":db.favorites()?,"lists":db.playlists()?,"history":db.history(100)?,"files":db.downloads()?})
         }
+        "files" => json!(db.downloads()?),
         "save" => {
             db.save(&serde_json::from_value(v["item"].clone())?)?;
             json!(true)
@@ -530,6 +531,11 @@ async fn request(v: Value) -> ResultValue {
             unison_session::join(c, arg).await?;
             json!(true)
         }
+        // L'invitation en cours, vide si l'on n'héberge pas (ou plus) de session.
+        "invite" => json!(match unison_session::together_status(c) {
+            unison_session::TogetherStatus::Hosting { join_uri, .. } => join_uri,
+            _ => String::new(),
+        }),
         "leave" => {
             unison_session::leave(c);
             json!(true)
@@ -635,6 +641,8 @@ fn swift_contract() {
     assert!(call(json!({"op":"tick"})).get("playing").is_some());
     call(json!({"op":"scan"}));
     assert_eq!(call(json!({"op":"sources"})), json!([]));
+    assert_eq!(call(json!({"op":"files"})), json!([]));
+    assert_eq!(call(json!({"op":"invite"})), "");
     assert_eq!(call(json!({"op":"email"})), "");
     call(json!({"op":"blind"}));
     call(json!({"op":"endBlind"}));

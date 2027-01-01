@@ -68,7 +68,7 @@ struct UnisonWindow: View {
             }
         }
         .confirmationDialog("Rejoindre cette session Unison ?", isPresented: Binding(get: { music.ready && !invitation.isEmpty }, set: { if !$0 { invitation = "" } }), presenting: invitation) { link in
-            Button("Rejoindre") { music.update("join", ["arg": link]) }
+            Button("Rejoindre") { music.join(link) }
         }
         .alert("Unison", isPresented: Binding(get: { music.error != nil }, set: { _ in music.error = nil })) {
             Button("OK") { music.error = nil }
@@ -168,7 +168,8 @@ struct TrackMenu: View {
         let data = ["track": song.payload]
         Button("Lire ensuite", systemImage: "text.insert") { music.command("add", ["track": song.payload, "playNext": true]) }
         Button("Ajouter à la file", systemImage: "text.append") { music.command("add", data) }
-        Button(music.library.favorites.contains(song) ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: "heart") { music.update("favorite", data) }
+        // Par identifiant : le même titre peut avoir une autre pochette ou une autre durée selon la liste d'où il vient.
+        Button(music.library.favorites.contains(where: { $0.id == song.id }) ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: "heart") { music.update("favorite", data) }
         Menu("Ajouter à une playlist", systemImage: "plus") {
             ForEach(music.library.lists, id: \.pid) { list in
                 Button(list.name) { music.update("append", ["track": song.payload, "pid": list.pid]) }

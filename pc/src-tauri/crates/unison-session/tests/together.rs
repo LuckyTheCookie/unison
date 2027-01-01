@@ -121,3 +121,17 @@ fn guest_with_host_id_is_rejected() {
     assert!(members.len() == 1 && members[0].is_host);
     unison_session::host_stop(&host);
 }
+
+/// L'horloge d'un hôte précédent ne sert plus chez un autre, même si ses mesures étaient plus rapides.
+#[test]
+fn joining_another_host_forgets_the_previous_clock() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (host, guest) = (ctl(&rt, "host-dev", "Hôte"), ctl(&rt, "guest-dev", "Invité"));
+    guest.st.lock().unwrap().clock.add_sample(0, 3_600_000, 0);
+    let uri = rt.block_on(unison_session::host_start(&host)).unwrap().to_uri();
+    rt.block_on(unison_session::join(&guest, &uri)).unwrap();
+    let offset = guest.st.lock().unwrap().clock.offset_ms();
+    assert!(offset.abs() < 1_000, "décalage de {offset} ms gardé");
+    unison_session::leave(&guest);
+    unison_session::host_stop(&host);
+}

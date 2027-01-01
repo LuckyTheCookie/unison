@@ -148,6 +148,12 @@ fn track_of(r: &Row, o: usize) -> rusqlite::Result<Track> {
     })
 }
 
+/// Texte à comparer : sans accents, en minuscules.
+fn plain(s: &str) -> String {
+    use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+    s.nfd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect()
+}
+
 fn now() -> i64 {
     unison_core::session_logic::system_now()
 }
@@ -509,14 +515,44 @@ impl Library {
                 tx.last_insert_rowid()
             }
         };
+        Self::insert_tracks(&tx, pid, tracks)?;
+        tx.commit()?;
+        Ok(pid)
+    }
+
+    /// Remplace la playlist `pid` par `new` (nom et titres), ou la supprime avec `None`, seulement si elle est restée
+    /// telle que la synchro l'a lue (`seen`). Faux si elle a changé entre-temps : rien n'est alors écrit.
+    pub fn replace_playlist(&self, pid: i64, seen: (&str, &[Track]), new: Option<(&str, &[Track])>) -> Result<bool> {
+        self.with_tx(|c| {
+            let name: Option<String> = c.query_row("SELECT name FROM playlist WHERE pid = ?", [pid], |r| r.get(0)).optional()?;
+            let ids: Vec<String> =
+                c.prepare("SELECT trackId FROM playlist_track WHERE pid = ? ORDER BY position")?.query_map([pid], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            if name.as_deref() != Some(seen.0) || !ids.iter().eq(seen.1.iter().map(|t| &t.id)) {
+                return Ok(false);
+            }
+            c.execute("DELETE FROM playlist_track WHERE pid = ?", [pid])?;
+            match new {
+                Some((name, tracks)) => {
+                    c.execute("UPDATE playlist SET name = ? WHERE pid = ?", params![name, pid])?;
+                    Self::insert_tracks(c, pid, tracks)?;
+                }
+                None => {
+                    c.execute("DELETE FROM playlist WHERE pid = ?", [pid])?;
+                    c.execute("DELETE FROM play_context WHERE key = ?", [format!("p:{pid}")])?;
+                }
+            }
+            Ok(true)
+        })
+    }
+
+    fn insert_tracks(c: &Connection, pid: i64, tracks: &[Track]) -> rusqlite::Result<()> {
         for (i, t) in tracks.iter().enumerate() {
-            tx.execute(
+            c.execute(
                 "INSERT INTO playlist_track (pid, position, trackId, title, artist, album, cover, durationMs, explicit) VALUES (?,?,?,?,?,?,?,?,?)",
                 params![pid, i as i64 + 1, t.id, t.title, t.artist, t.album, t.cover, t.duration_ms, t.explicit as i64],
             )?;
         }
-        tx.commit()?;
-        Ok(pid)
+        Ok(())
     }
 
     // ---- playlists ----
@@ -717,22 +753,25 @@ impl Library {
         self.with(|c| c.execute("DELETE FROM download WHERE trackId = ?", [id]).map(|_| ()))
     }
 
-    /// Cherche dans les favoris, playlists, historique et téléchargements (sans doublon).
+    /// Cherche dans les favoris, playlists, historique et téléchargements (sans doublon), sans tenir compte de la casse
+    /// ni des accents. Comparé ici plutôt qu'avec `LIKE`, qui ne connaît la casse que des lettres sans accent.
     pub fn search_tracks(&self, q: &str, limit: usize) -> Result<Vec<Track>> {
-        let like = format!("%{}%", q.trim().replace('%', ""));
+        let wanted = plain(q.trim());
         self.with(|c| {
             let mut out: Vec<Track> = vec![];
             let mut seen = std::collections::HashSet::new();
             for table in ["favorite", "playlist_track", "history", "download"] {
-                let sql = format!("SELECT {TRACK_COLS} FROM {table} WHERE title LIKE ?1 OR artist LIKE ?1 OR album LIKE ?1 LIMIT 200");
-                for t in c.prepare(&sql)?.query_map([&like], |r| track_of(r, 0))? {
+                for t in c.prepare(&format!("SELECT {TRACK_COLS} FROM {table}"))?.query_map([], |r| track_of(r, 0))? {
+                    if out.len() >= limit {
+                        return Ok(out);
+                    }
                     let t = t?;
-                    if seen.insert(t.id.clone()) {
+                    if !seen.contains(&t.id) && [&t.title, &t.artist, &t.album].iter().any(|s| plain(s).contains(&wanted)) {
+                        seen.insert(t.id.clone());
                         out.push(t);
                     }
                 }
             }
-            out.truncate(limit);
             Ok(out)
         })
     }

@@ -121,7 +121,7 @@ struct Together: View {
                 Button("Créer une session") { Task { music.invite = await music.read("host") ?? "" } }
                 Section("Rejoindre une session") {
                     TextField("Lien d’invitation", text: $uri).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Rejoindre") { music.update("join", ["arg": uri]) }.disabled(uri.isEmpty)
+                    Button("Rejoindre") { music.join(uri) }.disabled(uri.isEmpty)
                     Text("Tu peux aussi scanner le QR code avec l’app Appareil photo.").font(.footnote)
                 }
             }

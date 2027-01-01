@@ -193,6 +193,8 @@ struct ImportView: View {
                     defer { busy = false }
                     do {
                         let urls = try result.get()
+                        // Un fichier déjà présent ou refusé n'arrête pas les suivants.
+                        var refused = [String]()
                         for url in urls {
                             let scoped = url.startAccessingSecurityScopedResource()
                             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -200,11 +202,14 @@ struct ImportView: View {
                                 let text = try String(contentsOf: url, encoding: .utf8)
                                 report = await music.read("csv", ["arg": text, "pid": destination])
                             } else {
-                                guard ["mp3","m4a","flac","ogg","wav"].contains(url.pathExtension.lowercased()) else { throw CocoaError(.fileReadUnsupportedScheme) }
-                                let target = URL.applicationSupportDirectory.appending(path: "Music").appendingPathComponent(url.lastPathComponent)
-                                try await Task.detached { try FileManager.default.copyItem(at: url, to: target) }.value
+                                do {
+                                    guard ["mp3","m4a","flac","ogg","wav"].contains(url.pathExtension.lowercased()) else { throw CocoaError(.fileReadUnsupportedScheme) }
+                                    let target = URL.applicationSupportDirectory.appending(path: "Music").appendingPathComponent(url.lastPathComponent)
+                                    try await Task.detached { try FileManager.default.copyItem(at: url, to: target) }.value
+                                } catch { refused.append(url.lastPathComponent + " · " + error.localizedDescription) }
                             }
                         }
+                        if !refused.isEmpty { music.error = refused.joined(separator: "\n") }
                     } catch { music.error = error.localizedDescription }
                     music.update("scan")
                 }

@@ -171,3 +171,32 @@ fn merges_a_page_of_remote_plays_once() {
     assert_eq!((h[0].plays, h[0].played_at), (2, 3_000));
     assert_eq!(lib.play_events().unwrap().len(), 3);
 }
+
+#[test]
+fn search_ignores_case_and_accents() {
+    let l = Library::in_memory().unwrap();
+    let song = Track { id: "e".into(), title: "Été 100%".into(), artist: "Björk_".into(), ..Default::default() };
+    l.add_favorites(&[song, t("autre")]).unwrap();
+    for q in ["été", "ÉTÉ", "ete", "BJÖRK", "bjork_", "100%"] {
+        let ids: Vec<String> = l.search_tracks(q, 10).unwrap().into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["e"], "recherche « {q} »");
+    }
+    assert_eq!(l.search_tracks("", 1).unwrap().len(), 1);
+}
+
+/// La synchro n'écrase ni ne supprime une playlist modifiée depuis qu'elle l'a lue.
+#[test]
+fn a_playlist_changed_meanwhile_is_not_replaced() {
+    let l = Library::in_memory().unwrap();
+    let pid = l.create_playlist("Route").unwrap();
+    l.append_to_playlist(pid, &[t("a")]).unwrap();
+    let ids = || l.playlist_tracks(pid).unwrap().into_iter().map(|p| p.track.id).collect::<Vec<_>>();
+    l.append_to_playlist(pid, &[t("b")]).unwrap();
+    assert!(!l.replace_playlist(pid, ("Route", &[t("a")]), Some(("Autre", &[t("z")]))).unwrap());
+    assert!(!l.replace_playlist(pid, ("Route", &[t("a")]), None).unwrap());
+    assert_eq!(ids(), ["a", "b"]);
+    assert!(l.replace_playlist(pid, ("Route", &[t("a"), t("b")]), Some(("Autre", &[t("z")]))).unwrap());
+    assert_eq!((l.playlist(pid).unwrap().unwrap().name.as_str(), ids()), ("Autre", vec!["z".to_string()]));
+    assert!(l.replace_playlist(pid, ("Autre", &[t("z")]), None).unwrap());
+    assert!(l.playlists().unwrap().is_empty() && ids().is_empty());
+}
